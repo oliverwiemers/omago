@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Bonito
+Comment=One line on what it does
+Exec=bonito %f
+Icon=bonito
+Terminal=false
+Categories=Utility;
+StartupWMClass=bonito
