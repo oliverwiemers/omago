@@ -251,7 +251,7 @@ bool Launcher::key(int key, int modifiers, const QString &text) {
         // Shift+Return is a new line in the text.
         if (typing && shift)
             return false;
-        commit();
+        control ? commitAlternative() : commit();
         return true;
     case Qt::Key_Tab:
         shift ? previousPane() : nextPane();
@@ -683,6 +683,40 @@ void Launcher::commit() {
         }
     }
     perform(verb, items, target, true);
+}
+
+int Launcher::alternativeRow() const {
+    // The action listed second: a new window rather than the one open, Copy
+    // rather than Open for a file. Once an action has been picked by hand, or
+    // a target is being chosen, there is no other to offer; nor is copying
+    // an item's ID, which is for scripts and not worth a key of its own.
+    const Slot &verbs = m_panes[Verb];
+    if (m_combo || m_pane == Target || verbs.index != 0 || !verbs.query.isEmpty() || verbs.rows.size() < 2)
+        return -1;
+    if (verbs.rows[1].action.id == "copy-id")
+        return -1;
+    return subjects().isEmpty() ? -1 : 1;
+}
+
+void Launcher::commitAlternative() {
+    const int row = alternativeRow();
+    if (row >= 0) {
+        m_panes[Verb].index = row;
+        m_panes[Target] = Slot();
+        refreshTarget();
+    }
+    commit();
+}
+
+QString Launcher::returnHint() const {
+    if (m_combo || m_busy || subjects().isEmpty())
+        return {};
+    return action().title;
+}
+
+QString Launcher::alternativeHint() const {
+    const int row = alternativeRow();
+    return row < 0 ? QString() : m_panes[Verb].rows[row].action.title;
 }
 
 void Launcher::perform(const Action &action, const QList<Item> &items, const Item &target, bool learn) {

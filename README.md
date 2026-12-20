@@ -4,7 +4,7 @@ A keyboard launcher for Omarchy that works in sentences. Pick a thing, pick what
 
 ![Bonito with a file, the action Open With…, and an app as its target](docs/screenshot.png)
 
-It finds your apps, files, open windows, the Omarchy menu, emoji, the clipboard history, your own scripts and web searches; it learns which result you mean by what you type; and it follows your Omarchy theme and language as they change.
+It finds your apps, files, open windows, the Omarchy menu, Omarchy's themes, emoji, the clipboard history, your own scripts and web searches; it puts windows in halves, thirds and quarters; it learns which result you mean by what you type; and it follows your Omarchy theme and language as they change.
 
 Built with **Qt Quick (QML)** and the Material style, like Omarchy's own apps. The C++ side compiles to a single executable with the QML embedded in it. It stays running after its first start, so the window is there the moment you press the key.
 
@@ -16,7 +16,7 @@ The window has a slot for each part of the sentence:
 2. **Action.** Tab moves on to what can be done with the subject, with the usual action already chosen. Type to pick another: `ow` for Open With…, `tr` for Move to Trash.
 3. **Target.** Actions that end in `…` take one more thing: the app to open a file with, the folder to move it to, the text to send to a search.
 
-Return runs the sentence from any slot. What you pick for a few letters is remembered, so the next time those letters put it first, and an action you prefer for an item becomes its default.
+Return runs the sentence from any slot, and Ctrl+Return runs the second action instead: Open New Window rather than switching to the one open, Copy rather than Open for a file. The footer says what each would do. What you pick for a few letters is remembered, so the next time those letters put it first, and an action you prefer for an item becomes its default.
 
 Some things to try:
 
@@ -26,6 +26,10 @@ Some things to try:
 | `notes` | Tab `ow` Tab `ed` Return | The file opens in the app you picked |
 | `.` `6*7+12` | Return | `54` is copied; Text Mode works out what you type |
 | `.` `5 ft in cm`, `15% of 240`, `days until 24 dec`, `time in tokyo` | | Units, percentages, dates and time zones are worked out too |
+| `.` `3 weeks from now`, `unix 1767225600`, `2 kg 500 g in lb`, `24 px to rem` | | So are dates counted forward or back, Unix time, mixed units, and stylesheet sizes |
+| `left half` | Return | The window behind moves to the left half; again for two thirds, again for one third |
+| `nord` | Return | Omarchy switches to the Nord theme |
+| `.` `{"a":1}` | Tab `json` Return | The JSON comes back indented, ready to copy |
 | `wiki` | Return, type `bonito`, Return | A Smart Link searches the web with what you typed |
 | `down` | → | Steps into the folder; ← steps back out |
 | `report` `,` `budget` | Tab `mt` Tab `doc` Return | Both files move to the folder: the comma collects several subjects |
@@ -37,7 +41,9 @@ Some things to try:
 | --- | --- |
 | Applications | Every app with a launcher entry, minus the ones Omarchy hides |
 | Files | Your home folder and the usual folders in it, to a depth you can set |
-| Open Windows | Every window on any workspace: Switch To, or Close |
+| Open Windows | Every window on any workspace: Switch To, Close, or any window layout |
+| Window Layouts | Maximize, center, halves, thirds, fourths, quarters, move to an edge and Restore, for the window behind the launcher |
+| Themes | Omarchy's themes, with their previews; Return applies one |
 | Omarchy Menu | Everything in the Omarchy menu as a searchable command |
 | Smart Links | Web searches that take what you type, such as Wikipedia and the Arch Wiki |
 | Scripts | Your own scripts in `~/.config/bonito/scripts` |
@@ -50,7 +56,7 @@ Some things to try:
 ### Modes
 
 - **Fuzzy** (Ctrl+1) is the search above.
-- **Text** (Ctrl+2, or `.`) takes what you type as text: a calculation, a web address, a path, or words to copy, paste, change the case of, append to a file, or send to a Smart Link or script. Typing a number followed by an operator switches to it by itself.
+- **Text** (Ctrl+2, or `.`) takes what you type as text: a calculation, a web address, a path, or words to copy, paste, append to a file, or send to a Smart Link or script. Actions change it too: upper, lower and title case, trimmed, as a slug, counted, URL- or Base64-encoded and decoded, as a SHA-256 hash, or JSON indented. The result comes back as the next subject. Typing a number followed by an operator switches to it by itself.
 - **Combo** (Ctrl+4) runs a command per key, one key after another: `t` for a terminal, `o` then `s` for an Omarchy screenshot. The keys are yours to define.
 
 ## Shortcuts
@@ -58,6 +64,7 @@ Some things to try:
 | Key | Action |
 | --- | --- |
 | Return | Run, or go on to the target |
+| Ctrl+Return | Run the second action |
 | Tab / Shift+Tab | Next / previous part of the command |
 | ↑ ↓, Page Up / Page Down | Move in the list |
 | → ← | Into a folder or source, and back |
@@ -131,6 +138,8 @@ max_results = 60
 [sources]                    # "search", "browse" (only by stepping into it) or "off"
 emoji = "browse"
 clipboard = "browse"
+themes = "search"
+layouts = "off"
 
 [aliases]                    # an abbreviation that always finds one item
 ff = "app:firefox"
@@ -184,9 +193,11 @@ tr '[:lower:]' '[:upper:]'
 
 Send to Script… passes text or files to a script, so scripts work as actions too.
 
+Scripts written for Tuna (`@tuna.name` and the rest) are read the same way. So are Raycast script commands, for what the two share: `@raycast.title` is the name, `@raycast.description` the subtitle, `@raycast.icon` an emoji, an image or an icon name, `@raycast.mode` `fullOutput` or `inline` hands the output back while `compact` and `silent` run in the background, and `@raycast.argument1` becomes the text it asks for. Only the first argument is read, and a `@bonito.` line wins over a Raycast one.
+
 ## Requirements
 
-Omarchy with Hyprland. At run time Bonito uses what Omarchy already has: `uwsm-app` to start apps, `hyprctl` for windows, `wl-clipboard` and `wtype` to copy and paste, `gio` for the trash, and `xdg-open`.
+Omarchy with Hyprland. At run time Bonito uses what Omarchy already has: `uwsm-app` to start apps, `hyprctl` for windows, `omarchy` for themes, `wl-clipboard` and `wtype` to copy and paste, `gio` for the trash, and `xdg-open`.
 
 What Bonito learns is kept in `~/.local/state/bonito/learning.json`; delete it to start over. Nothing leaves the machine except the web address you choose to open.
 
@@ -212,7 +223,7 @@ To see the window without touching your own desktop, `omarchy agent look app -- 
 
 Ideas, roughly in the order they would be useful:
 
-- A theme switcher with a preview, and Omarchy's window commands (halves, thirds, move to workspace) as actions on a window.
+- ↑ on an empty query for the sentences run lately, and moving a window to another workspace or monitor.
 - Ctrl+1–9 to run the first nine results, and a web-search fallback when nothing matches.
 - Snippets with placeholders, and a file search that goes beyond the indexed folders.
 - `bonito doctor` and a setup command that prints the binding to add.
@@ -222,7 +233,7 @@ Ideas, roughly in the order they would be useful:
 
 Bonito's way of working, a subject, an action and a target, comes from [Tuna](https://tunaformac.com) for the Mac, which has it from Quicksilver. Bonito is an independent app written from Tuna's public documentation; it contains no Tuna code and is not affiliated with it. If you are on a Mac, use Tuna.
 
-On Omarchy, [oma-cast](https://github.com/typecraft-dev/oma-cast) showed how well a launcher fits the desktop (the Omarchy menu as commands, switching to a window that is already open), and [tinycast](https://github.com/abue-ammar/tinycast) is another take worth a look.
+On Omarchy, [oma-cast](https://github.com/typecraft-dev/oma-cast) showed how well a launcher fits the desktop (the Omarchy menu as commands, switching to a window that is already open). The window layouts are a port of the Window Management commands in [this fork of it](https://github.com/oliverwiemers/oma-cast) (MIT), gaps, borders and titlebars included, and [tinycast](https://github.com/abue-ammar/tinycast) is another take worth a look.
 
 ## License
 

@@ -247,6 +247,26 @@ ApplicationWindow {
                         font.pixelSize: 12
                     }
 
+                    // What Return and Ctrl+Return do now, while nothing
+                    // else needs saying.
+                    Repeater {
+                        model: launcher.status === "" && !launcher.busy
+                               ? [{ keys: "↵", action: launcher.returnHint },
+                                  { keys: "Ctrl+↵", action: launcher.alternativeHint }].filter(hint => hint.action !== "")
+                               : []
+
+                        Label {
+                            required property var modelData
+                            objectName: "hint"
+                            text: "<b>" + modelData.keys + "</b>  " + modelData.action.replace(/&/g, "&amp;").replace(/</g, "&lt;")
+                            textFormat: Text.StyledText
+                            opacity: 0.6
+                            elide: Text.ElideRight
+                            font.pixelSize: 12
+                            Layout.maximumWidth: 220
+                        }
+                    }
+
                     Label {
                         text: qsTr("F1 Shortcuts")
                         opacity: 0.5
@@ -309,6 +329,7 @@ ApplicationWindow {
 
             readonly property var entries: [
                 { keys: "Return", action: qsTr("Run, or go on to the target") },
+                { keys: "Ctrl+Return", action: qsTr("Run the second action") },
                 { keys: "Tab", action: qsTr("Next part of the command") },
                 { keys: "↑ ↓", action: qsTr("Move in the list") },
                 { keys: "→ ←", action: qsTr("Into a folder or source, and back") },

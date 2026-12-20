@@ -1,5 +1,11 @@
 #pragma once
 
+// Window layouts: halves, thirds, fourths and quarters of the monitor, worked
+// out the way Hyprland draws them (gaps, borders, a titlebar) and handed to
+// hyprctl. Ported from the Window Management commands of oma-cast
+// (https://github.com/oliverwiemers/oma-cast, MIT, copyright 2026 typecraft
+// and omacast contributors), down to its numbers, which the tests keep.
+
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QList>

@@ -100,6 +100,37 @@ private slots:
         QCOMPARE(bench.launcher.highlighted("A<b", {1}, "#fff"), QString("A<font color=\"#fff\"><b>&lt;</b></font>b"));
     }
 
+    void controlReturnRunsTheSecondAction() {
+        Bench bench;
+        QVERIFY(bench.open());
+        bench.launcher.type("fire");
+        QCOMPARE(bench.launcher.action().id, QString("open"));
+        // The footer says what each key would do.
+        QCOMPARE(bench.launcher.returnHint(), QString("Open"));
+        QCOMPARE(bench.launcher.alternativeHint(), QString("Open New Window"));
+        bench.press(Qt::Key_Return, Qt::ControlModifier);
+        // Firefox in a window of its own, even with one open.
+        QCOMPARE(bench.platform().last("uwsm-app").arguments, QStringList({"--", "firefox.desktop"}));
+        QVERIFY(!bench.launcher.shown());
+
+        // A file is copied rather than opened.
+        bench.launcher.summon();
+        bench.launcher.type("notes");
+        bench.press(Qt::Key_Return, Qt::ControlModifier);
+        QVERIFY(bench.platform().ran.constLast().program == "wl-copy");
+        QVERIFY(!bench.launcher.shown());
+
+        // An action picked by hand is the one run.
+        bench.launcher.summon();
+        bench.launcher.type("notes");
+        bench.launcher.focusPane(1);
+        bench.launcher.type("ow");
+        QCOMPARE(bench.launcher.alternativeHint(), QString());
+        bench.press(Qt::Key_Return, Qt::ControlModifier);
+        QCOMPARE(bench.launcher.action().id, QString("open-with"));
+        QCOMPARE(bench.launcher.pane(), 2);
+    }
+
     void windowLayoutsWaitForAFewLettersAndGiveWay() {
         Bench bench;
         QVERIFY(bench.open());

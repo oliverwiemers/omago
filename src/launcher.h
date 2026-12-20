@@ -63,6 +63,9 @@ class Launcher : public QObject {
     Q_PROPERTY(QString crumbs READ crumbs NOTIFY changed)
     Q_PROPERTY(bool busy READ busy NOTIFY changed)
     Q_PROPERTY(QString navigation READ navigation NOTIFY changed)
+    // What Return and Ctrl+Return would do now, for the footer.
+    Q_PROPERTY(QString returnHint READ returnHint NOTIFY changed)
+    Q_PROPERTY(QString alternativeHint READ alternativeHint NOTIFY changed)
 
 public:
     enum Pane { Subject, Verb, Target };
@@ -87,6 +90,8 @@ public:
     bool failed() const { return m_failed || (m_status.isEmpty() && !m_configError.isEmpty()); }
     QString largeType() const { return m_largeType; }
     QString crumbs() const;
+    QString returnHint() const;
+    QString alternativeHint() const;
     bool busy() const { return m_busy; }
     QString navigation() const { return m_config.navigation; }
 
@@ -107,6 +112,7 @@ public:
     void backspace(bool whole = false);
     void move(int delta);
     void commit();
+    void commitAlternative();
     void escape();
     void enter();
     void leave();
@@ -142,6 +148,7 @@ signals:
     void quitRequested();
 
 private:
+    int alternativeRow() const;
     using Row = ResultsModel::Row;
 
     // One step into a folder or a source, and what to go back to.
