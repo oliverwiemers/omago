@@ -551,6 +551,10 @@ std::optional<Calc::Result> Calc::evaluate(const QString &text, const QDateTime 
     const QString input = text.trimmed();
     if (input.isEmpty() || input.size() > 200)
         return std::nullopt;
+    // An "e" on its own is the first letter of a word far more often than
+    // it is Euler's number, which "e^2" and "2e" still reach.
+    if (input.compare("e", Qt::CaseInsensitive) == 0)
+        return std::nullopt;
 
     if (auto result = timeIn(input, now))
         return result;

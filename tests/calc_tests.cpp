@@ -310,6 +310,9 @@ private slots:
         QVERIFY(leftAlone("firefox"));
         QVERIFY(leftAlone("foo-bar"));
         QVERIFY(leftAlone("e-mail"));
+        // The first letter of a word, not yet Euler's number.
+        QVERIFY(leftAlone("e"));
+        QVERIFY(leftAlone("E"));
         QVERIFY(leftAlone("c++"));
         QVERIFY(leftAlone("/usr/bin"));
         QVERIFY(leftAlone("~/notes.txt"));
