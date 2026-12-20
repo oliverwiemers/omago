@@ -91,9 +91,9 @@ private slots:
     void aWindowIsSwitchedToAndCanBeClosed() {
         Bench bench;
         const QStringList offered = bench.offered({window("0xabc")});
-        QCOMPARE(offered.mid(0, 2), QStringList({"focus", "close"}));
+        QCOMPARE(offered.mid(0, 3), QStringList({"focus", "close", "to-workspace"}));
         // Then every window layout.
-        QCOMPARE(offered.size(), 2 + WindowLayout::commands().size());
+        QCOMPARE(offered.size(), 3 + WindowLayout::commands().size());
         QVERIFY(offered.contains("layout:leftHalf"));
     }
 
@@ -252,6 +252,26 @@ private slots:
         QCOMPARE(dispatched.value(3), QString("hl.dsp.window.float({ action = \"on\", window = \"address:0xabc\" })"));
         bench.desk.platform.flush();
         QVERIFY(bench.desk.platform.last("hyprctl").arguments.join(' ').contains("address:0xabc"));
+    }
+
+    void aWindowMovesToAWorkspaceOfItsMonitor() {
+        Bench bench;
+        bench.desk.platform.answers["bash"].output =
+            R"({"window":[{"address":"0xabc","at":[100,140],"size":[800,600],"floating":false,"fullscreen":0,"monitor":1}],)"
+            R"("monitors":[{"id":0,"name":"DP-1","x":1920,"y":0,"width":2560,"height":1440,"scale":1,"reserved":[0,26,0,0]},)"
+            R"({"id":1,"name":"DP-2","x":0,"y":360,"width":1920,"height":1080,"scale":1,"reserved":[0,26,0,0]}],)"
+            R"("gapsOut":null,"gapsIn":null,"border":null,"barsEnabled":null,"barHeight":null,"barTag":null})";
+        QVERIFY(Support::write(bench.desk.directory.path() + "/workspaces", "0\tDP-1\tDell\n1\tDP-2\tLG\n"));
+
+        const Outcome outcome = bench.perform("to-workspace", {window("0xabc")}, Item::text(" 3 "));
+        QVERIFY2(outcome.error.isEmpty(), qPrintable(outcome.error));
+        // The third of DP-2's own, as Omarchy's bar shows it.
+        QCOMPARE(bench.desk.platform.started.constLast().arguments.mid(3, 3),
+                 QStringList({"hl.dsp.window.move({ workspace = \"13\", window = \"address:0xabc\" })", "movetoworkspace",
+                              "13,address:0xabc"}));
+
+        for (const char *wrong : {"0", "11", "three", ""})
+            QCOMPARE(bench.perform("to-workspace", {window("0xabc")}, Item::text(wrong)).error, QString("A workspace is a number from 1 to 10"));
     }
 
     void withoutAWindowALayoutSaysSo() {

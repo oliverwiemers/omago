@@ -31,6 +31,7 @@ public:
         QString downloads;
         QStringList themes; // folders holding Omarchy's themes, the user's first
         QString themeName;  // names the theme in use
+        QString workspaces; // Omarchy's workspace blocks, one per monitor
 
         static Paths system();
     };
@@ -38,6 +39,7 @@ public:
     explicit Catalogs(Platform *platform, const Paths &paths = Paths::system(), QObject *parent = nullptr);
     ~Catalogs() override;
 
+    const Paths &paths() const { return m_paths; }
     void setConfig(const Config &config);
     void setLanguage(const QString &language);
     // Reads every source again.

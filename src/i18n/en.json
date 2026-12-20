@@ -32,6 +32,7 @@
     "one": "%Ln word",
     "other": "%Ln words"
   },
+  "A workspace is a number from 1 to 10": "A workspace is a number from 1 to 10",
   "Action": "Action",
   "Add another subject": "Add another subject",
   "Almost Maximize": "Almost Maximize",
@@ -102,6 +103,8 @@
   "Move Up": "Move Up",
   "Move in the list": "Move in the list",
   "Move to Trash": "Move to Trash",
+  "Move to Workspace…": "Move to Workspace…",
+  "Next Monitor": "Next Monitor",
   "Next part of the command": "Next part of the command",
   "No command is on %1": "No command is on %1",
   "No matches": "No matches",
@@ -119,6 +122,7 @@
   "Open With…": "Open With…",
   "Paste": "Paste",
   "Press a key": "Press a key",
+  "Previous Monitor": "Previous Monitor",
   "Quit Bonito": "Quit Bonito",
   "Read the sources again": "Read the sources again",
   "Reading the sources again": "Reading the sources again",
@@ -158,6 +162,7 @@
   "Theme": "Theme",
   "Themes": "Themes",
   "There is no item %1": "There is no item %1",
+  "There is no other monitor": "There is no other monitor",
   "There is no room on the monitor": "There is no room on the monitor",
   "There is no window layout %1": "There is no window layout %1",
   "There is no window to place": "There is no window to place",
@@ -178,6 +183,7 @@
   "Window Layout": "Window Layout",
   "Window Layouts": "Window Layouts",
   "With nothing typed, the commands run lately": "With nothing typed, the commands run lately",
+  "Workspace 1 to 10": "Workspace 1 to 10",
   "aLtErNaTiNg cAsE": "aLtErNaTiNg cAsE",
   "lowercase": "lowercase"
 }

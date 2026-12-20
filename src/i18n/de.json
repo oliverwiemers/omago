@@ -32,6 +32,7 @@
     "one": "%Ln Wort",
     "other": "%Ln Wörter"
   },
+  "A workspace is a number from 1 to 10": "Ein Arbeitsbereich ist eine Zahl von 1 bis 10",
   "Action": "Aktion",
   "Add another subject": "Weiteren Eintrag hinzunehmen",
   "Almost Maximize": "Fast maximieren",
@@ -102,6 +103,8 @@
   "Move Up": "Nach oben schieben",
   "Move in the list": "In der Liste bewegen",
   "Move to Trash": "In den Papierkorb legen",
+  "Move to Workspace…": "In Arbeitsbereich verschieben…",
+  "Next Monitor": "Nächster Monitor",
   "Next part of the command": "Nächster Teil des Befehls",
   "No command is on %1": "Auf %1 liegt kein Befehl",
   "No matches": "Keine Treffer",
@@ -119,6 +122,7 @@
   "Open With…": "Öffnen mit…",
   "Paste": "Einfügen",
   "Press a key": "Taste drücken",
+  "Previous Monitor": "Vorheriger Monitor",
   "Quit Bonito": "Bonito beenden",
   "Read the sources again": "Quellen neu einlesen",
   "Reading the sources again": "Quellen werden neu eingelesen",
@@ -158,6 +162,7 @@
   "Theme": "Theme",
   "Themes": "Themes",
   "There is no item %1": "Den Eintrag %1 gibt es nicht",
+  "There is no other monitor": "Es gibt keinen anderen Monitor",
   "There is no room on the monitor": "Auf dem Bildschirm ist kein Platz",
   "There is no window layout %1": "Die Fensteranordnung %1 gibt es nicht",
   "There is no window to place": "Es gibt kein Fenster zum Anordnen",
@@ -178,6 +183,7 @@
   "Window Layout": "Fensteranordnung",
   "Window Layouts": "Fensteranordnungen",
   "With nothing typed, the commands run lately": "Ohne Eingabe: die zuletzt ausgeführten Befehle",
+  "Workspace 1 to 10": "Arbeitsbereich 1 bis 10",
   "aLtErNaTiNg cAsE": "aBwEcHsElNd gRoSs uNd kLeIn",
   "lowercase": "kleinbuchstaben"
 }

@@ -1,11 +1,6 @@
 #pragma once
 
-// Window layouts: halves, thirds, fourths and quarters of the monitor, worked
-// out the way Hyprland draws them (gaps, borders, a titlebar) and handed to
-// hyprctl. Ported from the Window Management commands of oma-cast
-// (https://github.com/oliverwiemers/oma-cast, MIT, copyright 2026 typecraft
-// and omacast contributors), down to its numbers, which the tests keep.
-
+#include <QHash>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QList>
@@ -14,7 +9,9 @@
 
 // Where a window layout command puts a window: Raycast's command names, with
 // the geometry worked out from them. Ported from the Window Management of
-// oma-cast (core/WindowManagement.js, MIT). It is only arithmetic: the caller
+// oma-cast (core/WindowManagement.js in github.com/oliverwiemers/oma-cast,
+// MIT, copyright 2026 typecraft and omacast contributors), down to its
+// numbers, which the tests keep. It is only arithmetic: the caller
 // passes Hyprland's description of the window and the monitors, and gets back
 // the dispatches to send, so the tests cover every command without a desktop.
 namespace WindowLayout {
@@ -36,6 +33,12 @@ struct Command {
 // Every command, in the order they are offered.
 QList<Command> commands();
 bool exists(const QString &name);
+// "workspace3": the command to move a window to workspace 3 of its monitor.
+// These are not offered among the others, but picked by number.
+QString workspace(int slot);
+// The blocks from Omarchy's ~/.local/state/omarchy/monitors/workspaces, one
+// "block<TAB>connector<TAB>identity" a line.
+QHash<QString, int> blocks(const QByteArray &state);
 
 // What the desktop adds around a window.
 struct Options {
@@ -46,6 +49,10 @@ struct Options {
     int windowGap = 0; // between two windows: twice gaps_in, as tiling leaves
     int titlebar = 0;  // a title bar drawn above the window, outside its bounds
     int border = 0;    // drawn around the window and its bar
+    // Omarchy gives each monitor workspaces 1-10 of its own, from a block of
+    // Hyprland's: block 1 is 11-20. Monitor name to block; none means
+    // Hyprland's own numbers.
+    QHash<QString, int> blocks;
 };
 
 // The options from the answers of `hyprctl getoption <name> -j`, and the

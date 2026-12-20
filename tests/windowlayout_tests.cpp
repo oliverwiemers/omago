@@ -125,7 +125,8 @@ private slots:
             QVERIFY(!command.title.isEmpty());
             names << command.name;
         }
-        QCOMPARE(names.size(), 32);
+        // Raycast's 32, and the next and previous monitor.
+        QCOMPARE(names.size(), 34);
         QCOMPARE(names.removeDuplicates(), 0);
         QVERIFY(!WindowLayout::exists("sideways"));
     }
@@ -290,6 +291,76 @@ private slots:
         QCOMPARE(plain.titlebar, 0);
         // Without hyprbars there is no bar.
         QCOMPARE(WindowLayout::options({}, {}, {}, {}, option(R"({"int": 30})"), {}, {}).titlebar, 0);
+    }
+
+    // Three monitors side by side, listed out of order: a small one on the
+    // left, a large one in the middle, and one more on the right.
+    static QJsonArray row() {
+        return QJsonDocument::fromJson(R"([
+            {"id": 1, "name": "DP-1", "x": 1000, "y": 0, "width": 2000, "height": 2000, "scale": 1, "transform": 0, "reserved": [0, 0, 0, 0], "activeWorkspace": {"id": 1}},
+            {"id": 2, "name": "HDMI-A-1", "x": 3000, "y": 0, "width": 1000, "height": 1000, "scale": 1, "transform": 0, "reserved": [0, 0, 0, 0], "activeWorkspace": {"id": 21}},
+            {"id": 0, "name": "DP-2", "x": 0, "y": 0, "width": 1000, "height": 1000, "scale": 1, "transform": 0, "reserved": [0, 0, 0, 0], "activeWorkspace": {"id": 11}}
+        ])")
+            .array();
+    }
+
+private slots:
+    void aWindowGoesToTheNextMonitorAndRoundAgain() {
+        const QJsonObject window = tiled();
+        const WindowLayout::Plan next = WindowLayout::plan("nextMonitor", window, row(), std::nullopt, {});
+        QVERIFY2(next.error.isEmpty(), qPrintable(next.error));
+        // Tiled, it is only moved, and tiled there.
+        QCOMPARE(lua(next), QStringList({"hl.dsp.window.move({ monitor = \"DP-1\", window = \"address:0xabc\" })"}));
+        QCOMPARE(classic(next), QStringList({"movetoworkspace 1,address:0xabc"}));
+        QVERIFY(!next.memory);
+
+        // Before the first is the last.
+        const WindowLayout::Plan previous = WindowLayout::plan("previousMonitor", window, row(), std::nullopt, {});
+        QCOMPARE(classic(previous), QStringList({"movetoworkspace 21,address:0xabc"}));
+    }
+
+    void aFloatingWindowKeepsItsPlaceInProportion() {
+        const QJsonObject window = tiled({{"floating", true}, {"at", QJsonArray{100, 200}}, {"size", QJsonArray{400, 300}}});
+        WindowLayout::Memory before;
+        before.restore = Rect{1, 2, 3, 4};
+        const WindowLayout::Plan next = WindowLayout::plan("nextMonitor", window, row(), before, {});
+        QVERIFY2(next.error.isEmpty(), qPrintable(next.error));
+        // Twice the monitor, twice the window.
+        QCOMPARE(next.rect, (Rect{1200, 400, 800, 600}));
+        QCOMPARE(lua(next).value(1), QString("hl.dsp.window.resize({ x = 800, y = 600, window = \"address:0xabc\" })"));
+        QCOMPARE(lua(next).value(2), QString("hl.dsp.window.move({ x = 1200, y = 400, window = \"address:0xabc\" })"));
+        // Where Restore would take it is on the monitor it left.
+        QVERIFY(!next.memory);
+    }
+
+    void withOneMonitorThereIsNowhereToGo() {
+        QJsonArray one;
+        one << row().at(2);
+        QCOMPARE(WindowLayout::plan("nextMonitor", tiled(), one, std::nullopt, {}).error, QString("There is no other monitor"));
+    }
+
+    void aWorkspaceIsNumberedAsOmarchyNumbersIt() {
+        QCOMPARE(WindowLayout::blocks("0\tDP-1\tDell U2723QE 1234\n1\tDP-2\tLG 27GL850 5678\nnot a block\n\t\tx\n"),
+                 (QHash<QString, int>{{"DP-1", 0}, {"DP-2", 1}}));
+        QVERIFY(WindowLayout::exists(WindowLayout::workspace(10)));
+        QVERIFY(!WindowLayout::exists("workspace11"));
+        QVERIFY(!WindowLayout::exists("workspace0"));
+
+        WindowLayout::Options options;
+        options.blocks = WindowLayout::blocks("0\tDP-1\ta\n1\tDP-2\tb\n");
+        WindowLayout::Memory before;
+        before.command = "leftHalf";
+        // The window is on DP-2, whose third workspace is Hyprland's 13.
+        const WindowLayout::Plan moved = WindowLayout::plan("workspace3", tiled(), row(), before, options);
+        QVERIFY2(moved.error.isEmpty(), qPrintable(moved.error));
+        QCOMPARE(lua(moved), QStringList({"hl.dsp.window.move({ workspace = \"13\", window = \"address:0xabc\" })"}));
+        QCOMPARE(classic(moved), QStringList({"movetoworkspace 13,address:0xabc"}));
+        // It keeps its place there, so Restore still knows it.
+        QVERIFY(moved.memory);
+        QCOMPARE(moved.memory->command, QString("leftHalf"));
+
+        // Without Omarchy's blocks, Hyprland's own numbers.
+        QCOMPARE(classic(WindowLayout::plan("workspace3", tiled(), row(), std::nullopt, {})), QStringList({"movetoworkspace 3,address:0xabc"}));
     }
 };
 

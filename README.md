@@ -4,7 +4,7 @@ A keyboard launcher for Omarchy that works in sentences. Pick a thing, pick what
 
 ![Bonito with a file, the action Open With…, and an app as its target](docs/screenshot.png)
 
-It finds your apps, files, open windows, the Omarchy menu, Omarchy's themes, emoji, the clipboard history, your own scripts and web searches; it puts windows in halves, thirds and quarters; it learns which result you mean by what you type; and it follows your Omarchy theme and language as they change.
+It finds your apps, files, open windows, the Omarchy menu, Omarchy's themes, emoji, the clipboard history, your own scripts and web searches; it puts windows in halves, thirds and quarters, or on another monitor or workspace; it learns which result you mean by what you type; and it follows your Omarchy theme and language as they change.
 
 Built with **Qt Quick (QML)** and the Material style, like Omarchy's own apps. The C++ side compiles to a single executable with the QML embedded in it. It stays running after its first start, so the window is there the moment you press the key.
 
@@ -28,6 +28,8 @@ Some things to try:
 | `.` `5 ft in cm`, `15% of 240`, `days until 24 dec`, `time in tokyo` | | Units, percentages, dates and time zones are worked out too |
 | `.` `3 weeks from now`, `unix 1767225600`, `2 kg 500 g in lb`, `24 px to rem` | | So are dates counted forward or back, Unix time, mixed units, and stylesheet sizes |
 | `left half` | Return | The window behind moves to the left half; again for two thirds, again for one third |
+| `next mon` | Return | The window behind goes to the next monitor, its place and size kept in proportion |
+| `open win` `→` `fire` | Tab `ws` Tab `3` Return | Firefox's window goes to workspace 3 of its monitor, numbered as Omarchy's bar numbers them |
 | `nord` | Return | Omarchy switches to the Nord theme |
 | `.` `{"a":1}` | Tab `json` Return | The JSON comes back indented, ready to copy |
 | `wiki` | Return, type `bonito`, Return | A Smart Link searches the web with what you typed |
@@ -42,8 +44,8 @@ Some things to try:
 | --- | --- |
 | Applications | Every app with a launcher entry, minus the ones Omarchy hides |
 | Files | Your home folder and the usual folders in it, to a depth you can set |
-| Open Windows | Every window on any workspace: Switch To, Close, or any window layout |
-| Window Layouts | Maximize, center, halves, thirds, fourths, quarters, move to an edge and Restore, for the window behind the launcher |
+| Open Windows | Every window on any workspace: Switch To, Close, Move to Workspace…, or any window layout |
+| Window Layouts | Maximize, center, halves, thirds, fourths, quarters, move to an edge, the next or previous monitor, and Restore, for the window behind the launcher |
 | Themes | Omarchy's themes, with their previews; Return applies one |
 | Omarchy Menu | Everything in the Omarchy menu as a searchable command |
 | Smart Links | Web searches that take what you type, such as Wikipedia and the Arch Wiki |
@@ -226,7 +228,6 @@ To see the window without touching your own desktop, `omarchy agent look app -- 
 
 Ideas, roughly in the order they would be useful:
 
-- Moving a window to another workspace or monitor.
 - Snippets with placeholders, and a file search that goes beyond the indexed folders.
 - `bonito doctor` and a setup command that prints the binding to add.
 - A package in the Omarchy Package Repository.

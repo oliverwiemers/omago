@@ -243,10 +243,39 @@ QList<WindowLayout::Command> WindowLayout::commands() {
         {"moveRight", QObject::tr("Move Right")},
         {"moveTop", QObject::tr("Move Up")},
         {"moveBottom", QObject::tr("Move Down")},
+        {"nextMonitor", QObject::tr("Next Monitor")},
+        {"previousMonitor", QObject::tr("Previous Monitor")},
     };
 }
 
-bool WindowLayout::exists(const QString &name) { return shape(name) != nullptr; }
+namespace {
+
+int monitorStep(const QString &name) { return name == "nextMonitor" ? 1 : name == "previousMonitor" ? -1 : 0; }
+
+// 1 to 10 for "workspace1" to "workspace10", 0 for anything else.
+int workspaceSlot(const QString &name) {
+    static const QRegularExpression pattern("^workspace([1-9]|10)$");
+    const QRegularExpressionMatch match = pattern.match(name);
+    return match.hasMatch() ? match.captured(1).toInt() : 0;
+}
+
+} // namespace
+
+bool WindowLayout::exists(const QString &name) { return shape(name) != nullptr || monitorStep(name) || workspaceSlot(name); }
+
+QString WindowLayout::workspace(int slot) { return QString("workspace%1").arg(slot); }
+
+QHash<QString, int> WindowLayout::blocks(const QByteArray &state) {
+    QHash<QString, int> blocks;
+    for (const QByteArray &line : state.split('\n')) {
+        const QList<QByteArray> fields = line.split('\t');
+        bool number = false;
+        const int block = fields.value(0).toInt(&number);
+        if (fields.size() >= 3 && number && block >= 0 && !fields[1].isEmpty())
+            blocks[QString::fromUtf8(fields[1])] = block;
+    }
+    return blocks;
+}
 
 WindowLayout::Options WindowLayout::options(const QJsonObject &gapsOut, const QJsonObject &gapsIn, const QJsonObject &border,
                                             const QJsonObject &barsEnabled, const QJsonObject &barHeight, const QJsonObject &barTag,
@@ -287,7 +316,7 @@ WindowLayout::Plan WindowLayout::plan(const QString &name, const QJsonObject &wi
                                       const std::optional<Memory> &memory, const Options &options) {
     Plan result;
     const Shape *command = shape(name);
-    if (!command) {
+    if (!command && !monitorStep(name) && !workspaceSlot(name)) {
         result.error = QObject::tr("There is no window layout %1").arg(name);
         return result;
     }
@@ -306,7 +335,8 @@ WindowLayout::Plan WindowLayout::plan(const QString &name, const QJsonObject &wi
     const std::optional<Rect> known = floating && !fullscreen ? std::optional<Rect>(current) : std::nullopt;
     Steps steps{address, {}};
 
-    if (QLatin1String(command->rule ? command->rule : "") == QLatin1String("restore")) {
+    // Moving to a monitor or a workspace has no shape, only a destination.
+    if (command && QLatin1String(command->rule ? command->rule : "") == QLatin1String("restore")) {
         if (!memory) {
             result.error = QObject::tr("Bonito hasn't moved this window");
             return result;
@@ -340,6 +370,69 @@ WindowLayout::Plan WindowLayout::plan(const QString &name, const QJsonObject &wi
     }
     const Area area = workArea(monitor, options);
     const QString noRoom = QObject::tr("There is no room on the monitor");
+
+    // Another workspace of the same monitor, as Omarchy numbers them. The
+    // window keeps its place there, and Restore still knows where it was.
+    if (const int slot = workspaceSlot(name)) {
+        const int block = options.blocks.value(monitor.value("name").toString(), 0);
+        const int id = block * 10 + slot;
+        result.dispatches << Dispatch{QString("hl.dsp.window.move({ workspace = \"%1\", %2 })").arg(id).arg(steps.window()),
+                                      "movetoworkspace", QString("%1,address:%2").arg(id).arg(address)};
+        result.rect = current;
+        result.memory = memory;
+        return result;
+    }
+
+    // The next monitor from left to right, or the one before, round in a
+    // ring. A floating window keeps its place and size in proportion; a tiled
+    // one is tiled there. Restore forgets it: its old place is elsewhere.
+    if (const int direction = monitorStep(name)) {
+        QList<QJsonObject> ring;
+        for (const QJsonValue &value : monitors)
+            ring << value.toObject();
+        std::stable_sort(ring.begin(), ring.end(), [](const QJsonObject &a, const QJsonObject &b) {
+            return a.value("x").toInt() != b.value("x").toInt() ? a.value("x").toInt() < b.value("x").toInt()
+                                                                : a.value("y").toInt() < b.value("y").toInt();
+        });
+        int here = 0;
+        for (int i = 0; i < ring.size(); ++i)
+            if (ring[i].value("id").toInt(-1) == monitor.value("id").toInt(-2))
+                here = i;
+        if (ring.size() < 2) {
+            result.error = QObject::tr("There is no other monitor");
+            return result;
+        }
+        const QJsonObject next = ring[(here + direction + ring.size()) % ring.size()];
+        static const QRegularExpression namePattern("^[A-Za-z0-9._-]+$");
+        const QString monitorName = next.value("name").toString();
+        const int workspaceId = next.value("activeWorkspace").toObject().value("id").toInt();
+        if (!namePattern.match(monitorName).hasMatch()) {
+            result.error = QObject::tr("The window's monitor can't be found");
+            return result;
+        }
+        steps.list << Dispatch{QString("hl.dsp.window.move({ monitor = \"%1\", %2 })").arg(monitorName, steps.window()),
+                               "movetoworkspace", QString("%1,address:%2").arg(workspaceId).arg(address)};
+        result.rect = current;
+        const Area there = workArea(next, options);
+        if (floating && !fullscreen && area.w > 0 && area.h > 0 && there.w > 0 && there.h > 0) {
+            const int bar = std::max(0, options.titlebar), b = std::max(0, options.border);
+            const Rect outer{current.x - b, current.y - bar - b, current.w + 2 * b, current.h + bar + 2 * b};
+            auto scaled = [](int value, int from, int to) { return int(std::floor(double(value) * to / from + 0.5)); };
+            Rect frame{there.x + scaled(outer.x - area.x, area.w, there.w), there.y + scaled(outer.y - area.y, area.h, there.h),
+                       scaled(outer.w, area.w, there.w), scaled(outer.h, area.h, there.h)};
+            frame.w = std::min(frame.w, there.w);
+            frame.h = std::min(frame.h, there.h);
+            frame.x = std::clamp(frame.x, there.x, there.x + there.w - frame.w);
+            frame.y = std::clamp(frame.y, there.y, there.y + there.h - frame.h);
+            const Rect rect{frame.x + b, frame.y + bar + b, frame.w - 2 * b, frame.h - bar - 2 * b};
+            if (rect.w > 0 && rect.h > 0) {
+                steps.place(rect, std::nullopt);
+                result.rect = rect;
+            }
+        }
+        result.dispatches = steps.list;
+        return result;
+    }
     if (area.w <= 0 || area.h <= 0) {
         result.error = noRoom;
         return result;

@@ -42,6 +42,7 @@ Catalogs::Paths Catalogs::Paths::system() {
     paths.downloads = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
     paths.themes = {home + "/.config/omarchy/themes", omarchy + "/themes"};
     paths.themeName = home + "/.local/state/omarchy/current/theme.name";
+    paths.workspaces = home + "/.local/state/omarchy/monitors/workspaces";
     return paths;
 }
 

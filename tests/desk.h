@@ -34,6 +34,8 @@ struct Desk {
         paths.emoji = root + "/emoji.json";
         paths.clipboard = root + "/clipboard.json";
         paths.downloads = home + "/Downloads";
+        // Omarchy's workspace blocks, written by the tests that need them.
+        paths.workspaces = root + "/workspaces";
         config.folders = {{home, 3}};
         config.scriptDirectories = {root + "/scripts"};
         // So paths under the made-up home read as "~/Documents".

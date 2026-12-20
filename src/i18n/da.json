@@ -32,6 +32,7 @@
     "one": "%Ln ord",
     "other": "%Ln ord"
   },
+  "A workspace is a number from 1 to 10": "Et arbejdsområde er et tal fra 1 til 10",
   "Action": "Handling",
   "Add another subject": "Tilføj endnu et emne",
   "Almost Maximize": "Næsten maksimér",
@@ -102,6 +103,8 @@
   "Move Up": "Flyt op",
   "Move in the list": "Flyt i listen",
   "Move to Trash": "Flyt til papirkurven",
+  "Move to Workspace…": "Flyt til arbejdsområde…",
+  "Next Monitor": "Næste skærm",
   "Next part of the command": "Næste del af kommandoen",
   "No command is on %1": "Der er ingen kommando på %1",
   "No matches": "Ingen resultater",
@@ -119,6 +122,7 @@
   "Open With…": "Åbn med…",
   "Paste": "Indsæt",
   "Press a key": "Tryk på en tast",
+  "Previous Monitor": "Forrige skærm",
   "Quit Bonito": "Afslut Bonito",
   "Read the sources again": "Læs kilderne igen",
   "Reading the sources again": "Læser kilderne igen",
@@ -158,6 +162,7 @@
   "Theme": "Tema",
   "Themes": "Temaer",
   "There is no item %1": "Elementet %1 findes ikke",
+  "There is no other monitor": "Der er ingen anden skærm",
   "There is no room on the monitor": "Der er ikke plads på skærmen",
   "There is no window layout %1": "Vindueslayoutet %1 findes ikke",
   "There is no window to place": "Der er intet vindue at placere",
@@ -178,6 +183,7 @@
   "Window Layout": "Vindueslayout",
   "Window Layouts": "Vindueslayouts",
   "With nothing typed, the commands run lately": "Uden noget skrevet: de seneste kommandoer",
+  "Workspace 1 to 10": "Arbejdsområde 1 til 10",
   "aLtErNaTiNg cAsE": "sKiFtEvIs sToRe oG sMå",
   "lowercase": "små bogstaver"
 }

@@ -62,7 +62,7 @@ bool applies(const QString &id, const Item &item) {
     if (id == "run-with-input") return kind == Item::Script && item.extra.value("input").toString() != "none";
     if (id == "focus" || id == "close") return kind == Item::Window;
     if (id == "apply-theme") return kind == Item::Theme;
-    if (id.startsWith("layout:")) return kind == Item::Window;
+    if (id.startsWith("layout:") || id == "to-workspace") return kind == Item::Window;
     if (id == "open") return kind == Item::App || item.isPath() || kind == Item::Url;
     if (id == "open-link") return kind == Item::Link;
     if (id == "copy") return isTextual(item) || item.isPath();
@@ -139,6 +139,7 @@ QList<Action> table() {
         plain("base64-encode", QObject::tr("Encode as Base64")),
         plain("sha256", QObject::tr("SHA-256 Hash")),
         plain("close", QObject::tr("Close")),
+        Action{"to-workspace", QObject::tr("Move to Workspace…"), Action::TextInput, {}, QObject::tr("Workspace 1 to 10")},
         plain("copy-id", QObject::tr("Copy Item ID")),
     };
     // A window can be put in any of the layouts, after the usual actions.
@@ -213,9 +214,10 @@ QList<Action> Actions::available(const QList<Item> &subjects) const {
     for (const Action &action : table()) {
         const bool all = std::all_of(subjects.begin(), subjects.end(),
                                      [&](const Item &subject) { return applies(action.id, subject); });
-        // A script takes one input, and a source is entered one at a time.
+        // A script takes one input, a source is entered one at a time, and a
+        // window is placed by itself.
         const bool single = action.id == "run-with-input" || action.id == "browse" || action.id == "resolve"
-                            || action.id == "open-link";
+                            || action.id == "open-link" || action.id.startsWith("layout:") || action.id == "to-workspace";
         if (all && (!single || subjects.size() == 1))
             fitting << action;
     }
@@ -492,6 +494,12 @@ void Actions::perform(const Action &action, const QList<Item> &subjects, const I
         Desktop::focusWindow(platform, first.value);
     } else if (id.startsWith("layout:")) {
         return placeWindow(first.value, id.mid(7), done);
+    } else if (id == "to-workspace") {
+        bool number = false;
+        const int slot = target.value.trimmed().toInt(&number);
+        if (number && slot >= 1 && slot <= 10)
+            return placeWindow(first.value, WindowLayout::workspace(slot), done);
+        outcome.error = QObject::tr("A workspace is a number from 1 to 10");
     } else if (id == "apply-theme") {
         // Omarchy's own command sets every app's colors and the background.
         if (!platform.start("omarchy", {"theme", "set", first.value}))
@@ -541,10 +549,13 @@ void Actions::placeWindow(const QString &address, const QString &layout, Done do
         for (const QJsonValue &client : answer.value("window").toArray())
             if (client.toObject().value("address").toString() == address)
                 window = client.toObject();
-        const WindowLayout::Options options = WindowLayout::options(
+        WindowLayout::Options options = WindowLayout::options(
             answer.value("gapsOut").toObject(), answer.value("gapsIn").toObject(), answer.value("border").toObject(),
             answer.value("barsEnabled").toObject(), answer.value("barHeight").toObject(), answer.value("barTag").toObject(),
             window.value("tags").toArray());
+        QFile blocks(m_catalogs->paths().workspaces);
+        if (!blocks.fileName().isEmpty() && blocks.open(QIODevice::ReadOnly))
+            options.blocks = WindowLayout::blocks(blocks.readAll());
         const QString placed = window.value("address").toString();
         const WindowLayout::Plan plan = WindowLayout::plan(layout, window, answer.value("monitors").toArray(),
                                                            m_placed.contains(placed) ? std::optional(m_placed.value(placed)) : std::nullopt,
