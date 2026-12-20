@@ -100,6 +100,18 @@ private slots:
         QCOMPARE(bench.launcher.highlighted("A<b", {1}, "#fff"), QString("A<font color=\"#fff\"><b>&lt;</b></font>b"));
     }
 
+    void windowLayoutsWaitForAFewLettersAndGiveWay() {
+        Bench bench;
+        QVERIFY(bench.open());
+        bench.launcher.type("ff");
+        QCOMPARE(bench.picked(), QString("app:firefox"));
+        QVERIFY(!bench.titles().contains("First Fourth"));
+        bench.press(Qt::Key_Backspace);
+        bench.launcher.type("left half");
+        QCOMPARE(bench.picked(), QString("layout:leftHalf"));
+        QCOMPARE(bench.launcher.action().id, QString("run"));
+    }
+
     void whatWasChosenForAQueryComesFirstNextTime() {
         Bench bench;
         QVERIFY(bench.open());

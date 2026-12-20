@@ -21,9 +21,10 @@ QByteArray read(const QString &path) {
 
 // The order results of equal standing appear in, and the order the sources
 // are listed in when browsing.
-const QStringList sourceOrder{"applications", "omarchy", "commands", "context", "links",     "items",
-                              "scripts",      "windows", "themes",   "files",   "clipboard", "emoji"};
-const QStringList enterable{"applications", "omarchy", "windows", "themes", "links", "scripts", "clipboard", "emoji"};
+const QStringList sourceOrder{"applications", "omarchy", "commands", "context", "links",   "items",     "scripts",
+                              "windows",      "layouts", "themes",   "files",   "clipboard", "emoji"};
+const QStringList enterable{"applications", "omarchy",  "windows", "layouts",   "themes",
+                            "links",        "scripts", "clipboard", "emoji"};
 
 } // namespace
 
@@ -79,6 +80,7 @@ void Catalogs::rescan() {
     set("emoji", Sources::emoji(read(m_paths.emoji)));
     set("context", Sources::context());
     set("commands", Sources::commands());
+    set("layouts", Sources::layouts());
     scanMenu();
     scanFiles();
     scanThemes();

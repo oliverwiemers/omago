@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QHash>
 #include <QList>
 #include <QString>
 #include <functional>
@@ -7,6 +8,7 @@
 #include "catalogs.h"
 #include "item.h"
 #include "platform.h"
+#include "windowlayout.h"
 
 // What can be done with a subject. Some actions are whole on their own
 // (Open), others need one more thing, the target (Open With… an app).
@@ -51,9 +53,13 @@ public:
 
 private:
     void runScript(const Item &script, const QStringList &input, Done done);
+    // Puts a window, by its address or the active one, in a layout.
+    void placeWindow(const QString &address, const QString &layout, Done done);
     void openConfiguration(Outcome *outcome);
 
     Platform *m_platform;
     Catalogs *m_catalogs;
     QString m_configPath;
+    QHash<QString, WindowLayout::Memory> m_placed; // by window address
+    QStringList m_placedOrder;
 };

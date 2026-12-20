@@ -6,6 +6,7 @@
 #include "config.h"
 #include "desk.h"
 #include "translator.h"
+#include "windowlayout.h"
 
 // What each action asks of the desktop. Nothing here starts a program: the
 // platform is the fake one, and the tests read what it was asked to do.
@@ -89,7 +90,11 @@ private slots:
 
     void aWindowIsSwitchedToAndCanBeClosed() {
         Bench bench;
-        QCOMPARE(bench.offered({window("0xabc")}), QStringList({"focus", "close"}));
+        const QStringList offered = bench.offered({window("0xabc")});
+        QCOMPARE(offered.mid(0, 2), QStringList({"focus", "close"}));
+        // Then every window layout.
+        QCOMPARE(offered.size(), 2 + WindowLayout::commands().size());
+        QVERIFY(offered.contains("layout:leftHalf"));
     }
 
     void aScriptThatNeedsInputOnlyRunsWithIt() {
@@ -196,6 +201,65 @@ private slots:
         QVERIFY(bench.perform("apply-theme", {theme}).error.isEmpty());
         QCOMPARE(bench.desk.platform.started.constLast().program, QString("omarchy"));
         QCOMPARE(bench.desk.platform.started.constLast().arguments, QStringList({"theme", "set", "tokyo-night"}));
+    }
+
+    // What `bash` answers for the window and the desktop around it.
+    static QByteArray desktopState(const QByteArray &window) {
+        return R"({"window":)" + window + R"(,"monitors":[{"id":0,"x":0,"y":0,"width":2560,"height":1440,"scale":1,"transform":0,)"
+               R"("reserved":[0,40,0,0],"focused":true}],"gapsOut":{"css":"10 10 10 10"},"gapsIn":{"css":"5 5 5 5"},)"
+               R"("border":{"int":2},"barsEnabled":null,"barHeight":null,"barTag":null})";
+    }
+
+    void aLayoutPlacesTheWindowBehindTheLauncher() {
+        Bench bench;
+        bench.desk.platform.answers["bash"].output = desktopState(
+            R"({"address":"0xabc","at":[100,140],"size":[800,600],"floating":true,"fullscreen":0,"monitor":0})");
+        Item layout = Sources::layouts().value(8);
+        QCOMPARE(layout.id, QString("layout:leftHalf"));
+        QCOMPARE(bench.offered({layout}).value(0), QString("run"));
+        const Outcome outcome = bench.perform("run", {layout});
+        QVERIFY2(outcome.error.isEmpty(), qPrintable(outcome.error));
+        // The active window was asked for, not a list of them.
+        QCOMPARE(bench.desk.platform.last("bash").arguments.value(3), QString());
+        // Then the dispatches went out, Lua first, each with its classic form.
+        const auto placed = bench.desk.platform.started.constLast();
+        QCOMPARE(placed.program, QString("bash"));
+        QCOMPARE(placed.arguments.value(2), QString("bonito-window"));
+        // Inside the screen gap of 10, less the border of 2: x 12, y 52.
+        QCOMPARE(placed.arguments.mid(3, 3),
+                 QStringList({"hl.dsp.window.resize({ x = 1261, y = 1376, window = \"address:0xabc\" })", "resizewindowpixel",
+                              "exact 1261 1376,address:0xabc"}));
+        QCOMPARE(placed.arguments.value(6), QString("hl.dsp.window.move({ x = 12, y = 52, window = \"address:0xabc\" })"));
+
+        // Restore takes it back, which only Bonito's memory of it knows.
+        bench.desk.platform.answers["bash"].output = desktopState(
+            R"({"address":"0xabc","at":[12,52],"size":[1261,1376],"floating":true,"fullscreen":0,"monitor":0})");
+        QVERIFY(bench.perform("run", {Sources::layouts().value(7)}).error.isEmpty());
+        QCOMPARE(bench.desk.platform.started.constLast().arguments.value(3),
+                 QString("hl.dsp.window.resize({ x = 800, y = 600, window = \"address:0xabc\" })"));
+        QCOMPARE(bench.perform("run", {Sources::layouts().value(7)}).error, QString("Bonito hasn't moved this window"));
+    }
+
+    void aWindowFromTheListIsPlacedAndFocused() {
+        Bench bench;
+        bench.desk.platform.answers["bash"].output = desktopState(
+            R"([{"address":"0xdef","at":[0,0],"size":[10,10],"floating":true,"fullscreen":0,"monitor":0},)"
+            R"({"address":"0xabc","at":[100,140],"size":[800,600],"floating":false,"fullscreen":0,"monitor":0}])");
+        const Outcome outcome = bench.perform("layout:maximize", {window("0xabc")});
+        QVERIFY2(outcome.error.isEmpty(), qPrintable(outcome.error));
+        QCOMPARE(bench.desk.platform.last("bash").arguments.value(3), QString("0xabc"));
+        const QStringList dispatched = bench.desk.platform.started.constLast().arguments;
+        QCOMPARE(dispatched.value(3), QString("hl.dsp.window.float({ action = \"on\", window = \"address:0xabc\" })"));
+        bench.desk.platform.flush();
+        QVERIFY(bench.desk.platform.last("hyprctl").arguments.join(' ').contains("address:0xabc"));
+    }
+
+    void withoutAWindowALayoutSaysSo() {
+        Bench bench;
+        bench.desk.platform.answers["bash"].output = desktopState("null");
+        QCOMPARE(bench.perform("run", {Sources::layouts().value(0)}).error, QString("There is no window to place"));
+        bench.desk.platform.missing << "bash";
+        QCOMPARE(bench.perform("run", {Sources::layouts().value(0)}).error, QString("bash could not be started"));
     }
 
     void openStartsAnAppInItsOwnScope() {

@@ -272,14 +272,14 @@ private slots:
         Catalogs catalogs(&f.platform, f.paths);
         catalogs.setConfig(f.config);
         QCOMPARE(ids(catalogs.catalogs()),
-                 (QStringList{"catalog:applications", "catalog:omarchy", "catalog:windows", "catalog:links",
-                              "catalog:scripts", "catalog:clipboard", "catalog:emoji"}));
+                 (QStringList{"catalog:applications", "catalog:omarchy", "catalog:windows", "catalog:layouts",
+                              "catalog:links", "catalog:scripts", "catalog:clipboard", "catalog:emoji"}));
         QVERIFY(catalogs.find("link:Wikipedia").isValid());
 
         f.config.sources["links"] = Config::Off;
         catalogs.setConfig(f.config);
         QVERIFY(!ids(catalogs.catalogs()).contains("catalog:links"));
-        QCOMPARE(catalogs.catalogs().size(), 6);
+        QCOMPARE(catalogs.catalogs().size(), 7);
         QVERIFY(!catalogs.find("catalog:links").isValid());
         QVERIFY(!catalogs.find("link:Wikipedia").isValid());
         const QStringList found = ids(catalogs.searchable());

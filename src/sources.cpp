@@ -15,6 +15,8 @@
 #include <QUrl>
 #include <algorithm>
 
+#include "windowlayout.h"
+
 namespace {
 
 bool truthy(const QString &value) { return value.compare("true", Qt::CaseInsensitive) == 0; }
@@ -668,6 +670,22 @@ QList<Item> Sources::themes(const QStringList &folders, const QStringList &direc
     return items;
 }
 
+QList<Item> Sources::layouts() {
+    QList<Item> items;
+    for (const WindowLayout::Command &command : WindowLayout::commands()) {
+        Item item;
+        item.kind = Item::Command;
+        item.id = "layout:" + command.name;
+        item.value = "bonito:layout:" + command.name;
+        item.title = command.title;
+        item.subtitle = QObject::tr("Window Layout");
+        item.icon = "glyph:layout";
+        item.source = "layouts";
+        items << item;
+    }
+    return items;
+}
+
 QList<Item> Sources::commands() {
     auto command = [](const QString &name, const QString &title) {
         Item item;
@@ -708,6 +726,8 @@ Item Sources::catalog(const QString &source) {
         item.title = QObject::tr("Scripts");
     else if (source == "themes")
         item.title = QObject::tr("Themes");
+    else if (source == "layouts")
+        item.title = QObject::tr("Window Layouts");
     else
         return {};
     return item;

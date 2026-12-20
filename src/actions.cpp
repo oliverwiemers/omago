@@ -4,15 +4,18 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonArray>
 #include <QJsonDocument>
+#include <QJsonObject>
 #include <QObject>
 #include <QRegularExpression>
 #include <QSaveFile>
-#include <QUrl>
 #include <QStringDecoder>
+#include <QUrl>
 #include <optional>
 
 #include "sources.h"
+#include "windowlayout.h"
 
 namespace {
 
@@ -59,6 +62,7 @@ bool applies(const QString &id, const Item &item) {
     if (id == "run-with-input") return kind == Item::Script && item.extra.value("input").toString() != "none";
     if (id == "focus" || id == "close") return kind == Item::Window;
     if (id == "apply-theme") return kind == Item::Theme;
+    if (id.startsWith("layout:")) return kind == Item::Window;
     if (id == "open") return kind == Item::App || item.isPath() || kind == Item::Url;
     if (id == "open-link") return kind == Item::Link;
     if (id == "copy") return isTextual(item) || item.isPath();
@@ -97,7 +101,7 @@ QList<Action> table() {
     };
     // In the order they are offered: the first that fits a subject is what
     // Return does.
-    return {
+    QList<Action> actions{
         plain("browse", QObject::tr("Browse")),
         plain("resolve", QObject::tr("Resolve")),
         plain("run", QObject::tr("Run")),
@@ -137,6 +141,10 @@ QList<Action> table() {
         plain("close", QObject::tr("Close")),
         plain("copy-id", QObject::tr("Copy Item ID")),
     };
+    // A window can be put in any of the layouts, after the usual actions.
+    for (const WindowLayout::Command &command : WindowLayout::commands())
+        actions << Action{"layout:" + command.name, command.title, Action::None, {}, QString()};
+    return actions;
 }
 
 QString joined(const QList<Item> &items) {
@@ -442,6 +450,9 @@ void Actions::perform(const Action &action, const QList<Item> &subjects, const I
     } else if (id == "run") {
         if (first.kind == Item::Script)
             return runScript(first, {}, done);
+        // A layout picked by name places the window the launcher is over.
+        if (first.value.startsWith("bonito:layout:"))
+            return placeWindow(QString(), first.value.mid(14), done);
         for (const Item &subject : subjects) {
             if (subject.value == "bonito:config")
                 openConfiguration(&outcome);
@@ -479,6 +490,8 @@ void Actions::perform(const Action &action, const QList<Item> &subjects, const I
         }
     } else if (id == "focus") {
         Desktop::focusWindow(platform, first.value);
+    } else if (id.startsWith("layout:")) {
+        return placeWindow(first.value, id.mid(7), done);
     } else if (id == "apply-theme") {
         // Omarchy's own command sets every app's colors and the background.
         if (!platform.start("omarchy", {"theme", "set", first.value}))
@@ -498,6 +511,74 @@ void Actions::perform(const Action &action, const QList<Item> &subjects, const I
         Desktop::copy(platform, ids.join('\n'));
     }
     done(outcome);
+}
+
+void Actions::placeWindow(const QString &address, const QString &layout, Done done) {
+    // What the arithmetic needs, in one answer: the window (one of the
+    // clients, or the one Hyprland calls active, which is the one behind the
+    // launcher), the monitors, and the options that put space around it. An
+    // option Hyprland doesn't have, such as hyprbars' when the plugin isn't
+    // loaded, is null.
+    static const QString state =
+        "if [[ -n $1 ]]; then w=$(hyprctl -j clients 2>/dev/null); else w=$(hyprctl -j activewindow 2>/dev/null); fi\n"
+        "[[ $w == \\{* || $w == \\[* ]] || w=null\n"
+        "m=$(hyprctl -j monitors 2>/dev/null); [[ $m == \\[* ]] || m=null\n"
+        "o() { local v; v=$(hyprctl -j getoption \"$1\" 2>/dev/null); [[ $v == \\{* ]] && printf %s \"$v\" || printf null; }\n"
+        "printf '{\"window\":%s,\"monitors\":%s,\"gapsOut\":%s,\"gapsIn\":%s,\"border\":%s,"
+        "\"barsEnabled\":%s,\"barHeight\":%s,\"barTag\":%s}' \"$w\" \"$m\" "
+        "\"$(o general:gaps_out)\" \"$(o general:gaps_in)\" \"$(o general:border_size)\" "
+        "\"$(o plugin:hyprbars:enabled)\" \"$(o plugin:hyprbars:bar_height)\" \"$(o plugin:hyprbars:workspace_tag)\"\n";
+    Platform *platform = m_platform;
+    platform->run("bash", {"-c", state, "bonito-window", address}, QByteArray(),
+                  [this, platform, address, layout, done](int exitCode, const QByteArray &output, const QByteArray &) {
+        Outcome outcome;
+        if (exitCode < 0) {
+            outcome.error = QObject::tr("%1 could not be started").arg("bash");
+            return done(outcome);
+        }
+        const QJsonObject answer = QJsonDocument::fromJson(output).object();
+        QJsonObject window = answer.value("window").toObject();
+        for (const QJsonValue &client : answer.value("window").toArray())
+            if (client.toObject().value("address").toString() == address)
+                window = client.toObject();
+        const WindowLayout::Options options = WindowLayout::options(
+            answer.value("gapsOut").toObject(), answer.value("gapsIn").toObject(), answer.value("border").toObject(),
+            answer.value("barsEnabled").toObject(), answer.value("barHeight").toObject(), answer.value("barTag").toObject(),
+            window.value("tags").toArray());
+        const QString placed = window.value("address").toString();
+        const WindowLayout::Plan plan = WindowLayout::plan(layout, window, answer.value("monitors").toArray(),
+                                                           m_placed.contains(placed) ? std::optional(m_placed.value(placed)) : std::nullopt,
+                                                           options);
+        if (!plan.error.isEmpty()) {
+            outcome.error = plan.error;
+            return done(outcome);
+        }
+        // Remembered for Restore, in memory only. Closed windows never say
+        // so, so the oldest are let go instead.
+        m_placedOrder.removeAll(plan.address);
+        if (plan.memory) {
+            m_placed[plan.address] = *plan.memory;
+            m_placedOrder << plan.address;
+            while (m_placedOrder.size() > 200)
+                m_placed.remove(m_placedOrder.takeFirst());
+        } else {
+            m_placed.remove(plan.address);
+        }
+        // Each dispatch is tried in Lua first, then in the classic form. Only
+        // numbers and a checked address reach the command line.
+        QStringList arguments{"-c",
+                              "while (( $# >= 3 )); do r=$(hyprctl dispatch \"$1\" 2>&1); [[ $r == ok* ]] || "
+                              "hyprctl dispatch \"$2\" \"$3\" >/dev/null 2>&1; shift 3; done",
+                              "bonito-window"};
+        for (const WindowLayout::Dispatch &dispatch : plan.dispatches)
+            arguments << dispatch.lua << dispatch.classic << dispatch.argument;
+        if (!plan.dispatches.isEmpty() && !platform->start("bash", arguments))
+            outcome.error = QObject::tr("%1 could not be started").arg("bash");
+        // A window picked from the list is the one to work in next.
+        else if (!address.isEmpty())
+            Desktop::focusWindow(*platform, address);
+        done(outcome);
+    });
 }
 
 void Actions::runScript(const Item &script, const QStringList &input, Done done) {

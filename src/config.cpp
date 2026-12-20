@@ -274,7 +274,7 @@ Config Config::parse(const QByteArray &toml, QString *error) {
     if (const toml::table *table = top.table("sources")) {
         Section sources(*table, "sources", &errors);
         static const QStringList known{"applications", "files", "omarchy",  "windows", "links",   "emoji",
-                                       "clipboard",    "scripts", "items", "context", "commands", "themes"};
+                                       "clipboard",    "scripts", "items", "context", "commands", "themes", "layouts"};
         for (const auto &[name, node] : sources.entries()) {
             const auto value = node->value<std::string>();
             const QString reach = value ? text(*value) : QString();

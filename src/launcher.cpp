@@ -908,9 +908,18 @@ QList<Launcher::Row> Launcher::ranked(const QString &query, const QList<Item> &p
         alias = "file:" + Config::expand(alias.mid(5));
     bool aliased = false;
     const QDateTime now = QDateTime::currentDateTime();
+    // Window layouts share their words with everything ("ff" is First Fourth
+    // as much as Firefox), so they wait for a few letters and give way to
+    // an equally good match from another source.
+    const bool layoutsToo = query.trimmed().size() >= 3;
     for (const Item &item : pool) {
+        const bool layout = item.source == "layouts";
+        if (layout && !layoutsToo && learned)
+            continue;
         const Match match = Matcher::match(query, item);
         int score = match.score;
+        if (layout && score > 0 && learned)
+            score = qMax(1, score - 30);
         if (!alias.isEmpty() && item.id == alias) {
             score = qMax(score, 1) + 1000;
             aliased = true;

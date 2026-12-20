@@ -58,6 +58,8 @@ QList<Item> context();
 // each with its preview from the first of `directories` that has the theme.
 // `current` is the folder name of the theme in use.
 QList<Item> themes(const QStringList &folders, const QStringList &directories, const QString &current);
+// The window layouts by name, for the window the launcher is over.
+QList<Item> layouts();
 QList<Item> commands();
 // A source as something to enter.
 Item catalog(const QString &source);
