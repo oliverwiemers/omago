@@ -249,9 +249,9 @@ private slots:
         const Item notes = bench.desk.file("Documents/notes.md");
         const Item projects = bench.desk.file("Projects");
         QVERIFY(bench.perform("move-to", {notes}, projects).error.isEmpty());
-        QCOMPARE(bench.desk.platform.last("mv").arguments, QStringList({"--", notes.value, projects.value + "/"}));
+        QCOMPARE(bench.desk.platform.last("mv").arguments, QStringList({"-n", "--", notes.value, projects.value + "/"}));
         QVERIFY(bench.perform("copy-to", {notes}, projects).error.isEmpty());
-        QCOMPARE(bench.desk.platform.last("cp").arguments, QStringList({"-a", "--", notes.value, projects.value + "/"}));
+        QCOMPARE(bench.desk.platform.last("cp").arguments, QStringList({"-a", "--update=none", "--", notes.value, projects.value + "/"}));
     }
 
     void movingNeverWritesOverWhatIsThere() {

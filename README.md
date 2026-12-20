@@ -1,0 +1,229 @@
+# Bonito
+
+A keyboard launcher for Omarchy that works in sentences. Pick a thing, pick what to do with it, and, when the action needs one, pick a target: *Budget 2027.ods → Open With… → Omacalc*. Most of the time the sentence is one word and Return, because the action Bonito offers first is the one you wanted.
+
+![Bonito with a file, the action Open With…, and an app as its target](docs/screenshot.png)
+
+It finds your apps, files, open windows, the Omarchy menu, emoji, the clipboard history, your own scripts and web searches; it learns which result you mean by what you type; and it follows your Omarchy theme and language as they change.
+
+Built with **Qt Quick (QML)** and the Material style, like Omarchy's own apps. The C++ side compiles to a single executable with the QML embedded in it. It stays running after its first start, so the window is there the moment you press the key.
+
+## How it works
+
+The window has a slot for each part of the sentence:
+
+1. **Subject.** Type a few letters of anything. Letters match in order, not only at the start: `ff` finds Firefox, `b27` finds Budget 2027.ods. The list underneath shows the other matches.
+2. **Action.** Tab moves on to what can be done with the subject, with the usual action already chosen. Type to pick another: `ow` for Open With…, `tr` for Move to Trash.
+3. **Target.** Actions that end in `…` take one more thing: the app to open a file with, the folder to move it to, the text to send to a search.
+
+Return runs the sentence from any slot. What you pick for a few letters is remembered, so the next time those letters put it first, and an action you prefer for an item becomes its default.
+
+Some things to try:
+
+| Type | Then | What happens |
+| --- | --- | --- |
+| `fire` | Return | Firefox opens, or its window comes to the front if it is already running |
+| `notes` | Tab `ow` Tab `ed` Return | The file opens in the app you picked |
+| `.` `6*7+12` | Return | `54` is copied; Text Mode works out what you type |
+| `.` `5 ft in cm`, `15% of 240`, `days until 24 dec`, `time in tokyo` | | Units, percentages, dates and time zones are worked out too |
+| `wiki` | Return, type `bonito`, Return | A Smart Link searches the web with what you typed |
+| `down` | → | Steps into the folder; ← steps back out |
+| `report` `,` `budget` | Tab `mt` Tab `doc` Return | Both files move to the folder: the comma collects several subjects |
+| `.` `Gate B14` | Tab `lar` Return | Shows the text across the screen in large type |
+
+### What it finds
+
+| Source | What is in it |
+| --- | --- |
+| Applications | Every app with a launcher entry, minus the ones Omarchy hides |
+| Files | Your home folder and the usual folders in it, to a depth you can set |
+| Open Windows | Every window on any workspace: Switch To, or Close |
+| Omarchy Menu | Everything in the Omarchy menu as a searchable command |
+| Smart Links | Web searches that take what you type, such as Wikipedia and the Arch Wiki |
+| Scripts | Your own scripts in `~/.config/bonito/scripts` |
+| Emoji | Stepped into rather than searched, so they don't crowd the list |
+| Clipboard History | Omarchy's clipboard history; Return pastes the entry |
+| Current Selection, Current Clipboard, Last Download | What is selected in the window behind, what was copied last, the newest file in Downloads |
+
+→ on a source steps into it, and with nothing typed the window lists the sources.
+
+### Modes
+
+- **Fuzzy** (Ctrl+1) is the search above.
+- **Text** (Ctrl+2, or `.`) takes what you type as text: a calculation, a web address, a path, or words to copy, paste, change the case of, append to a file, or send to a Smart Link or script. Typing a number followed by an operator switches to it by itself.
+- **Combo** (Ctrl+4) runs a command per key, one key after another: `t` for a terminal, `o` then `s` for an Omarchy screenshot. The keys are yours to define.
+
+## Shortcuts
+
+| Key | Action |
+| --- | --- |
+| Return | Run, or go on to the target |
+| Tab / Shift+Tab | Next / previous part of the command |
+| ↑ ↓, Page Up / Page Down | Move in the list |
+| → ← | Into a folder or source, and back |
+| `,` | Add another subject |
+| `.` | Type text or a calculation |
+| `'` | Edit the selection as text |
+| Backspace | Clear what was typed, or step back |
+| Esc | Leave Text Mode or a group of Combo keys, otherwise close |
+| Ctrl+1 / Ctrl+2 / Ctrl+4 | Fuzzy, Text, Combo Mode |
+| Ctrl+K | Choose the action |
+| Ctrl+G | Take the text selected in the window behind |
+| Ctrl+V | Take the clipboard |
+| Ctrl+C | Copy the selection |
+| Alt+. | Repeat the last action on the current subject |
+| Ctrl+R | Read the sources again |
+| F1, Ctrl+? | Show or hide the shortcuts |
+| Ctrl+W | Close |
+| Ctrl+Q | Quit Bonito |
+
+## Install
+
+Bonito isn't in the Omarchy Package Repository. Build it and install it for your user:
+
+```bash
+omarchy-pkg-add base-devel cmake qt6-base qt6-declarative qt6-svg qt6-wayland layer-shell-qt tomlplusplus
+bin/build
+cmake --install build --prefix ~/.local
+```
+
+It then shows up in the app launcher. Bonito never changes your Omarchy configuration, so binding a key is yours to do, in `~/.config/hypr/bindings.lua`:
+
+```lua
+o.bind("ALT + SPACE", "Bonito", "bonito toggle")
+```
+
+The first press starts it; from then on it stays in the background and answers at once. To have it ready from login, add `o.launch_on_start("bonito daemon")` to `~/.config/hypr/autostart.lua`.
+
+## Command line
+
+```text
+bonito [toggle]                           Show the launcher, or hide it
+bonito show | hide                        Show it, or hide it
+bonito daemon                             Start in the background without showing it
+bonito stage <subject> [action] [target]  Show it with a command filled in
+bonito run <subject> [action] [target]    Run a command without showing it
+bonito rescan                             Read the sources again
+bonito quit                               Stop the running Bonito
+bonito --demo                             A made-up desktop instead of yours, for trying it out
+```
+
+A subject or target is an item's id (`app:firefox`, `file:~/notes.md`, `text:hello`, `link:Wikipedia`), and the action Copy Item ID gives the id of anything. That makes any sentence a key binding:
+
+```lua
+o.bind("SUPER + SHIFT + W", "Search Wikipedia", "bonito stage link:Wikipedia")
+```
+
+## Configuration
+
+`~/.config/bonito/config.toml` holds only what differs from the defaults, and is read again as you save it. Open Configuration File in the launcher creates it with every setting as a commented example. A mistake in it is shown in the window with its line number.
+
+```toml
+[settings]
+results_delay = 0.0          # seconds before the list shows; Down shows it at once
+typing_timeout = 2.5         # seconds of pause after which typing starts over; 0 is never
+navigation = "arrows"        # "arrows", "emacs" (Ctrl+N/P/F/B) or "vim" (Ctrl+J/K/L/H)
+backspace = "clear"          # "clear" or "delete"
+space = "normal"             # "normal", "text" or "target"
+text_when_no_results = false # go to Text Mode when nothing matches
+max_results = 60
+
+[sources]                    # "search", "browse" (only by stepping into it) or "off"
+emoji = "browse"
+clipboard = "browse"
+
+[aliases]                    # an abbreviation that always finds one item
+ff = "app:firefox"
+
+[files]
+ignore = ["node_modules", "build"]
+
+[[files.folders]]            # a list here replaces the default folders
+path = "~/Projects"
+depth = 2
+
+[[links]]                    # a list here replaces the default Smart Links
+name = "Arch Wiki"
+url = "https://wiki.archlinux.org/index.php?search={{input}}"
+
+[[items]]                    # text of your own to find by name
+name = "shrug"
+value = '¯\_(ツ)_/¯'
+
+[[combo]]                    # a list here replaces the default Combo Mode keys
+key = "t"
+label = "Terminal"
+command = "omarchy-launch-terminal"
+
+[[combo]]                    # a key can open a group of further keys
+key = "w"
+label = "Web"
+  [[combo.bindings]]
+  key = "g"
+  url = "https://github.com"
+```
+
+A Combo key leads to exactly one of `command`, `item` (with an optional `action`), `url`, `text`, `search`, or `bindings`. In a Smart Link, `{{input}}` is what you type, `{{input|plusify}}` the same with `+` for spaces, and `{{clipboard}}` what was copied last.
+
+### Scripts
+
+Any executable file in `~/.config/bonito/scripts` is an item you can run. Comments at its top say how:
+
+```bash
+#!/bin/bash
+# @bonito.name Shout
+# @bonito.subtitle Uppercase what it is given
+# @bonito.input stdin-required
+# @bonito.output text
+tr '[:lower:]' '[:upper:]'
+```
+
+- `input`: `arguments` (the default), `stdin` or `none`; add `-required` (`stdin-required`) when it can't run without.
+- `output`: `text` hands what the script prints back as the next subject, `files` does the same with the paths it prints, and by default the output is ignored.
+- `mode background` runs it without waiting for it.
+
+Send to Script… passes text or files to a script, so scripts work as actions too.
+
+## Requirements
+
+Omarchy with Hyprland. At run time Bonito uses what Omarchy already has: `uwsm-app` to start apps, `hyprctl` for windows, `wl-clipboard` and `wtype` to copy and paste, `gio` for the trash, and `xdg-open`.
+
+What Bonito learns is kept in `~/.local/state/bonito/learning.json`; delete it to start over. Nothing leaves the machine except the web address you choose to open.
+
+## Build
+
+```bash
+bin/build
+```
+
+This produces a single `bonito` binary in `build/`. It needs a C++17 compiler, `cmake`, Qt 6 (`qt6-base`, `qt6-declarative`, `qt6-svg`, `qt6-wayland`), `layer-shell-qt` and `tomlplusplus`.
+
+## Test
+
+```bash
+bin/test
+```
+
+Builds, then runs every test offscreen: the matching, the learning, the calculator, the configuration, each source, the actions against a fake desktop, and the real window driven by key presses. CI runs the same on Arch on every push.
+
+To see the window without touching your own desktop, `omarchy agent look app -- ./build/bonito --demo` draws it offscreen with made-up apps and files.
+
+## What's next
+
+Ideas, roughly in the order they would be useful:
+
+- A theme switcher with a preview, and Omarchy's window commands (halves, thirds, move to workspace) as actions on a window.
+- Ctrl+1–9 to run the first nine results, and a web-search fallback when nothing matches.
+- Snippets with placeholders, and a file search that goes beyond the indexed folders.
+- `bonito doctor` and a setup command that prints the binding to add.
+- A package in the Omarchy Package Repository.
+
+## Credits
+
+Bonito's way of working, a subject, an action and a target, comes from [Tuna](https://tunaformac.com) for the Mac, which has it from Quicksilver. Bonito is an independent app written from Tuna's public documentation; it contains no Tuna code and is not affiliated with it. If you are on a Mac, use Tuna.
+
+On Omarchy, [oma-cast](https://github.com/typecraft-dev/oma-cast) showed how well a launcher fits the desktop (the Omarchy menu as commands, switching to a window that is already open), and [tinycast](https://github.com/abue-ammar/tinycast) is another take worth a look.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

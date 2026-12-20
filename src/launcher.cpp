@@ -140,8 +140,11 @@ QVariantList Launcher::panes() const {
         // What typed text works out to, beside the text itself.
         map["result"] = slot.editing && row && row->item.kind != Item::Text ? row->title : QString();
         map["count"] = pane == Subject ? int(m_staged.size()) : 0;
-        map["shown"] = pane != Target || verb.target != Action::None;
-        if (pane == Subject)
+        // Combo Mode is one key after another, so there is one slot to say so.
+        map["shown"] = m_combo ? pane == Subject : pane != Target || verb.target != Action::None;
+        if (m_combo)
+            map["placeholder"] = tr("Press a key");
+        else if (pane == Subject)
             map["placeholder"] = slot.editing ? tr("Type text") : slot.query.isEmpty() ? tr("Type to search") : tr("No matches");
         else if (pane == Verb)
             map["placeholder"] = slot.query.isEmpty() ? tr("Action") : tr("No matches");

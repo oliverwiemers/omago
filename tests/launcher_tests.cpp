@@ -837,6 +837,39 @@ private slots:
         QCOMPARE(bench.pane(0).value("query").toString(), QString());
         QVERIFY(bench.launcher.subjects().isEmpty());
     }
+
+    // The README's examples: a couple of letters are enough for an action.
+    void aFewLettersPickTheActionMeant_data() {
+        QTest::addColumn<QString>("subject");
+        QTest::addColumn<QString>("letters");
+        QTest::addColumn<QString>("action");
+        QTest::newRow("open with") << "notes" << "ow" << "open-with";
+        QTest::newRow("trash") << "notes" << "tr" << "trash";
+        QTest::newRow("move to") << "notes" << "mt" << "move-to";
+        QTest::newRow("copy to") << "notes" << "ct" << "copy-to";
+        QTest::newRow("copy path") << "notes" << "cp" << "copy-path";
+        QTest::newRow("large type") << ".Gate B14" << "lar" << "large-type";
+        QTest::newRow("uppercase") << ".Gate B14" << "up" << "upper";
+    }
+
+    void aFewLettersPickTheActionMeant() {
+        QFETCH(QString, subject);
+        QFETCH(QString, letters);
+        QFETCH(QString, action);
+        Bench bench;
+        QVERIFY(bench.open());
+        bench.launcher.type(subject);
+        bench.press(Qt::Key_Tab);
+        bench.launcher.type(letters);
+        QCOMPARE(bench.launcher.action().id, action);
+    }
+
+    void lettersFindAnItemAnywhereInItsName() {
+        Bench bench;
+        QVERIFY(bench.open());
+        bench.launcher.type("tkpdf");
+        QCOMPARE(bench.picked(), "file:" + bench.desk.path("Downloads/ticket.pdf"));
+    }
 };
 
 QTEST_GUILESS_MAIN(LauncherTests)

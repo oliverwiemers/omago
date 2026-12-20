@@ -291,6 +291,9 @@ ApplicationWindow {
         focus: true
         padding: 24
         onClosed: win.refocus()
+        // Material's own dimming is a pale wash, which on a dark theme
+        // lights the window up; this one fades it into its background.
+        Overlay.modal: Rectangle { color: Qt.alpha(theme.background, 0.8) }
         background: Rectangle {
             color: theme.background
             border.color: theme.colors.selection

@@ -288,8 +288,10 @@ void Actions::perform(const Action &action, const QList<Item> &subjects, const I
                 return done(outcome);
             }
         }
-        const QStringList arguments = (id == "move-to" ? QStringList{"--"} : QStringList{"-a", "--"}) + values(subjects)
-                                      + QStringList{target.value + "/"};
+        // The tools are told the same, in case a file of that name turns up
+        // between the check and the move.
+        const QStringList arguments = (id == "move-to" ? QStringList{"-n", "--"} : QStringList{"-a", "--update=none", "--"})
+                                      + values(subjects) + QStringList{target.value + "/"};
         return platform.run(id == "move-to" ? "mv" : "cp", arguments, QByteArray(),
                             [done](int exitCode, const QByteArray &, const QByteArray &errors) {
                                 Outcome result;
