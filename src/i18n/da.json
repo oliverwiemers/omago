@@ -12,6 +12,10 @@
   "%1 returned a path that isn't there: %2": "%1 gav en sti, der ikke findes: %2",
   "%1 takes no target": "%1 tager ikke noget mål",
   "%1 · Workspace %2": "%1 · Arbejdsområde %2",
+  "%Ln characters": {
+    "one": "%Ln tegn",
+    "other": "%Ln tegn"
+  },
   "%Ln commands": {
     "one": "%Ln kommando",
     "other": "%Ln kommandoer"
@@ -19,6 +23,14 @@
   "%Ln days": {
     "one": "%Ln dag",
     "other": "%Ln dage"
+  },
+  "%Ln lines": {
+    "one": "%Ln linje",
+    "other": "%Ln linjer"
+  },
+  "%Ln words": {
+    "one": "%Ln ord",
+    "other": "%Ln ord"
   },
   "Action": "Handling",
   "Add another subject": "Tilføj endnu et emne",
@@ -41,18 +53,25 @@
   "Copy Path": "Kopiér sti",
   "Copy To…": "Kopiér til…",
   "Copy the selection": "Kopiér det valgte",
+  "Count Words": "Tæl ord",
   "Current Clipboard": "Aktuel udklipsholder",
   "Current Selection": "Aktuel markering",
+  "Decode Base64": "Afkod Base64",
+  "Decode URL": "Afkod URL",
   "Downloads is empty": "Downloads er tom",
   "Edit the selection as text": "Redigér det valgte som tekst",
   "Emoji": "Emoji",
+  "Encode as Base64": "Kod som Base64",
+  "Encode for a URL": "Kod til en URL",
   "F1 Shortcuts": "F1 Genveje",
+  "Format JSON": "Formatér JSON",
   "Fuzzy": "Fuzzy",
   "Fuzzy, Text, Combo Mode": "Fuzzy-, tekst- og combo-tilstand",
   "Image": "Billede",
   "Into a folder or source, and back": "Ind i en mappe eller kilde, og tilbage",
   "Keyboard Shortcuts": "Tastaturgenveje",
   "Last Download": "Seneste download",
+  "Make a Slug": "Lav en slug",
   "Move To…": "Flyt til…",
   "Move in the list": "Flyt i listen",
   "Move to Trash": "Flyt til papirkurven",
@@ -83,6 +102,7 @@
   "Run with Input…": "Kør med input…",
   "Run, or go on to the target": "Kør, eller gå videre til målet",
   "Running…": "Kører…",
+  "SHA-256 Hash": "SHA-256-hash",
   "Script": "Script",
   "Scripts": "Scripts",
   "Send to Script…": "Send til script…",
@@ -102,6 +122,7 @@
   "There is no item %1": "Elementet %1 findes ikke",
   "There is nothing to repeat": "Der er intet at gentage",
   "Title Case": "Stort Begyndelsesbogstav",
+  "Trim Spaces": "Fjern mellemrum",
   "Type text": "Skriv tekst",
   "Type text or a calculation": "Skriv tekst eller et regnestykke",
   "Type the text first": "Skriv først teksten",

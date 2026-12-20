@@ -823,6 +823,83 @@ private slots:
         QCOMPARE(script.extra.value("background").toBool(), true);
     }
 
+    void tunaScriptsAreReadLikeBonitosOwn() {
+        const Item script = Sources::script(executable("scripts/shout.sh", "#!/bin/bash\n"
+                                                                          "# @tuna.name Shout\n"
+                                                                          "# @tuna.input stdin-required\n"
+                                                                          "# @tuna.output text\n"
+                                                                          "tr a-z A-Z\n"));
+        QCOMPARE(script.title, QString("Shout"));
+        QCOMPARE(script.extra.value("input").toString(), QString("stdin"));
+        QCOMPARE(script.extra.value("required").toBool(), true);
+        QCOMPARE(script.extra.value("output").toString(), QString("text"));
+    }
+
+    void raycastScriptCommandsAreReadForWhatTheyShare() {
+        const QString path = executable("scripts/define.sh", "#!/bin/bash\n"
+                                                             "# Required parameters:\n"
+                                                             "# @raycast.schemaVersion 1\n"
+                                                             "# @raycast.title Define Word\n"
+                                                             "# @raycast.mode fullOutput\n"
+                                                             "# Optional parameters:\n"
+                                                             "# @raycast.icon 📖\n"
+                                                             "# @raycast.argument1 { \"type\": \"text\", \"placeholder\": \"Word\" }\n"
+                                                             "# @raycast.packageName Dictionary\n"
+                                                             "dict \"$1\"\n");
+        const Item script = Sources::script(path);
+        QCOMPARE(script.title, QString("Define Word"));
+        QCOMPARE(script.subtitle, QString("Dictionary"));
+        QCOMPARE(script.icon, QString("text:📖"));
+        QCOMPARE(script.extra.value("input").toString(), QString("arguments"));
+        QCOMPARE(script.extra.value("required").toBool(), true);
+        QCOMPARE(script.extra.value("placeholder").toString(), QString("Word"));
+        QCOMPARE(script.extra.value("output").toString(), QString("text"));
+        QCOMPARE(script.extra.value("background").toBool(), false);
+    }
+
+    void raycastModesSayWhereTheOutputGoes_data() {
+        QTest::addColumn<QByteArray>("header");
+        QTest::addColumn<QString>("output");
+        QTest::addColumn<bool>("background");
+        QTest::addColumn<QString>("input");
+        QTest::newRow("silent") << QByteArray("# @raycast.mode silent\n") << "text" << true << "none";
+        QTest::newRow("compact") << QByteArray("# @raycast.mode compact\n") << "text" << true << "none";
+        QTest::newRow("inline") << QByteArray("# @raycast.mode inline\n") << "text" << false << "none";
+        QTest::newRow("optional dropdown")
+            << QByteArray("# @raycast.mode silent\n"
+                          "# @raycast.argument1 {\"type\":\"dropdown\",\"optional\":true,\"data\":[{\"title\":\"A\",\"value\":\"a\"},{\"title\":\"B\",\"value\":\"b\"}]}\n")
+            << "text" << true << "arguments";
+        // Bonito's own word wins over Raycast's.
+        QTest::newRow("bonito overrides") << QByteArray("# @raycast.mode fullOutput\n# @bonito.output none\n") << "none" << false << "none";
+    }
+
+    void raycastModesSayWhereTheOutputGoes() {
+        QFETCH(QByteArray, header);
+        QFETCH(QString, output);
+        QFETCH(bool, background);
+        QFETCH(QString, input);
+        const Item script = Sources::script(executable("scripts/mode.sh", "#!/bin/bash\n# @raycast.title Mode\n" + header));
+        QCOMPARE(script.extra.value("output").toString(), output);
+        QCOMPARE(script.extra.value("background").toBool(), background);
+        QCOMPARE(script.extra.value("input").toString(), input);
+        if (QByteArray(QTest::currentDataTag()) == "optional dropdown") {
+            QCOMPARE(script.extra.value("required").toBool(), false);
+            QCOMPARE(script.extra.value("options").toStringList(), (QStringList{"a", "b"}));
+        }
+    }
+
+    void scriptIconIsAThemeIconAPictureOrACharacter() {
+        file("scripts/pictures/fish.png", "not really a picture");
+        QCOMPARE(Sources::script(executable("scripts/a.sh", "#!/bin/sh\n# @bonito.icon pictures/fish.png\n")).icon,
+                 at("scripts/pictures/fish.png"));
+        QCOMPARE(Sources::script(executable("scripts/b.sh", "#!/bin/sh\n# @bonito.icon org.gnome.Nautilus\n")).icon,
+                 QString("org.gnome.Nautilus"));
+        QCOMPARE(Sources::script(executable("scripts/c.sh", "#!/bin/sh\n# @bonito.icon missing/fish.png\n")).icon,
+                 QString("glyph:script"));
+        QCOMPARE(Sources::script(executable("scripts/d.sh", "#!/bin/sh\n# @raycast.icon https://example.com/i.png\n")).icon,
+                 QString("glyph:script"));
+    }
+
     void scriptWithoutAHeaderIsNamedAfterItsFile() {
         const Item script = Sources::script(executable("scripts/resize-images_fast.sh", "#!/bin/bash\necho resized\n"));
         QVERIFY(script.isValid());

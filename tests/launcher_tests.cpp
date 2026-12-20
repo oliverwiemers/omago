@@ -806,6 +806,17 @@ private slots:
         QVERIFY(bench.launcher.status().contains("boom"));
     }
 
+    void aScriptSaysWhatItWantsToBeGiven() {
+        Bench bench;
+        const QString path = bench.desk.script("define.sh", "# @raycast.title Define Word\n"
+                                                            "# @raycast.argument1 {\"type\": \"text\", \"placeholder\": \"Word\"}\n");
+        bench.catalogs.refresh();
+        QVERIFY(bench.open());
+        QCOMPARE(bench.launcher.stage("script:" + path, "run-with-input"), QString());
+        QCOMPARE(bench.launcher.pane(), 2);
+        QCOMPARE(bench.pane(2).value("placeholder").toString(), QString("Word"));
+    }
+
     void bonitosOwnCommandsReachTheWindow() {
         Bench bench;
         QVERIFY(bench.open());

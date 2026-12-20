@@ -148,8 +148,11 @@ QVariantList Launcher::panes() const {
             map["placeholder"] = slot.editing ? tr("Type text") : slot.query.isEmpty() ? tr("Type to search") : tr("No matches");
         else if (pane == Verb)
             map["placeholder"] = slot.query.isEmpty() ? tr("Action") : tr("No matches");
-        else
-            map["placeholder"] = slot.query.isEmpty() ? verb.prompt : tr("No matches");
+        else {
+            // A script may say what it wants to be given.
+            const QString asked = verb.id == "run-with-input" ? current(Subject).extra.value("placeholder").toString() : QString();
+            map["placeholder"] = !slot.query.isEmpty() ? tr("No matches") : asked.isEmpty() ? verb.prompt : asked;
+        }
         shown << map;
     }
     return shown;

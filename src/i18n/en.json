@@ -12,6 +12,10 @@
   "%1 returned a path that isn't there: %2": "%1 returned a path that isn't there: %2",
   "%1 takes no target": "%1 takes no target",
   "%1 · Workspace %2": "%1 · Workspace %2",
+  "%Ln characters": {
+    "one": "%Ln character",
+    "other": "%Ln characters"
+  },
   "%Ln commands": {
     "one": "%Ln command",
     "other": "%Ln commands"
@@ -19,6 +23,14 @@
   "%Ln days": {
     "one": "%Ln day",
     "other": "%Ln days"
+  },
+  "%Ln lines": {
+    "one": "%Ln line",
+    "other": "%Ln lines"
+  },
+  "%Ln words": {
+    "one": "%Ln word",
+    "other": "%Ln words"
   },
   "Action": "Action",
   "Add another subject": "Add another subject",
@@ -41,18 +53,25 @@
   "Copy Path": "Copy Path",
   "Copy To…": "Copy To…",
   "Copy the selection": "Copy the selection",
+  "Count Words": "Count Words",
   "Current Clipboard": "Current Clipboard",
   "Current Selection": "Current Selection",
+  "Decode Base64": "Decode Base64",
+  "Decode URL": "Decode URL",
   "Downloads is empty": "Downloads is empty",
   "Edit the selection as text": "Edit the selection as text",
   "Emoji": "Emoji",
+  "Encode as Base64": "Encode as Base64",
+  "Encode for a URL": "Encode for a URL",
   "F1 Shortcuts": "F1 Shortcuts",
+  "Format JSON": "Format JSON",
   "Fuzzy": "Fuzzy",
   "Fuzzy, Text, Combo Mode": "Fuzzy, Text, Combo Mode",
   "Image": "Image",
   "Into a folder or source, and back": "Into a folder or source, and back",
   "Keyboard Shortcuts": "Keyboard Shortcuts",
   "Last Download": "Last Download",
+  "Make a Slug": "Make a Slug",
   "Move To…": "Move To…",
   "Move in the list": "Move in the list",
   "Move to Trash": "Move to Trash",
@@ -83,6 +102,7 @@
   "Run with Input…": "Run with Input…",
   "Run, or go on to the target": "Run, or go on to the target",
   "Running…": "Running…",
+  "SHA-256 Hash": "SHA-256 Hash",
   "Script": "Script",
   "Scripts": "Scripts",
   "Send to Script…": "Send to Script…",
@@ -102,6 +122,7 @@
   "There is no item %1": "There is no item %1",
   "There is nothing to repeat": "There is nothing to repeat",
   "Title Case": "Title Case",
+  "Trim Spaces": "Trim Spaces",
   "Type text": "Type text",
   "Type text or a calculation": "Type text or a calculation",
   "Type the text first": "Type the text first",

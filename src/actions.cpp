@@ -1,11 +1,16 @@
 #include "actions.h"
 
+#include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonDocument>
 #include <QObject>
+#include <QRegularExpression>
 #include <QSaveFile>
 #include <QUrl>
+#include <QStringDecoder>
+#include <optional>
 
 #include "sources.h"
 
@@ -17,6 +22,34 @@ bool isTextual(const Item &item) {
 
 // A picture from the clipboard history is a file that also knows its type.
 bool isPicture(const Item &item) { return item.kind == Item::File && !item.extra.value("mime").toString().isEmpty(); }
+
+// Base64 that decodes to text, which is what the action is for: a word
+// like "cafe" is valid Base64 too, but decodes to bytes nobody can read.
+std::optional<QString> fromBase64(const QString &text) {
+    const QString packed = text.simplified().remove(' ');
+    if (packed.size() < 4 || packed.size() % 4 != 0)
+        return std::nullopt;
+    const auto decoded = QByteArray::fromBase64Encoding(packed.toLatin1(), QByteArray::AbortOnBase64DecodingErrors);
+    if (!decoded || decoded.decoded.isEmpty())
+        return std::nullopt;
+    QStringDecoder utf8(QStringDecoder::Utf8, QStringDecoder::Flag::Stateless);
+    const QString result = utf8(decoded.decoded);
+    if (utf8.hasError())
+        return std::nullopt;
+    for (const QChar c : result)
+        if (!c.isPrint() && !c.isSpace())
+            return std::nullopt;
+    return result;
+}
+
+bool isJson(const QString &text) {
+    const QString trimmed = text.trimmed();
+    if (!trimmed.startsWith('{') && !trimmed.startsWith('['))
+        return false;
+    QJsonParseError error;
+    QJsonDocument::fromJson(trimmed.toUtf8(), &error);
+    return error.error == QJsonParseError::NoError;
+}
 
 bool applies(const QString &id, const Item &item) {
     const Item::Kind kind = item.kind;
@@ -37,6 +70,16 @@ bool applies(const QString &id, const Item &item) {
     if (id == "send-to-script") return kind == Item::Text || kind == Item::Number || kind == Item::Url || item.isPath();
     if (id == "large-type") return isTextual(item);
     if (id == "upper" || id == "lower" || id == "title-case" || id == "alternating") return kind == Item::Text;
+    // The codings are offered only where they mean something, so text that
+    // isn't JSON or Base64 doesn't list actions that would fail on it.
+    if (id == "slug" || id == "count") return kind == Item::Text;
+    if (id == "trim") return kind == Item::Text && item.value != item.value.trimmed();
+    if (id == "url-encode") return kind == Item::Text;
+    if (id == "url-decode")
+        return (kind == Item::Text || kind == Item::Url) && item.value.contains(QRegularExpression("%[0-9A-Fa-f]{2}"));
+    if (id == "base64-encode" || id == "sha256") return kind == Item::Text || kind == Item::Url;
+    if (id == "base64-decode") return kind == Item::Text && fromBase64(item.value).has_value();
+    if (id == "json") return kind == Item::Text && isJson(item.value);
     if (id == "copy-id")
         return kind == Item::App || item.isPath() || kind == Item::Command || kind == Item::Link || kind == Item::Script;
     return false;
@@ -79,6 +122,15 @@ QList<Action> table() {
         plain("lower", QObject::tr("lowercase")),
         plain("title-case", QObject::tr("Title Case")),
         plain("alternating", QObject::tr("aLtErNaTiNg cAsE")),
+        plain("json", QObject::tr("Format JSON")),
+        plain("base64-decode", QObject::tr("Decode Base64")),
+        plain("url-decode", QObject::tr("Decode URL")),
+        plain("trim", QObject::tr("Trim Spaces")),
+        plain("slug", QObject::tr("Make a Slug")),
+        plain("count", QObject::tr("Count Words")),
+        plain("url-encode", QObject::tr("Encode for a URL")),
+        plain("base64-encode", QObject::tr("Encode as Base64")),
+        plain("sha256", QObject::tr("SHA-256 Hash")),
         plain("close", QObject::tr("Close")),
         plain("copy-id", QObject::tr("Copy Item ID")),
     };
@@ -190,6 +242,44 @@ QString Actions::transformed(const QString &id, const QString &text) {
         return text.toUpper();
     if (id == "lower")
         return text.toLower();
+    if (id == "trim")
+        return text.trimmed();
+    if (id == "url-encode")
+        return QString::fromLatin1(QUrl::toPercentEncoding(text));
+    if (id == "url-decode")
+        return QUrl::fromPercentEncoding(text.toUtf8());
+    if (id == "base64-encode")
+        return QString::fromLatin1(text.toUtf8().toBase64());
+    if (id == "base64-decode")
+        return fromBase64(text).value_or(text);
+    if (id == "sha256")
+        return QString::fromLatin1(QCryptographicHash::hash(text.toUtf8(), QCryptographicHash::Sha256).toHex());
+    if (id == "json") {
+        const QJsonDocument document = QJsonDocument::fromJson(text.trimmed().toUtf8());
+        return document.isNull() ? text : QString::fromUtf8(document.toJson(QJsonDocument::Indented)).trimmed();
+    }
+    if (id == "slug") {
+        // Letters lose their accents rather than the letter: "Café" is "cafe".
+        QString slug;
+        for (const QChar c : text.normalized(QString::NormalizationForm_KD)) {
+            if (c.isMark())
+                continue;
+            if (c.isLetterOrNumber() && c.unicode() < 128)
+                slug += c.toLower();
+            else if (!slug.isEmpty() && !slug.endsWith('-'))
+                slug += '-';
+        }
+        while (slug.endsWith('-'))
+            slug.chop(1);
+        return slug;
+    }
+    if (id == "count") {
+        const int words = int(text.split(QRegularExpression("\\s+"), Qt::SkipEmptyParts).size());
+        const int lines = text.isEmpty() ? 0 : int(text.count('\n')) + 1;
+        return QString("%1 · %2 · %3")
+            .arg(QObject::tr("%Ln words", "", words), QObject::tr("%Ln characters", "", int(text.size())),
+                 QObject::tr("%Ln lines", "", lines));
+    }
     QString result = text;
     if (id == "title-case") {
         bool start = true;
@@ -210,6 +300,9 @@ QString Actions::transformed(const QString &id, const QString &text) {
 }
 
 void Actions::perform(const Action &action, const QList<Item> &subjects, const Item &target, Done done) {
+    // What these hand back is the changed text, to go on with.
+    static const QStringList transforms{"upper", "lower", "title-case", "alternating", "json", "base64-decode", "url-decode",
+                                        "trim", "slug", "count", "url-encode", "base64-encode", "sha256"};
     Outcome outcome;
     const QString id = action.id;
     Platform &platform = *m_platform;
@@ -388,7 +481,7 @@ void Actions::perform(const Action &action, const QList<Item> &subjects, const I
             Desktop::closeWindow(platform, subject.value);
     } else if (id == "large-type") {
         outcome.largeType = joined(subjects);
-    } else if (id == "upper" || id == "lower" || id == "title-case" || id == "alternating") {
+    } else if (transforms.contains(id)) {
         for (const Item &subject : subjects)
             outcome.subjects << Item::text(transformed(id, subject.value));
     } else if (id == "copy-id") {

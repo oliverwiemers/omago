@@ -8,6 +8,7 @@
 #include <QHash>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QJsonObject>
 #include <QObject>
 #include <QRegularExpression>
 #include <QSet>
@@ -432,6 +433,25 @@ QList<Item> Sources::clipboard(const QByteArray &json) {
     return items;
 }
 
+namespace {
+
+// A script names its icon as a theme icon, a picture beside it or anywhere,
+// or a character to show, which is how Raycast's emoji arrive.
+QString scriptIcon(const QString &icon, const QString &directory) {
+    if (icon.isEmpty() || icon.startsWith("http:") || icon.startsWith("https:"))
+        return "glyph:script";
+    // "org.gnome.Nautilus" is a theme icon's name, "icon.png" a picture.
+    const QString path = QDir(directory).absoluteFilePath(Config::expand(icon));
+    if (icon.contains('/') || QFileInfo(path).isFile())
+        return QFileInfo(path).isFile() ? path : QString("glyph:script");
+    for (const QChar c : icon)
+        if (c.unicode() > 127)
+            return "text:" + icon;
+    return icon;
+}
+
+} // namespace
+
 Item Sources::script(const QString &path) {
     const QFileInfo info(path);
     QFile file(path);
@@ -448,6 +468,7 @@ Item Sources::script(const QString &path) {
     // What the script declares about itself, in the comment lines it opens
     // with: "# @bonito.name Resize Images".
     QHash<QString, QString> header;
+    QHash<QString, QString> raycast;
     QStringList options;
     QByteArray line = first;
     for (int read = 0; read < 80; ++read) {
@@ -463,18 +484,55 @@ Item Sources::script(const QString &path) {
             }
             if (!comment)
                 break;
-            if (text.startsWith("@bonito.")) {
-                const QString key = text.section(' ', 0, 0).mid(8);
-                const QString value = text.section(' ', 1).trimmed();
+            // Tuna's scripts say the same as Bonito's under their own name,
+            // and Raycast's script commands are read for what they share.
+            const QString word = text.section(' ', 0, 0);
+            const QString value = text.section(' ', 1).trimmed();
+            if (word.startsWith("@bonito.") || word.startsWith("@tuna.")) {
+                const QString key = word.section('.', 1);
                 if (key == "input-option")
                     options << value;
                 else
                     header[key] = value;
+            } else if (word.startsWith("@raycast.")) {
+                raycast[word.mid(9)] = value;
             }
         }
         if (file.atEnd())
             break;
         line = file.readLine();
+    }
+
+    // A Raycast script command, in Bonito's words. Its own words win where a
+    // script has both.
+    if (!raycast.isEmpty()) {
+        auto adopt = [&](const QString &key, const QString &value) {
+            if (!value.isEmpty() && !header.contains(key))
+                header[key] = value;
+        };
+        adopt("name", raycast.value("title"));
+        adopt("subtitle", raycast.value("description", raycast.value("packageName")));
+        adopt("icon", raycast.value("icon"));
+        // Full output and an inline line are something to go on with; a
+        // compact or silent script reports its last line once it is done.
+        const QString mode = raycast.value("mode").toLower();
+        if (mode == "fulloutput" || mode == "inline") {
+            adopt("output", "text");
+        } else if (mode == "compact" || mode == "silent") {
+            adopt("output", "text");
+            adopt("mode", "background");
+        }
+        // Bonito passes one text, so the first argument is the one it fills.
+        const QJsonObject argument = QJsonDocument::fromJson(raycast.value("argument1").toUtf8()).object();
+        if (!argument.isEmpty()) {
+            adopt("input", "arguments");
+            adopt("input-required", argument.value("optional").toBool() ? "false" : "true");
+            adopt("placeholder", argument.value("placeholder").toString());
+            for (const QJsonValue choice : argument.value("data").toArray())
+                options << choice.toObject().value("value").toString();
+        } else {
+            adopt("input", "none");
+        }
     }
 
     Item item;
@@ -489,7 +547,7 @@ Item Sources::script(const QString &path) {
             item.title[0] = item.title[0].toUpper();
     }
     item.subtitle = header.value("subtitle", QObject::tr("Script"));
-    item.icon = header.value("icon", "glyph:script");
+    item.icon = scriptIcon(header.value("icon"), info.absolutePath());
     item.keys = {info.fileName()};
 
     // A value the script got wrong falls back to the default rather than
@@ -511,6 +569,7 @@ Item Sources::script(const QString &path) {
     item.extra["options"] = options;
     item.extra["output"] = output == "text" || output == "files" ? output : "none";
     item.extra["background"] = header.value("mode") == "background";
+    item.extra["placeholder"] = header.value("placeholder");
     return item;
 }
 

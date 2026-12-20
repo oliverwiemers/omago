@@ -12,6 +12,10 @@
   "%1 returned a path that isn't there: %2": "%1 hat einen Pfad geliefert, den es nicht gibt: %2",
   "%1 takes no target": "%1 nimmt kein Ziel",
   "%1 · Workspace %2": "%1 · Arbeitsbereich %2",
+  "%Ln characters": {
+    "one": "%Ln Zeichen",
+    "other": "%Ln Zeichen"
+  },
   "%Ln commands": {
     "one": "%Ln Befehl",
     "other": "%Ln Befehle"
@@ -19,6 +23,14 @@
   "%Ln days": {
     "one": "%Ln Tag",
     "other": "%Ln Tage"
+  },
+  "%Ln lines": {
+    "one": "%Ln Zeile",
+    "other": "%Ln Zeilen"
+  },
+  "%Ln words": {
+    "one": "%Ln Wort",
+    "other": "%Ln Wörter"
   },
   "Action": "Aktion",
   "Add another subject": "Weiteren Eintrag hinzunehmen",
@@ -41,18 +53,25 @@
   "Copy Path": "Pfad kopieren",
   "Copy To…": "Kopieren nach…",
   "Copy the selection": "Auswahl kopieren",
+  "Count Words": "Wörter zählen",
   "Current Clipboard": "Aktuelle Zwischenablage",
   "Current Selection": "Aktuelle Auswahl",
+  "Decode Base64": "Base64 dekodieren",
+  "Decode URL": "URL dekodieren",
   "Downloads is empty": "Downloads ist leer",
   "Edit the selection as text": "Auswahl als Text bearbeiten",
   "Emoji": "Emoji",
+  "Encode as Base64": "Als Base64 kodieren",
+  "Encode for a URL": "Für eine URL kodieren",
   "F1 Shortcuts": "F1 Tastenkürzel",
+  "Format JSON": "JSON formatieren",
   "Fuzzy": "Fuzzy",
   "Fuzzy, Text, Combo Mode": "Fuzzy-, Text-, Combo-Modus",
   "Image": "Bild",
   "Into a folder or source, and back": "In einen Ordner oder eine Quelle hinein und zurück",
   "Keyboard Shortcuts": "Tastenkürzel",
   "Last Download": "Letzter Download",
+  "Make a Slug": "Slug erzeugen",
   "Move To…": "Verschieben nach…",
   "Move in the list": "In der Liste bewegen",
   "Move to Trash": "In den Papierkorb legen",
@@ -83,6 +102,7 @@
   "Run with Input…": "Mit Eingabe ausführen…",
   "Run, or go on to the target": "Ausführen oder weiter zum Ziel",
   "Running…": "Läuft…",
+  "SHA-256 Hash": "SHA-256-Hash",
   "Script": "Skript",
   "Scripts": "Skripte",
   "Send to Script…": "An Skript senden…",
@@ -102,6 +122,7 @@
   "There is no item %1": "Den Eintrag %1 gibt es nicht",
   "There is nothing to repeat": "Es gibt nichts zu wiederholen",
   "Title Case": "Wortanfänge Groß",
+  "Trim Spaces": "Leerzeichen entfernen",
   "Type text": "Text eingeben",
   "Type text or a calculation": "Text oder eine Rechnung eingeben",
   "Type the text first": "Erst den Text eingeben",

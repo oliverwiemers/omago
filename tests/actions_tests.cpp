@@ -1,9 +1,11 @@
 #include <QFile>
+#include <QTemporaryDir>
 #include <QtTest>
 
 #include "actions.h"
 #include "config.h"
 #include "desk.h"
+#include "translator.h"
 
 // What each action asks of the desktop. Nothing here starts a program: the
 // platform is the fake one, and the tests read what it was asked to do.
@@ -134,6 +136,54 @@ private slots:
         QCOMPARE(Actions::transformed("lower", "Low TIDE"), QString("low tide"));
         QCOMPARE(Actions::transformed("title-case", "low TIDE at the harbour's edge"), QString("Low Tide At The Harbour's Edge"));
         QCOMPARE(Actions::transformed("alternating", "low tide"), QString("lOw TiDe"));
+    }
+
+    void textIsEncodedDecodedAndTidied() {
+        QCOMPARE(Actions::transformed("slug", "  Café au Lait: the Recipe!  "), QString("cafe-au-lait-the-recipe"));
+        QCOMPARE(Actions::transformed("trim", "  tide \n"), QString("tide"));
+        QCOMPARE(Actions::transformed("url-encode", "fish & chips"), QString("fish%20%26%20chips"));
+        QCOMPARE(Actions::transformed("url-decode", "fish%20%26%20chips"), QString("fish & chips"));
+        QCOMPARE(Actions::transformed("base64-encode", "low tide"), QString("bG93IHRpZGU="));
+        QCOMPARE(Actions::transformed("base64-decode", "bG93IHRpZGU="), QString("low tide"));
+        QCOMPARE(Actions::transformed("sha256", "tide"), QString("8a28929ac7f9a17e97a421ac2cd63ac73568ebe87bc0cee641a193d91c761577"));
+        QCOMPARE(Actions::transformed("sha256", ""), QString("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"));
+        QCOMPARE(Actions::transformed("json", "{\"b\":[1,2],\"a\":\"x\"}"),
+                 QString("{\n    \"a\": \"x\",\n    \"b\": [\n        1,\n        2\n    ]\n}"));
+        // The counts take their plural forms from the catalog, English here.
+        QTemporaryDir language;
+        Translator translator(language.path() + "/language");
+        QCoreApplication::installTranslator(&translator);
+        QCOMPARE(Actions::transformed("count", "low tide\nat dawn"), QString("4 words · 16 characters · 2 lines"));
+        QCOMPARE(Actions::transformed("count", "tide"), QString("1 word · 4 characters · 1 line"));
+        QCoreApplication::removeTranslator(&translator);
+    }
+
+    void codingsAreOfferedOnlyWhereTheyFit() {
+        Bench bench;
+        const QStringList plain = bench.offered({Item::text("low tide")});
+        QVERIFY(plain.contains("slug"));
+        QVERIFY(plain.contains("base64-encode"));
+        QVERIFY(plain.contains("url-encode"));
+        QVERIFY(!plain.contains("json"));
+        QVERIFY(!plain.contains("url-decode"));
+        QVERIFY(!plain.contains("trim"));
+        // A word that happens to be valid Base64 but decodes to bytes isn't offered for decoding.
+        QVERIFY(!bench.offered({Item::text("cafe")}).contains("base64-decode"));
+        QVERIFY(bench.offered({Item::text("bG93IHRpZGU=")}).contains("base64-decode"));
+        QVERIFY(bench.offered({Item::text("{\"a\": 1}")}).contains("json"));
+        QVERIFY(!bench.offered({Item::text("{not json")}).contains("json"));
+        QVERIFY(bench.offered({Item::text("a%20b")}).contains("url-decode"));
+        QVERIFY(bench.offered({Item::text(" padded ")}).contains("trim"));
+        // Copying stays the first thing text offers.
+        QCOMPARE(plain.value(0), QString("copy"));
+    }
+
+    void aCodingHandsBackItsResult() {
+        Bench bench;
+        const Outcome slug = bench.perform("slug", {Item::text("Low Tide")});
+        QCOMPARE(slug.subjects.size(), 1);
+        QCOMPARE(slug.subjects[0].value, QString("low-tide"));
+        QVERIFY(bench.desk.platform.started.isEmpty());
     }
 
     void openStartsAnAppInItsOwnScope() {
