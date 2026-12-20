@@ -212,7 +212,7 @@ private slots:
         QCOMPARE(Sources::desktopEntry(path, "files", "de").title, QString("Dateien"));
         QCOMPARE(Sources::desktopEntry(path, "files", "de").subtitle, QString("Dateiverwaltung"));
         // A regional variant takes its own name when there is one, and its
-        // language's otherwise. Bonito writes it "pt-BR", the files "pt_BR".
+        // language's otherwise. Omago writes it "pt-BR", the files "pt_BR".
         QCOMPARE(Sources::desktopEntry(path, "files", "pt-BR").title, QString("Arquivos"));
         QCOMPARE(Sources::desktopEntry(path, "files", "pt_BR").title, QString("Arquivos"));
         QCOMPARE(Sources::desktopEntry(path, "files", "pt-PT").title, QString("Ficheiros"));
@@ -615,14 +615,14 @@ private slots:
             "fails": {"label": "Fails", "when": "false", "action": "c"},
             "quoted": {"label": "Quoted", "when": "[[ 'it holds' == 'it holds' ]]", "action": "d"},
             "noisy": {"label": "Noisy", "when": "echo noise; echo more noise >&2", "action": "e"},
-            "missing": {"label": "Missing", "when": "bonito-test-command-that-is-not-there", "action": "f"}
+            "missing": {"label": "Missing", "when": "omago-test-command-that-is-not-there", "action": "f"}
         })");
         QCOMPARE(menu.size(), 6);
         const QByteArray script = Sources::menuConditions(menu);
         // An entry without a condition always applies, so it isn't asked about.
         QVERIFY(!script.contains("omarchy:always"));
 
-        // The way Bonito runs it: bash, with the script on standard input.
+        // The way Omago runs it: bash, with the script on standard input.
         // BASH_ENV would have it read a file of the user's first.
         QProcess bash;
         QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
@@ -718,7 +718,7 @@ private slots:
         const auto back = qScopeGuard([&] { QDir::setCurrent(before); });
         QVERIFY(QDir::setCurrent(m_directory->path()));
 
-        // What an item is must not depend on where Bonito was started from.
+        // What an item is must not depend on where Omago was started from.
         const Item item = Sources::custom({{"Reminder", "todo"}}).first();
         QCOMPARE(item.kind, Item::Text);
         QCOMPARE(item.value, QString("todo"));
@@ -794,15 +794,15 @@ private slots:
 
     void scriptHeaderDeclaresWhatTheScriptIs() {
         const QString path = executable("scripts/resize.sh", "#!/bin/bash\n"
-                                                             "# @bonito.name Resize Images\n"
-                                                             "# @bonito.subtitle Shrinks pictures to 1200 pixels\n"
-                                                             "# @bonito.icon image-x-generic\n"
-                                                             "# @bonito.mode background\n"
-                                                             "# @bonito.input stdin\n"
-                                                             "# @bonito.input-required true\n"
-                                                             "# @bonito.input-option Small\n"
-                                                             "# @bonito.input-option Extra Large\n"
-                                                             "# @bonito.output files\n"
+                                                             "# @omago.name Resize Images\n"
+                                                             "# @omago.subtitle Shrinks pictures to 1200 pixels\n"
+                                                             "# @omago.icon image-x-generic\n"
+                                                             "# @omago.mode background\n"
+                                                             "# @omago.input stdin\n"
+                                                             "# @omago.input-required true\n"
+                                                             "# @omago.input-option Small\n"
+                                                             "# @omago.input-option Extra Large\n"
+                                                             "# @omago.output files\n"
                                                              "\n"
                                                              "echo resized\n");
         const Item script = Sources::script(path);
@@ -823,7 +823,7 @@ private slots:
         QCOMPARE(script.extra.value("background").toBool(), true);
     }
 
-    void tunaScriptsAreReadLikeBonitosOwn() {
+    void tunaScriptsAreReadLikeOmagosOwn() {
         const Item script = Sources::script(executable("scripts/shout.sh", "#!/bin/bash\n"
                                                                           "# @tuna.name Shout\n"
                                                                           "# @tuna.input stdin-required\n"
@@ -869,8 +869,8 @@ private slots:
             << QByteArray("# @raycast.mode silent\n"
                           "# @raycast.argument1 {\"type\":\"dropdown\",\"optional\":true,\"data\":[{\"title\":\"A\",\"value\":\"a\"},{\"title\":\"B\",\"value\":\"b\"}]}\n")
             << "text" << true << "arguments";
-        // Bonito's own word wins over Raycast's.
-        QTest::newRow("bonito overrides") << QByteArray("# @raycast.mode fullOutput\n# @bonito.output none\n") << "none" << false << "none";
+        // Omago's own word wins over Raycast's.
+        QTest::newRow("omago overrides") << QByteArray("# @raycast.mode fullOutput\n# @omago.output none\n") << "none" << false << "none";
     }
 
     void raycastModesSayWhereTheOutputGoes() {
@@ -890,11 +890,11 @@ private slots:
 
     void scriptIconIsAThemeIconAPictureOrACharacter() {
         file("scripts/pictures/fish.png", "not really a picture");
-        QCOMPARE(Sources::script(executable("scripts/a.sh", "#!/bin/sh\n# @bonito.icon pictures/fish.png\n")).icon,
+        QCOMPARE(Sources::script(executable("scripts/a.sh", "#!/bin/sh\n# @omago.icon pictures/fish.png\n")).icon,
                  at("scripts/pictures/fish.png"));
-        QCOMPARE(Sources::script(executable("scripts/b.sh", "#!/bin/sh\n# @bonito.icon org.gnome.Nautilus\n")).icon,
+        QCOMPARE(Sources::script(executable("scripts/b.sh", "#!/bin/sh\n# @omago.icon org.gnome.Nautilus\n")).icon,
                  QString("org.gnome.Nautilus"));
-        QCOMPARE(Sources::script(executable("scripts/c.sh", "#!/bin/sh\n# @bonito.icon missing/fish.png\n")).icon,
+        QCOMPARE(Sources::script(executable("scripts/c.sh", "#!/bin/sh\n# @omago.icon missing/fish.png\n")).icon,
                  QString("glyph:script"));
         QCOMPARE(Sources::script(executable("scripts/d.sh", "#!/bin/sh\n# @raycast.icon https://example.com/i.png\n")).icon,
                  QString("glyph:script"));
@@ -935,12 +935,12 @@ private slots:
     }
 
     void scriptTitleStandsInForAName() {
-        const QString titled = executable("scripts/titled.sh", "#!/bin/bash\n# @bonito.title Shown Title\n");
+        const QString titled = executable("scripts/titled.sh", "#!/bin/bash\n# @omago.title Shown Title\n");
         QCOMPARE(Sources::script(titled).title, QString("Shown Title"));
 
         const QString both = executable("scripts/both.sh", "#!/bin/bash\n"
-                                                           "# @bonito.title Shown Title\n"
-                                                           "# @bonito.name Given Name\n");
+                                                           "# @omago.title Shown Title\n"
+                                                           "# @omago.name Given Name\n");
         QCOMPARE(Sources::script(both).title, QString("Given Name"));
     }
 
@@ -949,20 +949,20 @@ private slots:
         QTest::addColumn<QString>("input");
         QTest::addColumn<bool>("required");
         QTest::newRow("nothing said") << QByteArray() << "arguments" << false;
-        QTest::newRow("arguments") << QByteArray("# @bonito.input arguments\n") << "arguments" << false;
-        QTest::newRow("stdin") << QByteArray("# @bonito.input stdin\n") << "stdin" << false;
-        QTest::newRow("none") << QByteArray("# @bonito.input none\n") << "none" << false;
-        QTest::newRow("required on its own") << QByteArray("# @bonito.input-required true\n") << "arguments" << true;
-        QTest::newRow("not required") << QByteArray("# @bonito.input-required false\n") << "arguments" << false;
-        QTest::newRow("required, in a word") << QByteArray("# @bonito.input required\n") << "arguments" << true;
+        QTest::newRow("arguments") << QByteArray("# @omago.input arguments\n") << "arguments" << false;
+        QTest::newRow("stdin") << QByteArray("# @omago.input stdin\n") << "stdin" << false;
+        QTest::newRow("none") << QByteArray("# @omago.input none\n") << "none" << false;
+        QTest::newRow("required on its own") << QByteArray("# @omago.input-required true\n") << "arguments" << true;
+        QTest::newRow("not required") << QByteArray("# @omago.input-required false\n") << "arguments" << false;
+        QTest::newRow("required, in a word") << QByteArray("# @omago.input required\n") << "arguments" << true;
         QTest::newRow("arguments-required")
-            << QByteArray("# @bonito.input arguments-required\n") << "arguments" << true;
-        QTest::newRow("stdin-required") << QByteArray("# @bonito.input stdin-required\n") << "stdin" << true;
+            << QByteArray("# @omago.input arguments-required\n") << "arguments" << true;
+        QTest::newRow("stdin-required") << QByteArray("# @omago.input stdin-required\n") << "stdin" << true;
         QTest::newRow("stdin, required apart")
-            << QByteArray("# @bonito.input stdin\n# @bonito.input-required true\n") << "stdin" << true;
+            << QByteArray("# @omago.input stdin\n# @omago.input-required true\n") << "stdin" << true;
         // There is nothing to require of a script that takes no input.
         QTest::newRow("none can't be required")
-            << QByteArray("# @bonito.input none\n# @bonito.input-required true\n") << "none" << false;
+            << QByteArray("# @omago.input none\n# @omago.input-required true\n") << "none" << false;
     }
 
     void scriptInputIsArgumentsStdinOrNone() {
@@ -976,16 +976,16 @@ private slots:
 
     void scriptValuesItGotWrongFallBackToTheDefaults() {
         const Item script = Sources::script(executable("scripts/odd.sh", "#!/bin/bash\n"
-                                                                         "# @bonito.input banana\n"
-                                                                         "# @bonito.output popup\n"
-                                                                         "# @bonito.mode sideways\n"
-                                                                         "# @bonito.colour blue\n"));
+                                                                         "# @omago.input banana\n"
+                                                                         "# @omago.output popup\n"
+                                                                         "# @omago.mode sideways\n"
+                                                                         "# @omago.colour blue\n"));
         QVERIFY(script.isValid());
         QCOMPARE(script.extra.value("input").toString(), QString("arguments"));
         QCOMPARE(script.extra.value("output").toString(), QString("none"));
         QCOMPARE(script.extra.value("background").toBool(), false);
 
-        const QString text = executable("scripts/text.sh", "#!/bin/bash\n# @bonito.output text\n");
+        const QString text = executable("scripts/text.sh", "#!/bin/bash\n# @omago.output text\n");
         QCOMPARE(Sources::script(text).extra.value("output").toString(), QString("text"));
     }
 
@@ -993,13 +993,13 @@ private slots:
         // Comments in the way of whatever language the script is in, with
         // blank lines among them, up to the first line of code.
         const Item script = Sources::script(executable("scripts/mixed", "#!/usr/bin/env node\n"
-                                                                        "// @bonito.name From Slashes\n"
+                                                                        "// @omago.name From Slashes\n"
                                                                         "\n"
-                                                                        "-- @bonito.subtitle From dashes\n"
-                                                                        "; @bonito.input stdin\n"
+                                                                        "-- @omago.subtitle From dashes\n"
+                                                                        "; @omago.input stdin\n"
                                                                         "console.log('hello')\n"
-                                                                        "// @bonito.icon too-late\n"
-                                                                        "// @bonito.output text\n"));
+                                                                        "// @omago.icon too-late\n"
+                                                                        "// @omago.output text\n"));
         QCOMPARE(script.title, QString("From Slashes"));
         QCOMPARE(script.subtitle, QString("From dashes"));
         QCOMPARE(script.extra.value("input").toString(), QString("stdin"));
@@ -1012,7 +1012,7 @@ private slots:
         QVERIFY(Sources::script(executable("scripts/marked", "echo hello\n")).isValid());
         QVERIFY(Sources::script(file("scripts/shebang.py", "#!/usr/bin/env python3\nprint('hello')\n")).isValid());
 
-        QVERIFY(!Sources::script(file("scripts/notes.txt", "# @bonito.name Just Notes\n")).isValid());
+        QVERIFY(!Sources::script(file("scripts/notes.txt", "# @omago.name Just Notes\n")).isValid());
         // A compiled program is executable too, but it has no header to read.
         const QByteArray program = QByteArray("\x7f""ELF\x02\x01\x01\x00\x00\x00\x00\x00", 12) + "\n";
         QVERIFY(!Sources::script(executable("scripts/program", program)).isValid());
@@ -1078,7 +1078,7 @@ private slots:
         QCOMPARE(bare.subtitle, QString("kitty"));
     }
 
-    // -------------------------------------------- what Bonito itself adds
+    // -------------------------------------------- what Omago itself adds
 
     void contextHoldsThePlaceholders() {
         const QList<Item> context = Sources::context();
@@ -1092,15 +1092,15 @@ private slots:
         }
     }
 
-    void commandsAreWhatBonitoItselfCanDo() {
+    void commandsAreWhatOmagoItselfCanDo() {
         const QList<Item> commands = Sources::commands();
-        QCOMPARE(ids(commands), (QStringList{"bonito:rescan", "bonito:config", "bonito:shortcuts", "bonito:quit", "bonito:color"}));
+        QCOMPARE(ids(commands), (QStringList{"omago:rescan", "omago:config", "omago:shortcuts", "omago:quit", "omago:color"}));
         QCOMPARE(titles(commands),
-                 (QStringList{"Rescan Sources", "Open Configuration File", "Keyboard Shortcuts", "Quit Bonito", "Color Picker"}));
+                 (QStringList{"Rescan Sources", "Open Configuration File", "Keyboard Shortcuts", "Quit Omago", "Color Picker"}));
         for (const Item &item : commands) {
             QCOMPARE(item.kind, Item::Command);
             QCOMPARE(item.value, item.id);
-            QCOMPARE(item.subtitle, QString("Bonito"));
+            QCOMPARE(item.subtitle, QString("Omago"));
             QCOMPARE(item.source, QString("commands"));
         }
     }

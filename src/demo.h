@@ -6,7 +6,7 @@
 #include "config.h"
 #include "platform.h"
 
-// A made-up desktop for `bonito --demo`: a handful of apps, files, windows and
+// A made-up desktop for `omago --demo`: a handful of apps, files, windows and
 // clipboard entries in a temp directory, and a platform that starts nothing.
 // It is what the README's screenshot shows, so nobody's own files ever have to.
 namespace Demo {

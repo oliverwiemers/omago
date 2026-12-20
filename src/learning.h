@@ -6,7 +6,7 @@
 #include <QString>
 #include <QStringList>
 
-// What Bonito has picked up from use: which result a query came to mean, how
+// What Omago has picked up from use: which result a query came to mean, how
 // often and how recently each item is used, and which action is usual for a
 // kind of item. It is kept in one small file under the state directory and
 // never leaves the machine.

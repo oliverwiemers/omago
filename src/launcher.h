@@ -122,7 +122,7 @@ public:
     void grabSelection();
     void pasteClipboard();
     void copySelected();
-    // The command as `bonito run …`, for a key binding: `bonito stage …`
+    // The command as `omago run …`, for a key binding: `omago stage …`
     // when the target is still to be chosen. Empty when there is none.
     QString commandLine() const;
     void copyCommand();
@@ -132,7 +132,7 @@ public:
     // What the command line asks for. Each answers with what went wrong, or
     // with nothing when it went well.
     QString stage(const QString &subject, const QString &action = QString(), const QString &target = QString());
-    // Shows these to pick from, as `bonito pick` asks, and says what was
+    // Shows these to pick from, as `omago pick` asks, and says what was
     // picked: false when the launcher was closed instead.
     using Picked = std::function<void(bool picked, const QStringList &values)>;
     void pick(const QList<Item> &items, const QString &prompt, Picked done);
@@ -232,7 +232,7 @@ private:
     QList<Row> m_comboRows;
     int m_comboIndex = 0;
     int m_recalled = -1; // how far back ↑ has gone, or -1
-    QList<Item> m_pickable; // what `bonito pick` was given
+    QList<Item> m_pickable; // what `omago pick` was given
     QString m_pickPrompt;
     Picked m_picked;
 

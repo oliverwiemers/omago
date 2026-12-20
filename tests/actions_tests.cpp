@@ -75,7 +75,7 @@ private slots:
         QTest::newRow("an emoji is pasted") << "emoji:🐟" << "paste";
         QTest::newRow("a clipboard entry is pasted") << "clip:0" << "paste";
         QTest::newRow("the selection is resolved") << "meta:selection" << "resolve";
-        QTest::newRow("a command is run") << "bonito:rescan" << "run";
+        QTest::newRow("a command is run") << "omago:rescan" << "run";
         QTest::newRow("a source is entered") << "catalog:emoji" << "browse";
     }
 
@@ -100,8 +100,8 @@ private slots:
     void aScriptThatNeedsInputOnlyRunsWithIt() {
         Bench bench;
         const Item plain = Sources::script(bench.desk.script("plain.sh", ""));
-        const Item needy = Sources::script(bench.desk.script("needy.sh", "# @bonito.input arguments-required\n"));
-        const Item silent = Sources::script(bench.desk.script("silent.sh", "# @bonito.input none\n"));
+        const Item needy = Sources::script(bench.desk.script("needy.sh", "# @omago.input arguments-required\n"));
+        const Item silent = Sources::script(bench.desk.script("silent.sh", "# @omago.input none\n"));
         QCOMPARE(bench.offered({plain}).mid(0, 2), QStringList({"run", "run-with-input"}));
         QCOMPARE(bench.offered({needy}).value(0), QString("run-with-input"));
         QVERIFY(!bench.offered({silent}).contains("run-with-input"));
@@ -224,20 +224,20 @@ private slots:
         // Then the dispatches went out, Lua first, each with its classic form.
         const auto placed = bench.desk.platform.started.constLast();
         QCOMPARE(placed.program, QString("bash"));
-        QCOMPARE(placed.arguments.value(2), QString("bonito-window"));
+        QCOMPARE(placed.arguments.value(2), QString("omago-window"));
         // Inside the screen gap of 10, less the border of 2: x 12, y 52.
         QCOMPARE(placed.arguments.mid(3, 3),
                  QStringList({"hl.dsp.window.resize({ x = 1261, y = 1376, window = \"address:0xabc\" })", "resizewindowpixel",
                               "exact 1261 1376,address:0xabc"}));
         QCOMPARE(placed.arguments.value(6), QString("hl.dsp.window.move({ x = 12, y = 52, window = \"address:0xabc\" })"));
 
-        // Restore takes it back, which only Bonito's memory of it knows.
+        // Restore takes it back, which only Omago's memory of it knows.
         bench.desk.platform.answers["bash"].output = desktopState(
             R"({"address":"0xabc","at":[12,52],"size":[1261,1376],"floating":true,"fullscreen":0,"monitor":0})");
         QVERIFY(bench.perform("run", {Sources::layouts().value(7)}).error.isEmpty());
         QCOMPARE(bench.desk.platform.started.constLast().arguments.value(3),
                  QString("hl.dsp.window.resize({ x = 800, y = 600, window = \"address:0xabc\" })"));
-        QCOMPARE(bench.perform("run", {Sources::layouts().value(7)}).error, QString("Bonito hasn't moved this window"));
+        QCOMPARE(bench.perform("run", {Sources::layouts().value(7)}).error, QString("Omago hasn't moved this window"));
     }
 
     void aWindowFromTheListIsPlacedAndFocused() {
@@ -523,7 +523,7 @@ private slots:
 
     void aScriptsTextBecomesTheNextSubject() {
         Bench bench;
-        const QString path = bench.desk.script("shout.sh", "# @bonito.output text\n");
+        const QString path = bench.desk.script("shout.sh", "# @omago.output text\n");
         bench.desk.platform.answers[path] = {0, "LOW TIDE\n", QByteArray()};
         const Outcome outcome = bench.perform("run-with-input", {Sources::script(path)}, Item::text("low tide"));
         QVERIFY2(outcome.error.isEmpty(), qPrintable(outcome.error));
@@ -535,7 +535,7 @@ private slots:
 
     void aScriptsFilesBecomeTheNextSubjects() {
         Bench bench;
-        const QString path = bench.desk.script("pick.sh", "# @bonito.output files\n");
+        const QString path = bench.desk.script("pick.sh", "# @omago.output files\n");
         const QString notes = bench.desk.path("Documents/notes.md");
         bench.desk.platform.answers[path] = {0, (notes + "\n" + bench.desk.path("Documents") + "\n").toUtf8(), QByteArray()};
         const Outcome outcome = bench.perform("run", {Sources::script(path)});
@@ -552,7 +552,7 @@ private slots:
 
     void aScriptCanTakeItsInputOnStandardInput() {
         Bench bench;
-        const QString path = bench.desk.script("count.sh", "# @bonito.input stdin\n");
+        const QString path = bench.desk.script("count.sh", "# @omago.input stdin\n");
         QVERIFY(bench.perform("send-to-script", {Item::text("one"), Item::text("two")}, Sources::script(path)).error.isEmpty());
         QCOMPARE(bench.desk.platform.last(path).input, QByteArray("one\ntwo"));
         QVERIFY(bench.desk.platform.last(path).arguments.isEmpty());
@@ -560,7 +560,7 @@ private slots:
 
     void aScriptThatFailsSaysItsLastLine() {
         Bench bench;
-        const QString path = bench.desk.script("broken.sh", "# @bonito.name Broken\n");
+        const QString path = bench.desk.script("broken.sh", "# @omago.name Broken\n");
         bench.desk.platform.answers[path] = {3, QByteArray(), "first line\nno such thing\n"};
         QCOMPARE(bench.perform("run", {Sources::script(path)}).error, QString("Broken failed: no such thing"));
     }
@@ -574,7 +574,7 @@ private slots:
 
     void aBackgroundScriptLetsTheLauncherGoAndReportsLater() {
         Bench bench;
-        const QString path = bench.desk.script("slow.sh", "# @bonito.name Slow\n# @bonito.mode background\n");
+        const QString path = bench.desk.script("slow.sh", "# @omago.name Slow\n# @omago.mode background\n");
         bench.desk.platform.answers[path] = {1, QByteArray(), "it broke\n"};
         const Outcome outcome = bench.perform("run", {Sources::script(path)});
         // Nothing holds the launcher back, and the failure arrives as a notification.
@@ -649,7 +649,7 @@ private slots:
             QVERIFY2(call.program == "hyprctl" || call.program == "omarchy", qPrintable(call.program));
     }
 
-    void commandsRunAsShellAndBonitosOwnAreHandedBack() {
+    void commandsRunAsShellAndOmagosOwnAreHandedBack() {
         Bench bench;
         Item command;
         command.kind = Item::Command;
@@ -658,9 +658,9 @@ private slots:
         QVERIFY(bench.perform("run", {command}).error.isEmpty());
         QCOMPARE(bench.desk.platform.last("bash").arguments, QStringList({"-c", "omarchy-system-lock"}));
 
-        QCOMPARE(bench.perform("run", {bench.catalogs.find("bonito:rescan")}).internal, QString("rescan"));
-        QCOMPARE(bench.perform("run", {bench.catalogs.find("bonito:shortcuts")}).internal, QString("shortcuts"));
-        QCOMPARE(bench.perform("run", {bench.catalogs.find("bonito:quit")}).internal, QString("quit"));
+        QCOMPARE(bench.perform("run", {bench.catalogs.find("omago:rescan")}).internal, QString("rescan"));
+        QCOMPARE(bench.perform("run", {bench.catalogs.find("omago:shortcuts")}).internal, QString("shortcuts"));
+        QCOMPARE(bench.perform("run", {bench.catalogs.find("omago:quit")}).internal, QString("quit"));
         QCOMPARE(bench.perform("browse", {bench.catalogs.find("catalog:emoji")}).enter, true);
     }
 
@@ -668,7 +668,7 @@ private slots:
         Bench bench;
         const QString path = bench.desk.directory.path() + "/config/config.toml";
         QVERIFY(!QFile::exists(path));
-        QVERIFY(bench.perform("run", {bench.catalogs.find("bonito:config")}).error.isEmpty());
+        QVERIFY(bench.perform("run", {bench.catalogs.find("omago:config")}).error.isEmpty());
         QCOMPARE(bench.desk.platform.last("omarchy-launch-editor").arguments, QStringList({path}));
 
         // The starter is all comments, so it changes nothing until edited.
@@ -679,7 +679,7 @@ private slots:
 
         // What the user has written since is left alone.
         Support::write(path, "[settings]\nmax_results = 5\n");
-        QVERIFY(bench.perform("run", {bench.catalogs.find("bonito:config")}).error.isEmpty());
+        QVERIFY(bench.perform("run", {bench.catalogs.find("omago:config")}).error.isEmpty());
         QCOMPARE(Support::read(path), QByteArray("[settings]\nmax_results = 5\n"));
     }
 

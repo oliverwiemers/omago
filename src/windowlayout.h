@@ -60,7 +60,7 @@ struct Options {
 Options options(const QJsonObject &gapsOut, const QJsonObject &gapsIn, const QJsonObject &border, const QJsonObject &barsEnabled,
                 const QJsonObject &barHeight, const QJsonObject &barTag, const QJsonArray &tags);
 
-// What Bonito remembers of a window it placed: where Restore takes it back to,
+// What Omago remembers of a window it placed: where Restore takes it back to,
 // and the last command, so the same half again cycles through its sizes.
 struct Memory {
     Rect restore;

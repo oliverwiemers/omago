@@ -338,7 +338,7 @@ WindowLayout::Plan WindowLayout::plan(const QString &name, const QJsonObject &wi
     // Moving to a monitor or a workspace has no shape, only a destination.
     if (command && QLatin1String(command->rule ? command->rule : "") == QLatin1String("restore")) {
         if (!memory) {
-            result.error = QObject::tr("Bonito hasn't moved this window");
+            result.error = QObject::tr("Omago hasn't moved this window");
             return result;
         }
         const bool stays = memory->fullscreen && memory->fullscreen == mode;
@@ -438,7 +438,7 @@ WindowLayout::Plan WindowLayout::plan(const QString &name, const QJsonObject &wi
         return result;
     }
 
-    // Untouched since Bonito last placed it: the same command again cycles,
+    // Untouched since Omago last placed it: the same command again cycles,
     // and Restore still goes back to where it was before the first.
     const bool untouched = memory && floating && !fullscreen && sameRect(current, memory->applied);
     const int step = untouched && memory->command == name ? memory->step + 1 : 0;

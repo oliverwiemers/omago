@@ -20,7 +20,7 @@ QString Ipc::defaultPath() {
     QString runtime = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
     if (runtime.isEmpty())
         runtime = QDir::tempPath();
-    return runtime + "/bonito.sock";
+    return runtime + "/omago.sock";
 }
 
 bool Ipc::listen(Handler handler) {
@@ -31,7 +31,7 @@ bool Ipc::serve(Deferred handler) {
     m_handler = std::move(handler);
     // Only this user may talk to it: what it is asked to run, it runs.
     m_server.setSocketOptions(QLocalServer::UserAccessOption);
-    // A socket left behind by a Bonito that crashed is in the way otherwise.
+    // A socket left behind by a Omago that crashed is in the way otherwise.
     QLocalServer::removeServer(m_path);
     if (!m_server.listen(m_path))
         return false;
@@ -97,7 +97,7 @@ bool Ipc::send(const QString &path, const QStringList &words, Reply *reply, int 
     // Connected, so one is running, whatever became of the answer.
     const QJsonObject object = QJsonDocument::fromJson(answer).object();
     reply->ok = object.value("ok").toBool(!answer.isEmpty());
-    reply->message = answer.isEmpty() ? QStringLiteral("Bonito did not answer") : object.value("message").toString();
+    reply->message = answer.isEmpty() ? QStringLiteral("Omago did not answer") : object.value("message").toString();
     if (answer.isEmpty())
         reply->ok = false;
     return true;

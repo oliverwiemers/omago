@@ -976,7 +976,7 @@ QString Launcher::commandLine() const {
         // Offered is not chosen: Return would go there first.
         target = current(Target).id;
     const bool complete = verb.target == Action::None || !target.trimmed().isEmpty();
-    QStringList words{"bonito", complete ? "run" : "stage", quoted(items.constFirst().id), verb.id};
+    QStringList words{"omago", complete ? "run" : "stage", quoted(items.constFirst().id), verb.id};
     if (complete && !target.isEmpty())
         words << quoted(target);
     return words.join(' ');

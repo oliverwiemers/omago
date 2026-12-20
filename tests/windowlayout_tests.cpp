@@ -247,7 +247,7 @@ private slots:
         QCOMPARE(plan("leftHalf", QJsonObject()).error, QString("There is no window to place"));
         // Only an address goes into a dispatch, never anything that reads as Lua.
         QCOMPARE(plan("leftHalf", tiled({{"address", "0xabc\" }) os.execute(\"x"}})).error, QString("There is no window to place"));
-        QCOMPARE(plan("restore").error, QString("Bonito hasn't moved this window"));
+        QCOMPARE(plan("restore").error, QString("Omago hasn't moved this window"));
         QCOMPARE(plan("sideways").error, QString("There is no window layout sideways"));
         QCOMPARE(WindowLayout::plan("leftHalf", tiled(), QJsonArray(), std::nullopt, {}).error, QString("The window's monitor can't be found"));
     }

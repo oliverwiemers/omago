@@ -83,5 +83,5 @@ void Desktop::closeWindow(Platform &platform, const QString &address) {
 }
 
 void Desktop::notify(Platform &platform, const QString &title, const QString &body) {
-    platform.start("notify-send", {"--app-name", "Bonito", title, body});
+    platform.start("notify-send", {"--app-name", "Omago", title, body});
 }

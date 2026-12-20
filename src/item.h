@@ -18,7 +18,7 @@ struct Item {
         Number,  // what typed text works out to; value is the plain result
         Url,     // a web address; value is the URL
         Window,  // an open window; value is its Hyprland address
-        Command, // something Omarchy or Bonito can do; value is a shell command
+        Command, // something Omarchy or Omago can do; value is a shell command
         Link,    // a Smart Link; value is its URL template
         Emoji,   // value is the emoji itself
         Script,  // a script from a scripts directory; value is its path

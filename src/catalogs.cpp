@@ -46,7 +46,7 @@ Catalogs::Paths Catalogs::Paths::system() {
     paths.themes = {home + "/.config/omarchy/themes", omarchy + "/themes"};
     paths.themeName = home + "/.local/state/omarchy/current/theme.name";
     paths.workspaces = home + "/.local/state/omarchy/monitors/workspaces";
-    paths.rates = QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) + "/bonito/rates.xml";
+    paths.rates = QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) + "/omago/rates.xml";
     return paths;
 }
 
@@ -141,10 +141,10 @@ void Catalogs::refresh() {
 }
 
 void Catalogs::scanApplications() {
-    // Bonito leaves itself out: picked from its own list it would only put
+    // Omago leaves itself out: picked from its own list it would only put
     // itself away and come straight back.
     QStringList hidden = Sources::hides(read(m_paths.hides));
-    hidden << "bonito";
+    hidden << "omago";
     set("applications", Sources::applications(m_paths.dataDirectories, hidden, m_language));
 }
 
@@ -336,7 +336,7 @@ Item Catalogs::windowOf(const Item &app) const {
 }
 
 Item Catalogs::lastDownload() const {
-    // To QDir no path at all is the folder Bonito was started in.
+    // To QDir no path at all is the folder Omago was started in.
     if (m_paths.downloads.isEmpty())
         return {};
     const QFileInfoList newest = QDir(m_paths.downloads).entryInfoList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot, QDir::Time);

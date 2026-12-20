@@ -3,7 +3,7 @@ import QtQuick.Controls
 
 // An item's icon, whichever way it names it: a picture from the icon theme or
 // a file, characters to show as they are (an emoji, a glyph from Omarchy's
-// menu), or one of Bonito's line icons.
+// menu), or one of Omago's line icons.
 Item {
     id: root
 

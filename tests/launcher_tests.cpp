@@ -289,9 +289,9 @@ private slots:
         bench.launcher.type("fire");
         bench.press(Qt::Key_Tab);
         bench.launcher.type("new");
-        QCOMPARE(bench.launcher.commandLine(), QString("bonito run app:firefox open-new"));
+        QCOMPARE(bench.launcher.commandLine(), QString("omago run app:firefox open-new"));
         bench.press(Qt::Key_C, Qt::ControlModifier | Qt::ShiftModifier);
-        QCOMPARE(bench.platform().last("wl-copy").input, QByteArray("bonito run app:firefox open-new"));
+        QCOMPARE(bench.platform().last("wl-copy").input, QByteArray("omago run app:firefox open-new"));
 
         // With a target still to choose, it is staged; with one, it runs.
         bench.launcher.summon();
@@ -299,17 +299,17 @@ private slots:
         bench.press(Qt::Key_Tab);
         bench.launcher.type("open w");
         const QString notes = "file:" + bench.desk.path("Documents/notes.md");
-        QCOMPARE(bench.launcher.commandLine(), "bonito stage " + notes + " open-with");
+        QCOMPARE(bench.launcher.commandLine(), "omago stage " + notes + " open-with");
         bench.press(Qt::Key_Return);
         bench.launcher.type("edit");
-        QCOMPARE(bench.launcher.commandLine(), "bonito run " + notes + " open-with app:editor");
+        QCOMPARE(bench.launcher.commandLine(), "omago run " + notes + " open-with app:editor");
 
         // Typed text is quoted for the shell.
         bench.launcher.summon();
         bench.launcher.type("wikipedia");
         bench.press(Qt::Key_Return);
         bench.launcher.setText("it's tuna");
-        QCOMPARE(bench.launcher.commandLine(), QString("bonito run link:Wikipedia open-link 'it'\\''s tuna'"));
+        QCOMPARE(bench.launcher.commandLine(), QString("omago run link:Wikipedia open-link 'it'\\''s tuna'"));
 
         // Nothing picked, nothing to copy.
         bench.launcher.summon();
@@ -497,9 +497,9 @@ private slots:
         QVERIFY(bench.launcher.failed());
         QVERIFY(bench.launcher.shown());
 
-        bench.launcher.setText("bonito fish");
+        bench.launcher.setText("omago fish");
         bench.press(Qt::Key_Return);
-        QVERIFY(bench.platform().last("xdg-open").arguments.value(0).contains("bonito"));
+        QVERIFY(bench.platform().last("xdg-open").arguments.value(0).contains("omago"));
         QVERIFY(!bench.launcher.shown());
     }
 
@@ -1131,8 +1131,8 @@ private slots:
         QCOMPARE(bench.platform().last("uwsm-app").arguments, QStringList({"--", "editor.desktop", bench.desk.path("Documents/notes.md")}));
 
         // A Smart Link's target is the text to send.
-        QCOMPARE(bench.launcher.stage("link:Wikipedia", "open-link", "bonito"), QString());
-        QCOMPARE(bench.launcher.text(), QString("bonito"));
+        QCOMPARE(bench.launcher.stage("link:Wikipedia", "open-link", "omago"), QString());
+        QCOMPARE(bench.launcher.text(), QString("omago"));
         QCOMPARE(bench.launcher.mode(), QString("text"));
     }
 
@@ -1158,7 +1158,7 @@ private slots:
 
     void aResultFromTheCommandLineBringsTheLauncherUp() {
         Bench bench;
-        const QString path = bench.desk.script("shout.sh", "# @bonito.output text\n");
+        const QString path = bench.desk.script("shout.sh", "# @omago.output text\n");
         bench.platform().answers[path] = {0, "LOW TIDE\n", QByteArray()};
         bench.catalogs.refresh();
         QCOMPARE(bench.launcher.run("script:" + path, "run-with-input", "low tide"), QString());
@@ -1184,19 +1184,19 @@ private slots:
         QCOMPARE(bench.pane(2).value("placeholder").toString(), QString("Word"));
     }
 
-    void bonitosOwnCommandsReachTheWindow() {
+    void omagosOwnCommandsReachTheWindow() {
         Bench bench;
         QVERIFY(bench.open());
         QSignalSpy help(&bench.launcher, &Launcher::helpRequested);
         QSignalSpy quit(&bench.launcher, &Launcher::quitRequested);
         bench.launcher.type("keyboard shortcuts");
-        QCOMPARE(bench.picked(), QString("bonito:shortcuts"));
+        QCOMPARE(bench.picked(), QString("omago:shortcuts"));
         bench.press(Qt::Key_Return);
         QCOMPARE(help.count(), 1);
         QVERIFY(bench.launcher.shown());
 
         bench.launcher.summon();
-        bench.launcher.type("quit bonito");
+        bench.launcher.type("quit omago");
         bench.press(Qt::Key_Return);
         QCOMPARE(quit.count(), 1);
     }
@@ -1206,7 +1206,7 @@ private slots:
         bench.platform().answers["hyprpicker"].output = "#ff8800\n";
         QVERIFY(bench.open());
         bench.launcher.type("color picker");
-        QCOMPARE(bench.picked(), QString("bonito:color"));
+        QCOMPARE(bench.picked(), QString("omago:color"));
         bench.press(Qt::Key_Return);
         // Out of the way while the colour is picked, back with it after.
         QVERIFY(!bench.launcher.shown());

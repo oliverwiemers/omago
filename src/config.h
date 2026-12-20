@@ -8,8 +8,8 @@
 #include <QStringList>
 #include <QTimer>
 
-// What ~/.config/bonito/config.toml can say. The file is sparse: it holds only
-// what differs from these defaults, and Bonito never writes to it.
+// What ~/.config/omago/config.toml can say. The file is sparse: it holds only
+// what differs from these defaults, and Omago never writes to it.
 struct Config {
     struct Folder {
         QString path;

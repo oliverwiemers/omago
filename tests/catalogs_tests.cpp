@@ -109,7 +109,7 @@ struct Fixture {
         file("home/.secret");
         file("home/Downloads/older.txt");
         file("home/Downloads/newer.pdf");
-        file("scripts/hello.sh", "#!/bin/bash\n# @bonito.name Say Hello\necho hello\n");
+        file("scripts/hello.sh", "#!/bin/bash\n# @omago.name Say Hello\necho hello\n");
 
         paths.dataDirectories = {at("data")};
         paths.hides = at("omarchy/launcher.hides");
@@ -216,7 +216,7 @@ private slots:
         catalogs.setConfig(f.config);
 
         const QStringList found = ids(catalogs.searchable());
-        for (const QString &id : {QString("app:firefox"), QString("omarchy:system.lock"), QString("bonito:quit"),
+        for (const QString &id : {QString("app:firefox"), QString("omarchy:system.lock"), QString("omago:quit"),
                                   QString("meta:selection"), QString("link:Wikipedia"), QString("item:Blog"),
                                   "script:" + f.at("scripts/hello.sh")})
             QVERIFY2(found.contains(id), qPrintable(id));
@@ -240,7 +240,7 @@ private slots:
         // One item of each source, in the order results of equal standing
         // are to appear in, with the sources to enter after them all.
         const QStringList found = ids(catalogs.searchable());
-        const QStringList order{"app:firefox",    "omarchy:system.lock", "bonito:quit",
+        const QStringList order{"app:firefox",    "omarchy:system.lock", "omago:quit",
                                 "meta:selection", "link:Wikipedia",      "item:Blog",
                                 "script:" + f.at("scripts/hello.sh"),    "window:0x1f2",
                                 "file:" + f.at("home/notes/todo.txt"),   "catalog:applications"};
@@ -595,7 +595,7 @@ private slots:
         QCOMPARE(catalogs.find("item:Blog").value, QString("https://blog.example.com"));
         QCOMPARE(catalogs.find("script:" + f.at("scripts/hello.sh")).title, QString("Say Hello"));
         QCOMPARE(catalogs.find("window:0x1f1").title, QString("Omarchy Manual"));
-        QCOMPARE(catalogs.find("bonito:quit").kind, Item::Command);
+        QCOMPARE(catalogs.find("omago:quit").kind, Item::Command);
         QCOMPARE(catalogs.find("meta:download").kind, Item::Meta);
         // The sources that are only browsed are looked through as well.
         QCOMPARE(catalogs.find("emoji:🐟").title, QString("fish"));
@@ -630,7 +630,7 @@ private slots:
         f.paths.downloads = f.at("home/no-downloads-folder");
         QVERIFY(!Catalogs(&f.platform, f.paths).lastDownload().isValid());
 
-        // No folder named at all must not come to mean the folder Bonito was
+        // No folder named at all must not come to mean the folder Omago was
         // started in, which here is one that has files.
         f.paths.downloads.clear();
         const QString before = QDir::currentPath();

@@ -8,7 +8,7 @@
 // How well a query fits a name. The letters of the query have to appear in the
 // name in order ("sfi" fits Safari, "fcp" fits Final Cut Pro), and a fit scores
 // higher the more its letters start words, follow one another, and cover the
-// name. The weights are Bonito's own.
+// name. The weights are Omago's own.
 struct Match {
     int score = 0;
     // Where in the name the query's letters landed, for highlighting.

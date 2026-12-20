@@ -6,8 +6,8 @@
 #include <QStringList>
 #include <functional>
 
-// One Bonito stays running so the window is there the moment its key is
-// pressed. Every later `bonito …` only passes its words on to that one over a
+// One Omago stays running so the window is there the moment its key is
+// pressed. Every later `omago …` only passes its words on to that one over a
 // socket in the runtime directory and prints the answer.
 class Ipc : public QObject {
     Q_OBJECT
@@ -25,14 +25,14 @@ public:
 
     explicit Ipc(const QString &path = defaultPath(), QObject *parent = nullptr);
 
-    // $XDG_RUNTIME_DIR/bonito.sock
+    // $XDG_RUNTIME_DIR/omago.sock
     static QString defaultPath();
 
     // Starts answering. False when the socket can't be had.
     bool listen(Handler handler);
     bool serve(Deferred handler);
 
-    // Passes the words to the running Bonito. False when none is running. It
+    // Passes the words to the running Omago. False when none is running. It
     // uses the socket directly, with no Qt application behind it, so a key
     // binding costs as little as it can. A negative timeout waits as long as
     // it takes.

@@ -8,7 +8,7 @@ ApplicationWindow {
     width: 960
     height: 680
     visible: launcher.shown
-    title: "Bonito"
+    title: "Omago"
     flags: overlay ? Qt.FramelessWindowHint : Qt.Window
     // As a layer over the desktop the window is the whole screen, and only
     // the card in it is drawn.
@@ -35,7 +35,7 @@ ApplicationWindow {
             keys.forceActiveFocus()
     }
 
-    // Hidden is not closed: Bonito stays for the next keypress.
+    // Hidden is not closed: Omago stays for the next keypress.
     onClosing: (close) => {
         close.accepted = false
         launcher.dismiss()
@@ -349,7 +349,7 @@ ApplicationWindow {
                 { keys: "Alt+.", action: qsTr("Repeat the last action") },
                 { keys: "Ctrl+R", action: qsTr("Read the sources again") },
                 { keys: "F1", action: qsTr("Show or hide the shortcuts") },
-                { keys: "Ctrl+Q", action: qsTr("Quit Bonito") }
+                { keys: "Ctrl+Q", action: qsTr("Quit Omago") }
             ]
 
             rows: Math.ceil(entries.length / 2)

@@ -317,7 +317,7 @@ private slots:
     void aMissingFolderIsMadeForTheUserAlone() {
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
-        const QString folder = dir.filePath("state/bonito");
+        const QString folder = dir.filePath("state/omago");
         const QString path = folder + "/learning.json";
 
         Learning learning(path);

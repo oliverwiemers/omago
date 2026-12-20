@@ -176,7 +176,7 @@ QMap<QString, bool> translatables(const QString &folder, QStringList *problems) 
 
 } // namespace
 
-class BonitoTests : public QObject {
+class OmagoTests : public QObject {
     Q_OBJECT
 
 private slots:
@@ -533,7 +533,7 @@ private slots:
         QTRY_VERIFY(!window->isVisible());
 
         // Ctrl+W puts it away, and closing the window does the same
-        // rather than ending Bonito.
+        // rather than ending Omago.
         launcher.summon();
         QVERIFY(QTest::qWaitForWindowExposed(window));
         window->requestActivate();
@@ -558,5 +558,5 @@ private slots:
     }
 };
 
-QTEST_MAIN(BonitoTests)
-#include "bonito_tests.moc"
+QTEST_MAIN(OmagoTests)
+#include "omago_tests.moc"

@@ -1,12 +1,12 @@
 [Desktop Entry]
 Type=Application
-Name=Bonito
+Name=Omago
 Comment=Find anything and act on it from the keyboard
 Comment[da]=Find hvad som helst, og gør noget ved det fra tastaturet
 Comment[de]=Alles finden und per Tastatur damit arbeiten
-Exec=bonito show
-Icon=bonito
+Exec=omago show
+Icon=omago
 Terminal=false
 Categories=Utility;
 Keywords=launcher;search;run;command;
-StartupWMClass=bonito
+StartupWMClass=omago

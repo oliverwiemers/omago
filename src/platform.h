@@ -6,7 +6,7 @@
 #include <QStringList>
 #include <functional>
 
-// The way out of the process: everything Bonito does to the desktop is another
+// The way out of the process: everything Omago does to the desktop is another
 // program started here (uwsm-app, wl-copy, hyprctl, xdg-open), so the tests
 // swap this for one that only writes down what would have run.
 class Platform {

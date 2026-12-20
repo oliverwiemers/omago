@@ -1,4 +1,4 @@
-// bonito — a keyboard launcher for Omarchy: pick a thing, then what to do with it.
+// omago — a keyboard launcher for Omarchy: pick a thing, then what to do with it.
 
 #include <QDir>
 #include <QFileInfo>
@@ -37,7 +37,7 @@
 
 namespace {
 
-const char *usage = "Usage: bonito [command]\n"
+const char *usage = "Usage: omago [command]\n"
                     "\n"
                     "  toggle                             Show the launcher, or hide it (the default)\n"
                     "  show, hide                         Show it, or hide it\n"
@@ -49,7 +49,7 @@ const char *usage = "Usage: bonito [command]\n"
                     "  pick [--files] [--prompt <name>]   Pick one of the lines on standard input and\n"
                     "                                     print it; exits 1 when closed instead\n"
                     "  rescan                             Read the sources again\n"
-                    "  quit                               Stop the running Bonito\n"
+                    "  quit                               Stop the running Omago\n"
                     "\n"
                     "A subject or target is an item id (app:firefox, file:~/notes.md, text:hello,\n"
                     "link:Wikipedia), a path (. is the folder you are in), or - for the text on\n"
@@ -72,7 +72,7 @@ QString readInput() {
     return QString::fromUtf8(input);
 }
 
-// The running Bonito can't know the folder a command was typed in, so a
+// The running Omago can't know the folder a command was typed in, so a
 // path relative to it is made whole here, and - is read from the pipe.
 QString located(const QString &word) {
     if (word == "-") {
@@ -87,7 +87,7 @@ QString located(const QString &word) {
     return relative ? QDir::cleanPath(QDir::current().absoluteFilePath(word)) : word;
 }
 
-// A Bonito in the background for `bonito pick`, whose own output must not
+// A Omago in the background for `omago pick`, whose own output must not
 // hold the asker's pipe open.
 bool startDaemon() {
     QProcess daemon;
@@ -101,7 +101,7 @@ bool startDaemon() {
 
 int answer(const Ipc::Reply &reply) {
     if (!reply.message.isEmpty())
-        std::fprintf(reply.ok ? stdout : stderr, reply.ok ? "%s\n" : "bonito: %s\n", qPrintable(reply.message));
+        std::fprintf(reply.ok ? stdout : stderr, reply.ok ? "%s\n" : "omago: %s\n", qPrintable(reply.message));
     return reply.ok ? 0 : 1;
 }
 
@@ -125,15 +125,15 @@ int main(int argc, char *argv[]) {
         return 0;
     }
     if (command == "-v" || command == "--version") {
-        std::puts("bonito 0.1.0");
+        std::puts("omago 0.1.0");
         return 0;
     }
     if (!commands.contains(command)) {
-        std::fprintf(stderr, "bonito: there is no command '%s'\n\n%s", qPrintable(command), usage);
+        std::fprintf(stderr, "omago: there is no command '%s'\n\n%s", qPrintable(command), usage);
         return 2;
     }
     if ((command == "stage" || command == "run") && words.size() < 2) {
-        std::fprintf(stderr, "bonito: %s needs a subject\n", qPrintable(command));
+        std::fprintf(stderr, "omago: %s needs a subject\n", qPrintable(command));
         return 2;
     }
     if (command == "stage" || command == "run") {
@@ -154,12 +154,12 @@ int main(int argc, char *argv[]) {
             } else if ((words[i] == "--prompt" || words[i] == "-p") && i + 1 < words.size()) {
                 prompt = words[++i];
             } else if (words[i] != "-") {
-                std::fprintf(stderr, "bonito: pick takes --files and --prompt <name>, not '%s'\n", qPrintable(words[i]));
+                std::fprintf(stderr, "omago: pick takes --files and --prompt <name>, not '%s'\n", qPrintable(words[i]));
                 return 2;
             }
         }
         if (isatty(STDIN_FILENO)) {
-            std::fputs("bonito: pick reads what to pick from standard input, one a line\n", stderr);
+            std::fputs("omago: pick reads what to pick from standard input, one a line\n", stderr);
             return 2;
         }
         QStringList lines;
@@ -175,7 +175,7 @@ int main(int argc, char *argv[]) {
     }
 
     // `omarchy agent look app` and the demo are an instance of their own, and
-    // leave a running Bonito alone.
+    // leave a running Omago alone.
     const bool looking = qEnvironmentVariableIsSet("OMARCHY_LOOK_SCREENSHOT");
     const bool standalone = looking || demo;
 
@@ -188,7 +188,7 @@ int main(int argc, char *argv[]) {
         if (Ipc::send(Ipc::defaultPath(), words, &reply, -1))
             return answer(reply);
         if (!startDaemon()) {
-            std::fputs("bonito: could not start Bonito in the background\n", stderr);
+            std::fputs("omago: could not start Omago in the background\n", stderr);
             return 1;
         }
         for (int attempt = 0; attempt < 100; ++attempt) {
@@ -196,7 +196,7 @@ int main(int argc, char *argv[]) {
             if (Ipc::send(Ipc::defaultPath(), words, &reply, -1))
                 return answer(reply);
         }
-        std::fputs("bonito: Bonito started but does not answer\n", stderr);
+        std::fputs("omago: Omago started but does not answer\n", stderr);
         return 1;
     }
     if (!standalone) {
@@ -215,20 +215,20 @@ int main(int argc, char *argv[]) {
                 if (Ipc::send(Ipc::defaultPath(), words, &reply))
                     return answer(reply);
             }
-            std::fputs("bonito: another Bonito is starting but does not answer\n", stderr);
+            std::fputs("omago: another Omago is starting but does not answer\n", stderr);
             return 1;
         }
     }
 
     QGuiApplication app(argc, argv);
-    app.setApplicationName("bonito");
+    app.setApplicationName("omago");
     app.setApplicationVersion("0.1.0");
 
-    // Matches the window to bonito.desktop, so the compositor (Wayland app_id)
+    // Matches the window to omago.desktop, so the compositor (Wayland app_id)
     // and the launcher pick up the installed icon. The compiled-in copy covers
     // a run from build/, and needs qt6-svg's icon engine.
-    app.setDesktopFileName("bonito");
-    app.setWindowIcon(QIcon::fromTheme("bonito", QIcon(":/bonito.svg")));
+    app.setDesktopFileName("omago");
+    app.setWindowIcon(QIcon::fromTheme("omago", QIcon(":/omago.svg")));
 
     QQuickStyle::setStyle("Material");
 
@@ -246,7 +246,7 @@ int main(int argc, char *argv[]) {
     SystemPlatform system;
     Demo::Stage stage;
     Platform *platform = demo ? static_cast<Platform *>(&stage) : &system;
-    const QString state = QStandardPaths::writableLocation(QStandardPaths::GenericStateLocation) + "/bonito";
+    const QString state = QStandardPaths::writableLocation(QStandardPaths::GenericStateLocation) + "/omago";
     ConfigStore store(demo ? demoDirectory.path() + "/config.toml" : QString());
     Catalogs catalogs(platform, demo ? Demo::populate(demoDirectory.path()) : Catalogs::Paths::system());
     Learning learning(demo ? QString() : state + "/learning.json");
@@ -289,7 +289,7 @@ int main(int argc, char *argv[]) {
         layer->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityExclusive);
         // Over the bar as well, rather than squeezed beside it.
         layer->setExclusiveZone(-1);
-        layer->setScope("bonito");
+        layer->setScope("omago");
         // On the screen being worked on, each time it is shown.
         layer->setWantsToBeOnActiveScreen(true);
     }
@@ -348,7 +348,7 @@ int main(int argc, char *argv[]) {
     Ipc ipc;
     if (!standalone) {
         if (!ipc.serve(serve)) {
-            std::fprintf(stderr, "bonito: could not listen on %s\n", qPrintable(Ipc::defaultPath()));
+            std::fprintf(stderr, "omago: could not listen on %s\n", qPrintable(Ipc::defaultPath()));
             return 1;
         }
         // Hidden is not gone: it stays for the next keypress.

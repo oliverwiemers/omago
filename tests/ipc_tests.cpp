@@ -9,7 +9,7 @@
 
 #include "ipc.h"
 
-// The socket between the running Bonito and every later `bonito …`.
+// The socket between the running Omago and every later `omago …`.
 class IpcTests : public QObject {
     Q_OBJECT
 
@@ -30,7 +30,7 @@ private slots:
     void anAnswerCanComeLater() {
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
-        const QString path = dir.path() + "/bonito.sock";
+        const QString path = dir.path() + "/omago.sock";
         Ipc ipc(path);
         Ipc::Respond later;
         QVERIFY(ipc.serve([&](const QStringList &words, const Ipc::Respond &respond) {
@@ -55,7 +55,7 @@ private slots:
 
     void wordsReachTheRunningOneAndItsAnswerComesBack() {
         QTemporaryDir dir;
-        const QString path = dir.path() + "/bonito.sock";
+        const QString path = dir.path() + "/omago.sock";
         Ipc ipc(path);
         QStringList heard;
         QVERIFY(ipc.listen([&](const QStringList &words) {
@@ -74,7 +74,7 @@ private slots:
 
     void aRefusalComesBackAsOne() {
         QTemporaryDir dir;
-        const QString path = dir.path() + "/bonito.sock";
+        const QString path = dir.path() + "/omago.sock";
         Ipc ipc(path);
         QVERIFY(ipc.listen([](const QStringList &) { return Ipc::Reply{false, "there is no item app:nothing"}; }));
         Ipc::Reply reply;
@@ -85,7 +85,7 @@ private slots:
 
     void severalMessagesAreEachAnswered() {
         QTemporaryDir dir;
-        const QString path = dir.path() + "/bonito.sock";
+        const QString path = dir.path() + "/omago.sock";
         Ipc ipc(path);
         int count = 0;
         QVERIFY(ipc.listen([&](const QStringList &words) { return Ipc::Reply{true, words.value(0) + QString::number(++count)}; }));
@@ -99,15 +99,15 @@ private slots:
     void withNothingListeningSendSaysSo() {
         QTemporaryDir dir;
         Ipc::Reply reply;
-        QVERIFY(!Ipc::send(dir.path() + "/bonito.sock", {"toggle"}, &reply));
+        QVERIFY(!Ipc::send(dir.path() + "/omago.sock", {"toggle"}, &reply));
         // A path too long for a socket is nobody listening, not a crash.
         QVERIFY(!Ipc::send(dir.path() + "/" + QString(200, 'x'), {"toggle"}, &reply));
     }
 
     void aSocketLeftBehindByACrashIsTakenOver() {
         QTemporaryDir dir;
-        const QString path = dir.path() + "/bonito.sock";
-        // Bound and never cleaned up, as a killed Bonito leaves it.
+        const QString path = dir.path() + "/omago.sock";
+        // Bound and never cleaned up, as a killed Omago leaves it.
         sockaddr_un address{};
         address.sun_family = AF_UNIX;
         const QByteArray name = path.toLocal8Bit();
@@ -128,7 +128,7 @@ private slots:
 
     void onlyTheUserCanTalkToIt() {
         QTemporaryDir dir;
-        const QString path = dir.path() + "/bonito.sock";
+        const QString path = dir.path() + "/omago.sock";
         Ipc ipc(path);
         QVERIFY(ipc.listen([](const QStringList &) { return Ipc::Reply(); }));
         const QFile::Permissions others = QFile::ReadGroup | QFile::WriteGroup | QFile::ExeGroup | QFile::ReadOther | QFile::WriteOther
@@ -136,7 +136,7 @@ private slots:
         QVERIFY(!(QFileInfo(path).permissions() & others));
     }
 
-    void theSocketLivesInTheRuntimeDirectory() { QVERIFY(Ipc::defaultPath().endsWith("/bonito.sock")); }
+    void theSocketLivesInTheRuntimeDirectory() { QVERIFY(Ipc::defaultPath().endsWith("/omago.sock")); }
 };
 
 QTEST_GUILESS_MAIN(IpcTests)

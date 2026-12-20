@@ -312,7 +312,7 @@ private slots:
 
     void defaultsHaveOneScriptFolderAndNothingOfTheUsersOwn() {
         const Config config = Config::defaults();
-        QCOMPARE(config.scriptDirectories, QStringList{"~/.config/bonito/scripts"});
+        QCOMPARE(config.scriptDirectories, QStringList{"~/.config/omago/scripts"});
         QVERIFY(config.items.isEmpty());
         QVERIFY(config.aliases.isEmpty());
     }
@@ -751,7 +751,7 @@ private slots:
 
     void withoutAPathTheStoreReadsTheConfigFolder() {
         // initTestCase made sure that this folder is the temporary one.
-        const QString path = m_home.filePath(".config/bonito/config.toml");
+        const QString path = m_home.filePath(".config/omago/config.toml");
         QVERIFY(Support::write(path, "[settings]\nmax_results = 12\n"));
         const ConfigStore store;
         QCOMPARE(store.path(), path);
@@ -874,7 +874,7 @@ private slots:
     }
 
     void aFileInFoldersCreatedLaterIsPickedUp() {
-        const QString path = m_directory->filePath(".config/bonito/config.toml");
+        const QString path = m_directory->filePath(".config/omago/config.toml");
         ConfigStore store(path);
         QSignalSpy changed(&store, &ConfigStore::changed);
         QCOMPARE(store.error(), QString());

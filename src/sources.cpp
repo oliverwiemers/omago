@@ -367,7 +367,7 @@ QList<Item> Sources::custom(const QList<Config::Custom> &custom) {
     QList<Item> items;
     for (const Config::Custom &entry : custom) {
         // Only what is written out as a path is looked for on disk: a word
-        // that names a file wherever Bonito happened to start stays text.
+        // that names a file wherever Omago happened to start stays text.
         Item item = QDir::isAbsolutePath(Config::expand(entry.value)) ? path(entry.value) : Item();
         if (!item.isValid() && scheme.match(entry.value).hasMatch()) {
             item.kind = Item::Url;
@@ -468,7 +468,7 @@ Item Sources::script(const QString &path) {
         return {};
 
     // What the script declares about itself, in the comment lines it opens
-    // with: "# @bonito.name Resize Images".
+    // with: "# @omago.name Resize Images".
     QHash<QString, QString> header;
     QHash<QString, QString> raycast;
     QStringList options;
@@ -486,11 +486,11 @@ Item Sources::script(const QString &path) {
             }
             if (!comment)
                 break;
-            // Tuna's scripts say the same as Bonito's under their own name,
+            // Tuna's scripts say the same as Omago's under their own name,
             // and Raycast's script commands are read for what they share.
             const QString word = text.section(' ', 0, 0);
             const QString value = text.section(' ', 1).trimmed();
-            if (word.startsWith("@bonito.") || word.startsWith("@tuna.")) {
+            if (word.startsWith("@omago.") || word.startsWith("@tuna.")) {
                 const QString key = word.section('.', 1);
                 if (key == "input-option")
                     options << value;
@@ -505,7 +505,7 @@ Item Sources::script(const QString &path) {
         line = file.readLine();
     }
 
-    // A Raycast script command, in Bonito's words. Its own words win where a
+    // A Raycast script command, in Omago's words. Its own words win where a
     // script has both.
     if (!raycast.isEmpty()) {
         auto adopt = [&](const QString &key, const QString &value) {
@@ -524,7 +524,7 @@ Item Sources::script(const QString &path) {
             adopt("output", "text");
             adopt("mode", "background");
         }
-        // Bonito passes one text, so the first argument is the one it fills.
+        // Omago passes one text, so the first argument is the one it fills.
         const QJsonObject argument = QJsonDocument::fromJson(raycast.value("argument1").toUtf8()).object();
         if (!argument.isEmpty()) {
             adopt("input", "arguments");
@@ -676,7 +676,7 @@ QList<Item> Sources::layouts() {
         Item item;
         item.kind = Item::Command;
         item.id = "layout:" + command.name;
-        item.value = "bonito:layout:" + command.name;
+        item.value = "omago:layout:" + command.name;
         item.title = command.title;
         item.subtitle = QObject::tr("Window Layout");
         item.icon = "glyph:layout";
@@ -696,7 +696,7 @@ QList<Item> Sources::combo(const QList<Config::Binding> &bindings) {
             Item item;
             item.kind = Item::Command;
             item.id = "keys:" + pressed.join(' ');
-            item.value = "bonito:combo:" + pressed.join(' ');
+            item.value = "omago:combo:" + pressed.join(' ');
             item.title = name;
             // Where it is, and the keys that reach it in Combo Mode.
             item.subtitle = (trail.isEmpty() ? QObject::tr("Combo Keys") : trail.join(" › ")) + " · " + pressed.join(' ');
@@ -715,10 +715,10 @@ QList<Item> Sources::commands() {
     auto command = [](const QString &name, const QString &title) {
         Item item;
         item.kind = Item::Command;
-        item.id = "bonito:" + name;
-        item.value = "bonito:" + name;
+        item.id = "omago:" + name;
+        item.value = "omago:" + name;
         item.title = title;
-        item.subtitle = "Bonito";
+        item.subtitle = "Omago";
         item.icon = "glyph:command";
         item.source = "commands";
         return item;
@@ -726,7 +726,7 @@ QList<Item> Sources::commands() {
     Item color = command("color", QObject::tr("Color Picker"));
     color.icon = "glyph:theme";
     return {command("rescan", QObject::tr("Rescan Sources")), command("config", QObject::tr("Open Configuration File")),
-            command("shortcuts", QObject::tr("Keyboard Shortcuts")), command("quit", QObject::tr("Quit Bonito")), color};
+            command("shortcuts", QObject::tr("Keyboard Shortcuts")), command("quit", QObject::tr("Quit Omago")), color};
 }
 
 Item Sources::catalog(const QString &source) {

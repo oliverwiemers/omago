@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Shapes
 
-// One of Bonito's own line icons, on a 24-unit grid. They are drawn rather
+// One of Omago's own line icons, on a 24-unit grid. They are drawn rather
 // than shipped as pictures so they take the theme's colors and stay crisp at
 // any size.
 Item {

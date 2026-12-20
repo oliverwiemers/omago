@@ -238,7 +238,7 @@ Config Config::defaults() {
                     // opens in a new chat, ready to send.
                     {"ChatGPT", "https://chatgpt.com/?q={{input}}"},
                     {"Claude", "https://claude.ai/new?q={{input}}"}};
-    config.scriptDirectories = {"~/.config/bonito/scripts"};
+    config.scriptDirectories = {"~/.config/omago/scripts"};
 
     Binding omarchy;
     omarchy.key = "o";
@@ -364,7 +364,7 @@ Config Config::parse(const QByteArray &toml, QString *error) {
 
 ConfigStore::ConfigStore(const QString &path, QObject *parent)
     : QObject(parent),
-      m_path(path.isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/bonito/config.toml"
+      m_path(path.isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/omago/config.toml"
                             : path),
       m_config(Config::defaults()) {
     m_debounce.setSingleShot(true);

@@ -170,7 +170,7 @@ QString lastLine(const QByteArray &output) {
 }
 
 const char *starterConfiguration =
-    "# Bonito reads this file as you save it. It holds only what differs from the\n"
+    "# Omago reads this file as you save it. It holds only what differs from the\n"
     "# defaults; everything below is an example, commented out.\n"
     "\n"
     "# [settings]\n"
@@ -458,13 +458,14 @@ void Actions::perform(const Action &action, const QList<Item> &subjects, const I
         if (first.kind == Item::Script)
             return runScript(first, {}, done);
         // A layout picked by name places the window the launcher is over.
-        if (first.value.startsWith("bonito:layout:"))
-            return placeWindow(QString(), first.value.mid(14), done);
+        static const QString own = "omago:", layout = own + "layout:";
+        if (first.value.startsWith(layout))
+            return placeWindow(QString(), first.value.mid(layout.size()), done);
         for (const Item &subject : subjects) {
-            if (subject.value == "bonito:config")
+            if (subject.value == own + "config")
                 openConfiguration(&outcome);
-            else if (subject.value.startsWith("bonito:"))
-                outcome.internal = subject.value.mid(7);
+            else if (subject.value.startsWith(own))
+                outcome.internal = subject.value.mid(own.size());
             else if (!Desktop::shell(platform, subject.value))
                 missing("bash");
         }
@@ -545,7 +546,7 @@ void Actions::placeWindow(const QString &address, const QString &layout, Done do
         "\"$(o general:gaps_out)\" \"$(o general:gaps_in)\" \"$(o general:border_size)\" "
         "\"$(o plugin:hyprbars:enabled)\" \"$(o plugin:hyprbars:bar_height)\" \"$(o plugin:hyprbars:workspace_tag)\"\n";
     Platform *platform = m_platform;
-    platform->run("bash", {"-c", state, "bonito-window", address}, QByteArray(),
+    platform->run("bash", {"-c", state, "omago-window", address}, QByteArray(),
                   [this, platform, address, layout, done](int exitCode, const QByteArray &output, const QByteArray &) {
         Outcome outcome;
         if (exitCode < 0) {
@@ -588,7 +589,7 @@ void Actions::placeWindow(const QString &address, const QString &layout, Done do
         QStringList arguments{"-c",
                               "while (( $# >= 3 )); do r=$(hyprctl dispatch \"$1\" 2>&1); [[ $r == ok* ]] || "
                               "hyprctl dispatch \"$2\" \"$3\" >/dev/null 2>&1; shift 3; done",
-                              "bonito-window"};
+                              "omago-window"};
         for (const WindowLayout::Dispatch &dispatch : plan.dispatches)
             arguments << dispatch.lua << dispatch.classic << dispatch.argument;
         if (!plan.dispatches.isEmpty() && !platform->start("bash", arguments))

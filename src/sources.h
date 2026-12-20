@@ -53,7 +53,7 @@ Item script(const QString &path);
 QList<Item> windows(const QByteArray &json);
 // Placeholders for what is current: the selection, the clipboard, the last download.
 QList<Item> context();
-// What Bonito itself can do.
+// What Omago itself can do.
 // Omarchy's themes, by the folder names `omarchy theme list --folders` gives,
 // each with its preview from the first of `directories` that has the theme.
 // `current` is the folder name of the theme in use.
