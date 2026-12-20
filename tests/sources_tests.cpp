@@ -1094,9 +1094,9 @@ private slots:
 
     void commandsAreWhatBonitoItselfCanDo() {
         const QList<Item> commands = Sources::commands();
-        QCOMPARE(ids(commands), (QStringList{"bonito:rescan", "bonito:config", "bonito:shortcuts", "bonito:quit"}));
+        QCOMPARE(ids(commands), (QStringList{"bonito:rescan", "bonito:config", "bonito:shortcuts", "bonito:quit", "bonito:color"}));
         QCOMPARE(titles(commands),
-                 (QStringList{"Rescan Sources", "Open Configuration File", "Keyboard Shortcuts", "Quit Bonito"}));
+                 (QStringList{"Rescan Sources", "Open Configuration File", "Keyboard Shortcuts", "Quit Bonito", "Color Picker"}));
         for (const Item &item : commands) {
             QCOMPARE(item.kind, Item::Command);
             QCOMPARE(item.value, item.id);

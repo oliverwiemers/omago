@@ -723,8 +723,10 @@ QList<Item> Sources::commands() {
         item.source = "commands";
         return item;
     };
+    Item color = command("color", QObject::tr("Color Picker"));
+    color.icon = "glyph:theme";
     return {command("rescan", QObject::tr("Rescan Sources")), command("config", QObject::tr("Open Configuration File")),
-            command("shortcuts", QObject::tr("Keyboard Shortcuts")), command("quit", QObject::tr("Quit Bonito"))};
+            command("shortcuts", QObject::tr("Keyboard Shortcuts")), command("quit", QObject::tr("Quit Bonito")), color};
 }
 
 Item Sources::catalog(const QString &source) {

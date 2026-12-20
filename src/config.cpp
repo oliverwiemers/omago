@@ -233,7 +233,11 @@ Config Config::defaults() {
                     {"YouTube", "https://www.youtube.com/results?search_query={{input}}"},
                     {"GitHub", "https://github.com/search?q={{input}}"},
                     {"Stack Overflow", "https://stackoverflow.com/search?q={{input}}"},
-                    {"Arch Wiki", "https://wiki.archlinux.org/index.php?search={{input}}"}};
+                    {"Arch Wiki", "https://wiki.archlinux.org/index.php?search={{input}}"},
+                    // Asking an assistant is a search too: the question
+                    // opens in a new chat, ready to send.
+                    {"ChatGPT", "https://chatgpt.com/?q={{input}}"},
+                    {"Claude", "https://claude.ai/new?q={{input}}"}};
     config.scriptDirectories = {"~/.config/bonito/scripts"};
 
     Binding omarchy;
@@ -269,6 +273,7 @@ Config Config::parse(const QByteArray &toml, QString *error) {
         settings.string("backspace", &config.backspace, {"clear", "delete"});
         settings.string("space", &config.space, {"normal", "text", "target"});
         settings.boolean("text_when_no_results", &config.textWhenNoResults);
+        settings.boolean("exchange_rates", &config.exchangeRates);
         settings.whole("max_results", &config.maxResults, 5, 500);
         settings.done();
     }

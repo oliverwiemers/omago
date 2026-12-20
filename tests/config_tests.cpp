@@ -293,7 +293,7 @@ private slots:
             QVERIFY2(link.url.startsWith("https://") && link.url.contains("{{input}}"), qPrintable(link.name));
         }
         QCOMPARE(names, (QStringList{"DuckDuckGo", "Google", "Wikipedia", "YouTube", "GitHub", "Stack Overflow",
-                                     "Arch Wiki"}));
+                                     "Arch Wiki", "ChatGPT", "Claude"}));
     }
 
     void defaultComboOpensTheUsualThingsAndAnOmarchyGroup() {

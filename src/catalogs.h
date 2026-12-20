@@ -32,6 +32,7 @@ public:
         QStringList themes; // folders holding Omarchy's themes, the user's first
         QString themeName;  // names the theme in use
         QString workspaces; // Omarchy's workspace blocks, one per monitor
+        QString rates;      // the exchange rates last fetched
 
         static Paths system();
     };
@@ -62,8 +63,14 @@ public:
     Item windowOf(const Item &app) const;
     Item lastDownload() const;
 
+    // Asks the European Central Bank for its exchange rates when none are
+    // kept from the last half day, for a currency conversion just typed.
+    // `ratesChanged` says when the calculator has them.
+    void wantRates();
+
 signals:
     void changed();
+    void ratesChanged();
 
 private:
     void scanApplications();
@@ -72,6 +79,8 @@ private:
     void scanWindows();
     void scanThemes();
     void markCurrentTheme();
+    bool m_fetchingRates = false;
+    qint64 m_ratesAsked = 0;
     void set(const QString &source, const QList<Item> &items);
 
     Platform *m_platform;

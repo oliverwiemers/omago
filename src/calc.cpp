@@ -1,11 +1,13 @@
 #include "calc.h"
 
+#include <QColor>
 #include <QHash>
 #include <QLocale>
 #include <QObject>
 #include <QRegularExpression>
 #include <QStringList>
 #include <QTimeZone>
+#include <QXmlStreamReader>
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -608,25 +610,95 @@ std::optional<Calc::Result> unixTime(const QString &text, const QDateTime &now) 
     return std::nullopt;
 }
 
+// A zone is named after its city: Asia/Tokyo, America/New_York. A place
+// that isn't one of them stays unanswered rather than guessed.
+QByteArray cityZone(const QString &name) {
+    const QString place = name.trimmed().toLower().replace(' ', '_');
+    if (place == "utc" || place == "gmt")
+        return "UTC";
+    for (const QByteArray &id : QTimeZone::availableTimeZoneIds())
+        if (QString::fromLatin1(id).section('/', -1).toLower() == place)
+            return id;
+    return {};
+}
+
+// A zone by its abbreviation or its city. An abbreviation that says
+// whether summer time is on (PST, PDT, CEST) is that offset exactly; one
+// that doesn't (PT, ET) follows the zone through the year.
+std::optional<std::pair<QTimeZone, QString>> zoneNamed(const QString &name) {
+    static const QHash<QString, int> offsets{
+        {"utc", 0},      {"gmt", 0},      {"z", 0},         {"pst", -8 * 60}, {"pdt", -7 * 60}, {"mst", -7 * 60},
+        {"mdt", -6 * 60}, {"cst", -6 * 60}, {"cdt", -5 * 60}, {"est", -5 * 60}, {"edt", -4 * 60}, {"bst", 60},
+        {"wet", 0},      {"west", 60},    {"cet", 60},      {"cest", 120},    {"eet", 120},     {"eest", 180},
+        {"msk", 180},    {"ist", 330},    {"sgt", 480},     {"hkt", 480},     {"jst", 540},     {"kst", 540},
+        {"aest", 600},   {"aedt", 660},   {"nzst", 720},    {"nzdt", 780}};
+    static const QHash<QString, QByteArray> regions{{"pt", "America/Los_Angeles"}, {"mt", "America/Denver"},
+                                                    {"ct", "America/Chicago"},     {"et", "America/New_York"}};
+    const QString key = name.trimmed().toLower();
+    if (const auto offset = offsets.constFind(key); offset != offsets.constEnd())
+        return std::make_pair(QTimeZone(*offset * 60), key.toUpper());
+    if (const auto region = regions.constFind(key); region != regions.constEnd())
+        return std::make_pair(QTimeZone(*region), key.toUpper());
+    if (const QByteArray id = cityZone(key); !id.isEmpty())
+        return std::make_pair(QTimeZone(id), QString::fromLatin1(id).replace('_', ' '));
+    return std::nullopt;
+}
+
+// "9 pm PST tomorrow", "9:30pm PT in Berlin", "15:00 in Tokyo": a time of
+// day in one zone, in another, the local one unless named. A bare hour is
+// a number, so a time has minutes or am/pm.
+std::optional<Calc::Result> clockIn(const QString &text, const QDateTime &now) {
+    static const QRegularExpression timePattern("^(\\d{1,2})(?::(\\d{2}))?\\s*(a\\.?m\\.?|p\\.?m\\.?)?(?=\\s|$)");
+    const QString lower = text.trimmed().toLower();
+    const auto time = timePattern.match(lower);
+    if (!time.hasMatch() || (time.captured(2).isEmpty() && time.captured(3).isEmpty()))
+        return std::nullopt;
+    int hour = time.captured(1).toInt();
+    const int minute = time.captured(2).isEmpty() ? 0 : time.captured(2).toInt();
+    const QString meridiem = time.captured(3);
+    if (!meridiem.isEmpty()) {
+        if (hour < 1 || hour > 12)
+            return std::nullopt;
+        hour = meridiem.startsWith('p') ? hour % 12 + 12 : hour % 12;
+    }
+    if (hour > 23 || minute > 59)
+        return std::nullopt;
+
+    QString rest = lower.mid(time.capturedEnd()).trimmed();
+    int day = 0;
+    static const QRegularExpression dayWord("(^|\\s)(today|tomorrow|yesterday)(?=\\s|$)");
+    if (const auto found = dayWord.match(rest); found.hasMatch()) {
+        day = found.captured(2) == "tomorrow" ? 1 : found.captured(2) == "yesterday" ? -1 : 0;
+        rest.remove(found.capturedStart(), found.capturedLength());
+        rest = rest.simplified();
+    }
+    QString from = rest, to;
+    static const QRegularExpression connective("(?:^|\\s)(?:in|to)\\s+");
+    if (const auto split = connective.match(rest); split.hasMatch()) {
+        from = rest.left(split.capturedStart()).trimmed();
+        to = rest.mid(split.capturedEnd()).trimmed();
+    }
+    if (from.isEmpty() && to.isEmpty())
+        return std::nullopt;
+    const auto source = from.isEmpty() ? std::make_optional(std::make_pair(now.timeZone(), QString())) : zoneNamed(from);
+    const auto target = to.isEmpty() ? std::make_optional(std::make_pair(now.timeZone(), QString())) : zoneNamed(to);
+    if (!source || !target)
+        return std::nullopt;
+
+    const QDate date = now.toTimeZone(source->first).date().addDays(day);
+    const QDateTime there = QDateTime(date, QTime(hour, minute), source->first).toTimeZone(target->first);
+    const QLocale locale;
+    const QString shown = locale.toString(there.time(), QLocale::ShortFormat);
+    const QString where = target->second.isEmpty() ? QString() : target->second + " · ";
+    return Calc::Result{shown, shown, where + locale.toString(there.date(), QLocale::LongFormat)};
+}
+
 std::optional<Calc::Result> timeIn(const QString &text, const QDateTime &now) {
     static const QRegularExpression pattern("^time\\s+in\\s+(.+)$");
     const auto match = pattern.match(text.trimmed().toLower());
     if (!match.hasMatch())
         return std::nullopt;
-    const QString place = match.captured(1).trimmed().replace(' ', '_');
-    QByteArray zoneId;
-    if (place == "utc" || place == "gmt") {
-        zoneId = "UTC";
-    } else {
-        // A zone is named after its city: Asia/Tokyo, America/New_York. A
-        // place that isn't one of them stays unanswered rather than guessed.
-        for (const QByteArray &id : QTimeZone::availableTimeZoneIds()) {
-            if (QString::fromLatin1(id).section('/', -1).toLower() == place) {
-                zoneId = id;
-                break;
-            }
-        }
-    }
+    const QByteArray zoneId = cityZone(match.captured(1));
     if (zoneId.isEmpty())
         return std::nullopt;
     const QDateTime there = now.toTimeZone(QTimeZone(zoneId));
@@ -636,7 +708,163 @@ std::optional<Calc::Result> timeIn(const QString &text, const QDateTime &now) {
                         QString::fromLatin1(zoneId).replace('_', ' ') + " · " + locale.toString(there.date(), QLocale::LongFormat)};
 }
 
+// ---- Currencies ------------------------------------------------------
+
+// The ECB's reference currencies, with the euro they are given against.
+const QStringList currencies{"EUR", "USD", "JPY", "BGN", "CZK", "DKK", "GBP", "HUF", "PLN", "RON", "SEK",
+                             "CHF", "ISK", "NOK", "TRY", "AUD", "BRL", "CAD", "CNY", "HKD", "IDR", "ILS",
+                             "INR", "KRW", "MXN", "MYR", "NZD", "PHP", "SGD", "THB", "ZAR"};
+
+QHash<QString, double> &rates() {
+    static QHash<QString, double> perEuro;
+    return perEuro;
+}
+
+QDate &ratesDay() {
+    static QDate day;
+    return day;
+}
+
+// "10 DKK in USD", "€25 to sek", "1,250.50 usd as eur".
+struct Exchange {
+    double amount = 0;
+    QString from;
+    QString to;
+};
+
+QString currencyCode(const QString &word) {
+    static const QHash<QString, QString> symbols{{"€", "EUR"}, {"$", "USD"}, {"£", "GBP"}, {"¥", "JPY"}};
+    if (symbols.contains(word))
+        return symbols.value(word);
+    const QString code = word.toUpper();
+    return currencies.contains(code) ? code : QString();
+}
+
+std::optional<Exchange> exchange(const QString &text) {
+    static const QRegularExpression pattern("^([€$£¥])?\\s*(\\d[\\d,.]*)\\s*([a-z]{3}|[€$£¥])?\\s+(?:in|to|as)\\s+([a-z]{3}|[€$£¥])$",
+                                            QRegularExpression::CaseInsensitiveOption);
+    const auto match = pattern.match(text.trimmed());
+    if (!match.hasMatch() || match.captured(1).isEmpty() == match.captured(3).isEmpty())
+        return std::nullopt;
+    Exchange wanted;
+    wanted.from = currencyCode(match.captured(1).isEmpty() ? match.captured(3) : match.captured(1));
+    wanted.to = currencyCode(match.captured(4));
+    if (wanted.from.isEmpty() || wanted.to.isEmpty())
+        return std::nullopt;
+    // A comma with three digits after it groups thousands; otherwise it is
+    // the decimal comma most of Europe writes.
+    QString number = match.captured(2);
+    static const QRegularExpression grouped(",\\d{3}(?!\\d)");
+    if (number.contains('.') || grouped.match(number).hasMatch())
+        number.remove(',');
+    else
+        number.replace(',', '.');
+    bool ok = false;
+    wanted.amount = number.toDouble(&ok);
+    if (!ok)
+        return std::nullopt;
+    return wanted;
+}
+
+std::optional<Calc::Result> currency(const QString &text) {
+    const auto wanted = exchange(text);
+    if (!wanted)
+        return std::nullopt;
+    auto perEuro = [](const QString &code) { return code == "EUR" ? 1.0 : rates().value(code, 0); };
+    const double from = perEuro(wanted->from), to = perEuro(wanted->to);
+    if (from <= 0 || to <= 0)
+        return std::nullopt;
+    const double value = std::round(wanted->amount / from * to * 100) / 100;
+    const QLocale locale;
+    return Calc::Result{locale.toString(value, 'f', 2) + " " + wanted->to, QString::number(value, 'f', 2),
+                        text.trimmed() + " · ECB " + locale.toString(ratesDay(), QLocale::ShortFormat)};
+}
+
+// A colour as CSS writes it: "#f80", "#ff8800", "rgb(255, 136, 0)",
+// "hsl(32, 100%, 50%)", with commas or spaces between the numbers.
+std::optional<QColor> colorNamed(const QString &text) {
+    static const QRegularExpression hex("^#(?:[0-9a-f]{3}|[0-9a-f]{6})$", QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression functional(
+        "^(rgb|hsl)\\(\\s*(\\d{1,3})(?:\\s*,\\s*|\\s+)(\\d{1,3})%?(?:\\s*,\\s*|\\s+)(\\d{1,3})%?\\s*\\)$",
+        QRegularExpression::CaseInsensitiveOption);
+    if (hex.match(text).hasMatch())
+        return QColor(text);
+    const QRegularExpressionMatch found = functional.match(text);
+    if (!found.hasMatch())
+        return std::nullopt;
+    const int a = found.captured(2).toInt(), b = found.captured(3).toInt(), c = found.captured(4).toInt();
+    if (found.captured(1).compare("rgb", Qt::CaseInsensitive) == 0) {
+        if (a > 255 || b > 255 || c > 255)
+            return std::nullopt;
+        return QColor(a, b, c);
+    }
+    if (a > 360 || b > 100 || c > 100)
+        return std::nullopt;
+    return QColor::fromHslF((a % 360) / 360.0f, b / 100.0f, c / 100.0f);
+}
+
+QString colorAs(const QColor &color, const QString &form) {
+    if (form == "rgb")
+        return QString("rgb(%1, %2, %3)").arg(color.red()).arg(color.green()).arg(color.blue());
+    if (form == "hsl") {
+        // Grey has no hue, which Qt says with -1.
+        const int hue = qRound(std::max(0.0f, color.hslHueF()) * 360) % 360;
+        return QString("hsl(%1, %2%, %3%)")
+            .arg(hue)
+            .arg(qRound(color.hslSaturationF() * 100))
+            .arg(qRound(color.lightnessF() * 100));
+    }
+    return color.name();
+}
+
+// "#ff8800 to rgb", "rgb(255 136 0) as hsl", "hsl(32, 100%, 50%) in hex",
+// and a colour on its own, "#ff8800", shown in the other two forms.
+std::optional<Calc::Result> colour(const QString &text) {
+    static const QRegularExpression asked("^(.+?)\\s+(?:to|in|as)\\s+(hex|rgb|hsl)$", QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression bare("^#[0-9a-f]{6}$", QRegularExpression::CaseInsensitiveOption);
+    const QRegularExpressionMatch found = asked.match(text);
+    if (found.hasMatch()) {
+        const auto color = colorNamed(found.captured(1).trimmed());
+        if (!color)
+            return std::nullopt;
+        const QString answer = colorAs(*color, found.captured(2).toLower());
+        return Calc::Result{answer, answer, text, color->name()};
+    }
+    if (!bare.match(text).hasMatch())
+        return std::nullopt;
+    const QColor color(text);
+    return Calc::Result{color.name(), color.name(), colorAs(color, "rgb") + " · " + colorAs(color, "hsl"), color.name()};
+}
+
 } // namespace
+
+void Calc::setRates(const QHash<QString, double> &perEuro, const QDate &day) {
+    rates() = perEuro;
+    ratesDay() = day;
+}
+
+bool Calc::hasRates() { return !rates().isEmpty(); }
+
+bool Calc::wantsRates(const QString &text) { return exchange(text).has_value(); }
+
+QHash<QString, double> Calc::readRates(const QByteArray &xml, QDate *day) {
+    QHash<QString, double> perEuro;
+    QXmlStreamReader reader(xml);
+    while (!reader.atEnd()) {
+        reader.readNext();
+        if (!reader.isStartElement() || reader.name() != QLatin1String("Cube"))
+            continue;
+        const QXmlStreamAttributes attributes = reader.attributes();
+        if (attributes.hasAttribute("time"))
+            *day = QDate::fromString(attributes.value("time").toString(), Qt::ISODate);
+        bool ok = false;
+        const double rate = attributes.value("rate").toDouble(&ok);
+        const QString code = attributes.value("currency").toString();
+        if (ok && rate > 0 && currencies.contains(code))
+            perEuro[code] = rate;
+    }
+    return perEuro;
+}
 
 std::optional<Calc::Result> Calc::evaluate(const QString &text, const QDateTime &now) {
     const QString input = text.trimmed();
@@ -648,6 +876,12 @@ std::optional<Calc::Result> Calc::evaluate(const QString &text, const QDateTime 
         return std::nullopt;
 
     if (auto result = timeIn(input, now))
+        return result;
+    if (auto result = clockIn(input, now))
+        return result;
+    if (auto result = currency(input))
+        return result;
+    if (auto result = colour(input))
         return result;
     if (auto result = days(input, now.date()))
         return result;

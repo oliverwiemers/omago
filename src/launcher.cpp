@@ -91,6 +91,14 @@ Launcher::Launcher(Catalogs *catalogs, Actions *actions, Learning *learning, QOb
         m_revealed = true;
         emit changed();
     });
+    // Rates fetched for a conversion being typed answer it when they come.
+    // Queued, as asking for them can bring them while the text is read.
+    connect(m_catalogs, &Catalogs::ratesChanged, this, [this] {
+        if (!m_shown || !m_panes[Subject].editing)
+            return;
+        refreshSubjects();
+        publish();
+    }, Qt::QueuedConnection);
     connect(m_catalogs, &Catalogs::changed, this, [this] {
         // A source that has just been read shows up at once, and the
         // selection stays on what it was on.
@@ -392,7 +400,12 @@ void Launcher::type(const QString &typed) {
         if (m_pane == Subject) {
             const bool root = slot.frames.isEmpty();
             if (slot.query.isEmpty() && (c == '.' || c == '=')) {
-                startText(QString());
+                // Text already picked, such as a clipboard entry or what an
+                // action handed back, is there to be changed.
+                const Item picked = current(Subject);
+                const bool textual = picked.kind == Item::Text || picked.kind == Item::Url || picked.kind == Item::Number;
+                const bool chosen = slot.index >= 0 && (slot.held || !slot.frames.isEmpty());
+                startText(textual && chosen ? picked.value : QString());
                 continue;
             }
             if (slot.query.isEmpty() && c == '\'') {
@@ -831,6 +844,12 @@ void Launcher::finished(const Action &action, const QList<Item> &items, const It
         enter();
         return;
     }
+    if (!outcome.text.isNull()) {
+        if (!m_shown)
+            summon();
+        startText(outcome.text);
+        return;
+    }
     if (!outcome.subjects.isEmpty() || !outcome.largeType.isEmpty() || outcome.internal == "shortcuts") {
         if (!m_shown) {
             reset();
@@ -847,6 +866,23 @@ void Launcher::finished(const Action &action, const QList<Item> &items, const It
     }
     if (outcome.internal == "quit") {
         emit quitRequested();
+        return;
+    }
+    if (outcome.internal == "color") {
+        // Off the screen first, then the picked colour comes back as the
+        // subject, to copy, paste, or convert.
+        dismiss();
+        m_actions->pickColor([this, guard = QPointer<Launcher>(this)](const Outcome &picked) {
+            if (!guard)
+                return;
+            if (!picked.error.isEmpty()) {
+                summon();
+                fail(picked.error);
+            } else if (!picked.subjects.isEmpty()) {
+                summon();
+                hold(picked.subjects);
+            }
+        });
         return;
     }
     if (outcome.internal.startsWith("combo:")) {
@@ -1098,6 +1134,8 @@ QList<Launcher::Row> Launcher::interpretations(const QString &text) const {
     const QString trimmed = text.trimmed();
     if (trimmed.isEmpty())
         return rows;
+    if (Calc::wantsRates(trimmed))
+        m_catalogs->wantRates();
     if (const auto result = Calc::evaluate(trimmed)) {
         Item number;
         number.kind = Item::Number;
@@ -1105,7 +1143,7 @@ QList<Launcher::Row> Launcher::interpretations(const QString &text) const {
         number.title = result->display;
         number.subtitle = result->label;
         number.value = result->plain;
-        number.icon = "glyph:calc";
+        number.icon = result->color.isEmpty() ? QString("glyph:calc") : "color:" + result->color;
         rows << row(number);
     }
     static const QRegularExpression explicitAddress("^(https?://|www\\.)\\S+$", QRegularExpression::CaseInsensitiveOption);

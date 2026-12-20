@@ -2,6 +2,7 @@
 #include <QtTest>
 
 #include "actions.h"
+#include "calc.h"
 #include "desk.h"
 #include "launcher.h"
 #include "learning.h"
@@ -339,6 +340,77 @@ private slots:
         QVERIFY(bench.launcher.shown());
         QCOMPARE(bench.launcher.mode(), QString("combo"));
         QCOMPARE(bench.launcher.crumbs(), QString("Omarchy"));
+    }
+
+    void exchangeRatesAreFetchedWhenACurrencyIsConverted() {
+        const auto clear = qScopeGuard([] { Calc::setRates({}, QDate()); });
+        Bench bench;
+        bench.platform().answers["curl"] = {0,
+                                            "<Envelope><Cube><Cube time=\"2025-03-07\"><Cube currency=\"USD\" rate=\"1.05\"/>"
+                                            "<Cube currency=\"DKK\" rate=\"7.46\"/></Cube></Cube></Envelope>",
+                                            QByteArray()};
+        QVERIFY(bench.open());
+        // Other sums ask nobody.
+        bench.launcher.type(".6*7");
+        QVERIFY(!bench.platform().used("curl"));
+
+        bench.launcher.summon();
+        bench.launcher.type(".10 dkk in usd");
+        QCOMPARE(bench.platform().last("curl").arguments.constLast(),
+                 QString("https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml"));
+        // The answer comes as the rates do.
+        QVERIFY(QTest::qWaitFor([&] { return bench.launcher.current(0).value == "1.41"; }, 2000));
+        QVERIFY(QFile::exists(bench.desk.paths.rates));
+
+        // Kept for half a day: the next launcher reads them from the file.
+        Calc::setRates({}, QDate());
+        Bench again;
+        again.desk.paths = bench.desk.paths;
+        Catalogs catalogs(&again.desk.platform, bench.desk.paths);
+        catalogs.wantRates();
+        QVERIFY(Calc::hasRates());
+        QVERIFY(!again.platform().used("curl"));
+
+        // Turned off, nothing is fetched and nothing guessed.
+        Calc::setRates({}, QDate());
+        QFile::remove(bench.desk.paths.rates);
+        Config off = bench.desk.config;
+        off.exchangeRates = false;
+        catalogs.setConfig(off);
+        catalogs.wantRates();
+        QVERIFY(!again.platform().used("curl"));
+        QVERIFY(!Calc::hasRates());
+    }
+
+    void aResultIsCalculatedFurtherAndTextIsChangedWithADot() {
+        Bench bench;
+        QVERIFY(bench.open());
+        bench.launcher.type(".6*7");
+        QCOMPARE(bench.launcher.current(0).value, QString("42"));
+        bench.press(Qt::Key_Tab);
+        bench.launcher.type("keep");
+        QCOMPARE(bench.launcher.action().id, QString("keep-calculating"));
+        bench.press(Qt::Key_Return);
+        // Back in Text Mode with the result, to go on from it.
+        QVERIFY(bench.launcher.shown());
+        QCOMPARE(bench.launcher.mode(), QString("text"));
+        QCOMPARE(bench.launcher.text(), QString("42"));
+        bench.launcher.setText("42*2");
+        QCOMPARE(bench.launcher.current(0).value, QString("84"));
+
+        // A clipboard entry picked from its source is edited with a dot.
+        bench.launcher.summon();
+        bench.launcher.type("clipboard");
+        bench.press(Qt::Key_Right);
+        QCOMPARE(bench.launcher.current(0).value, QString("copied earlier"));
+        bench.launcher.type(".");
+        QCOMPARE(bench.launcher.mode(), QString("text"));
+        QCOMPARE(bench.launcher.text(), QString("copied earlier"));
+
+        // With nothing picked, a dot is an empty text as before.
+        bench.launcher.summon();
+        bench.launcher.type(".");
+        QCOMPARE(bench.launcher.text(), QString());
     }
 
     void windowLayoutsWaitForAFewLettersAndGiveWay() {
@@ -1127,6 +1199,27 @@ private slots:
         bench.launcher.type("quit bonito");
         bench.press(Qt::Key_Return);
         QCOMPARE(quit.count(), 1);
+    }
+
+    void aPickedColorComesBackToBeUsed() {
+        Bench bench;
+        bench.platform().answers["hyprpicker"].output = "#ff8800\n";
+        QVERIFY(bench.open());
+        bench.launcher.type("color picker");
+        QCOMPARE(bench.picked(), QString("bonito:color"));
+        bench.press(Qt::Key_Return);
+        // Out of the way while the colour is picked, back with it after.
+        QVERIFY(!bench.launcher.shown());
+        bench.platform().flush();
+        QVERIFY(bench.launcher.shown());
+        QCOMPARE(bench.launcher.current(0).value, QString("#ff8800"));
+        QCOMPARE(bench.launcher.current(0).icon, QString("color:#ff8800"));
+
+        // The calculator shows the colour it converted.
+        bench.launcher.summon();
+        bench.launcher.type(".#ff8800 to rgb");
+        QCOMPARE(bench.launcher.current(0).value, QString("rgb(255, 136, 0)"));
+        QCOMPARE(bench.launcher.current(0).icon, QString("color:#ff8800"));
     }
 
     void toggleShowsAndHidesAndStartsClean() {

@@ -5,11 +5,14 @@
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QDateTime>
+#include <QSaveFile>
 #include <QSet>
 #include <QStandardPaths>
 #include <QUrl>
 #include <algorithm>
 
+#include "calc.h"
 #include "sources.h"
 
 namespace {
@@ -43,6 +46,7 @@ Catalogs::Paths Catalogs::Paths::system() {
     paths.themes = {home + "/.config/omarchy/themes", omarchy + "/themes"};
     paths.themeName = home + "/.local/state/omarchy/current/theme.name";
     paths.workspaces = home + "/.local/state/omarchy/monitors/workspaces";
+    paths.rates = QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) + "/bonito/rates.xml";
     return paths;
 }
 
@@ -60,6 +64,44 @@ Catalogs::~Catalogs() {
 void Catalogs::setConfig(const Config &config) {
     m_config = config;
     rescan();
+}
+
+void Catalogs::wantRates() {
+    if (!m_config.exchangeRates || m_fetchingRates || m_paths.rates.isEmpty())
+        return;
+    const QFileInfo kept(m_paths.rates);
+    if (!Calc::hasRates() && kept.exists()) {
+        QDate day;
+        const QHash<QString, double> rates = Calc::readRates(read(m_paths.rates), &day);
+        if (!rates.isEmpty()) {
+            Calc::setRates(rates, day);
+            emit ratesChanged();
+        }
+    }
+    // The bank publishes once a working day, so half a day old is new
+    // enough; and a failed try isn't repeated at every key.
+    const qint64 now = QDateTime::currentSecsSinceEpoch();
+    if (Calc::hasRates() && kept.exists() && kept.lastModified().secsTo(QDateTime::currentDateTime()) < 12 * 3600)
+        return;
+    if (m_ratesAsked && now - m_ratesAsked < 10 * 60)
+        return;
+    m_ratesAsked = now;
+    m_fetchingRates = true;
+    m_platform->run("curl", {"-fsSL", "--max-time", "10", "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml"},
+                    QByteArray(), [this](int exitCode, const QByteArray &output, const QByteArray &) {
+        m_fetchingRates = false;
+        QDate day;
+        const QHash<QString, double> rates = Calc::readRates(output, &day);
+        if (exitCode != 0 || rates.isEmpty())
+            return;
+        Calc::setRates(rates, day);
+        QDir().mkpath(QFileInfo(m_paths.rates).absolutePath());
+        QSaveFile file(m_paths.rates);
+        file.setDirectWriteFallback(false);
+        if (file.open(QIODevice::WriteOnly) && file.write(output) == output.size())
+            file.commit();
+        emit ratesChanged();
+    });
 }
 
 void Catalogs::setLanguage(const QString &language) {

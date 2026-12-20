@@ -16,6 +16,7 @@ Item {
 
     readonly property string picture: icons.source(icon)
     readonly property bool characters: icon.startsWith("text:")
+    readonly property bool swatch: icon.startsWith("color:")
 
     Image {
         anchors.fill: parent
@@ -37,9 +38,21 @@ Item {
         font.pixelSize: Math.round(root.size * 0.72)
     }
 
+    // A colour shows itself.
+    Rectangle {
+        anchors.centerIn: parent
+        visible: root.swatch
+        width: Math.round(root.size * 0.8)
+        height: width
+        radius: Math.min(4, theme.radius)
+        color: root.swatch ? root.icon.substring(6) : "transparent"
+        border.width: 1
+        border.color: theme.foreground
+    }
+
     Glyph {
         anchors.centerIn: parent
-        visible: root.picture === "" && !root.characters
+        visible: root.picture === "" && !root.characters && !root.swatch
         width: Math.round(root.size * 0.8)
         height: width
         name: root.icon.startsWith("glyph:") ? root.icon.substring(6) : "app"

@@ -274,6 +274,48 @@ private slots:
             QCOMPARE(bench.perform("to-workspace", {window("0xabc")}, Item::text(wrong)).error, QString("A workspace is a number from 1 to 10"));
     }
 
+    void aColorIsPickedFromTheScreen() {
+        Bench bench;
+        Support::FakePlatform &platform = bench.desk.platform;
+        platform.answers["hyprpicker"].output = "#FF8800\n";
+        Outcome outcome;
+        int answers = 0;
+        auto pick = [&] {
+            answers = 0;
+            bench.actions.pickColor([&](const Outcome &result) {
+                outcome = result;
+                ++answers;
+            });
+            platform.flush();
+        };
+
+        bench.actions.pickColor([&](const Outcome &) { ++answers; });
+        // Only once the launcher has had time to leave the screen.
+        QVERIFY(!platform.used("hyprpicker"));
+        QCOMPARE(answers, 0);
+        platform.flush();
+        QCOMPARE(answers, 1);
+
+        pick();
+        QCOMPARE(answers, 1);
+        QCOMPARE(platform.last("hyprpicker").arguments, QStringList({"--format=hex", "--no-fancy", "--quiet"}));
+        QVERIFY2(outcome.error.isEmpty(), qPrintable(outcome.error));
+        QCOMPARE(outcome.subjects.size(), 1);
+        QCOMPARE(outcome.subjects[0].value, QString("#ff8800"));
+        QCOMPARE(outcome.subjects[0].icon, QString("color:#ff8800"));
+        QCOMPARE(outcome.subjects[0].kind, Item::Text);
+
+        // Escape in hyprpicker picks nothing, and nothing is said.
+        platform.answers["hyprpicker"] = {1, QByteArray(), QByteArray()};
+        pick();
+        QVERIFY(outcome.error.isEmpty());
+        QVERIFY(outcome.subjects.isEmpty());
+
+        platform.missing << "hyprpicker";
+        pick();
+        QCOMPARE(outcome.error, QString("hyprpicker could not be started"));
+    }
+
     void withoutAWindowALayoutSaysSo() {
         Bench bench;
         bench.desk.platform.answers["bash"].output = desktopState("null");

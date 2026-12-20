@@ -31,6 +31,7 @@ struct Outcome {
     QString largeType;    // text to show across the window
     QString internal;     // something for the launcher itself: rescan, shortcuts, quit
     bool enter = false;   // go into the subject, a folder or a source
+    QString text;         // Text Mode holding this, to go on typing
 };
 
 class Actions {
@@ -50,6 +51,10 @@ public:
     // {{input|plusify}} with spaces as plus signs.
     static QString filled(const QString &urlTemplate, const QString &input, const QString &clipboard = QString());
     static QString transformed(const QString &id, const QString &text);
+    // A colour picked anywhere on the screen with hyprpicker, handed back as
+    // its hex code. Asked for once the launcher is off the screen, or it
+    // would be in the picture.
+    void pickColor(Done done);
 
 private:
     void runScript(const Item &script, const QStringList &input, Done done);

@@ -45,6 +45,7 @@ struct Config {
     QString backspace = "clear";   // "clear" or "delete", in the global search
     QString space = "normal";      // "normal", "text" or "target"
     bool textWhenNoResults = false;
+    bool exchangeRates = true; // fetch the ECB's rates for a currency conversion
     int maxResults = 60;
 
     // [sources]: "search" takes part in the global search, "browse" is only

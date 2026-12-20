@@ -15,7 +15,7 @@ Icons::Icons(QObject *parent) : QObject(parent) {
 }
 
 QString Icons::source(const QString &icon) {
-    if (icon.isEmpty() || icon.startsWith("glyph:") || icon.startsWith("text:"))
+    if (icon.isEmpty() || icon.startsWith("glyph:") || icon.startsWith("text:") || icon.startsWith("color:"))
         return {};
     if (icon.startsWith('/'))
         return QFile::exists(icon) ? QUrl::fromLocalFile(icon).toString() : QString();

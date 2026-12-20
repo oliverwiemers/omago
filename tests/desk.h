@@ -36,6 +36,7 @@ struct Desk {
         paths.downloads = home + "/Downloads";
         // Omarchy's workspace blocks, written by the tests that need them.
         paths.workspaces = root + "/workspaces";
+        paths.rates = root + "/cache/rates.xml";
         config.folders = {{home, 3}};
         config.scriptDirectories = {root + "/scripts"};
         // So paths under the made-up home read as "~/Documents".

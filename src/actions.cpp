@@ -74,6 +74,7 @@ bool applies(const QString &id, const Item &item) {
     if (id == "send-to-link" || id == "append") return kind == Item::Text || kind == Item::Number || kind == Item::Url;
     if (id == "send-to-script") return kind == Item::Text || kind == Item::Number || kind == Item::Url || item.isPath();
     if (id == "large-type") return isTextual(item);
+    if (id == "keep-calculating") return kind == Item::Number;
     if (id == "upper" || id == "lower" || id == "title-case" || id == "alternating") return kind == Item::Text;
     // The codings are offered only where they mean something, so text that
     // isn't JSON or Base64 doesn't list actions that would fail on it.
@@ -125,6 +126,7 @@ QList<Action> table() {
         aimed("append", QObject::tr("Append to File…"), {Item::File}, QObject::tr("Choose a file")),
         aimed("send-to-script", QObject::tr("Send to Script…"), {Item::Script}, QObject::tr("Choose a script")),
         plain("large-type", QObject::tr("Show in Large Type")),
+        plain("keep-calculating", QObject::tr("Keep Calculating")),
         plain("upper", QObject::tr("UPPERCASE")),
         plain("lower", QObject::tr("lowercase")),
         plain("title-case", QObject::tr("Title Case")),
@@ -177,10 +179,13 @@ const char *starterConfiguration =
     "# navigation = \"arrows\"      # \"arrows\", \"emacs\" (Ctrl+N/P/F/B) or \"vim\" (Ctrl+J/K/L/H)\n"
     "# backspace = \"clear\"        # \"clear\" or \"delete\"\n"
     "# space = \"normal\"           # \"normal\", \"text\" or \"target\"\n"
+    "# text_when_no_results = false # Text Mode when nothing matches, rather than a web search\n"
+    "# exchange_rates = true      # ask the European Central Bank for rates to convert currencies\n"
     "\n"
     "# [sources]                  # \"search\", \"browse\" (only by entering it) or \"off\"\n"
     "# emoji = \"browse\"\n"
     "# clipboard = \"browse\"\n"
+    "# combo = \"browse\"          # \"search\" finds Combo keys by name too\n"
     "\n"
     "# [aliases]                  # an abbreviation for an item; Copy Item ID gives the id\n"
     "# ff = \"app:firefox\"\n"
@@ -509,6 +514,9 @@ void Actions::perform(const Action &action, const QList<Item> &subjects, const I
             Desktop::closeWindow(platform, subject.value);
     } else if (id == "large-type") {
         outcome.largeType = joined(subjects);
+    } else if (id == "keep-calculating") {
+        // The result, ready for the next sum: "1.41" and then "* 12".
+        outcome.text = first.value;
     } else if (transforms.contains(id)) {
         for (const Item &subject : subjects)
             outcome.subjects << Item::text(transformed(id, subject.value));
@@ -589,6 +597,30 @@ void Actions::placeWindow(const QString &address, const QString &layout, Done do
         else if (!address.isEmpty())
             Desktop::focusWindow(*platform, address);
         done(outcome);
+    });
+}
+
+void Actions::pickColor(Done done) {
+    Platform *platform = m_platform;
+    platform->later(250, [platform, done] {
+        platform->run("hyprpicker", {"--format=hex", "--no-fancy", "--quiet"}, QByteArray(),
+                      [done](int exitCode, const QByteArray &output, const QByteArray &) {
+            Outcome outcome;
+            if (exitCode < 0) {
+                outcome.error = QObject::tr("%1 could not be started").arg("hyprpicker");
+                return done(outcome);
+            }
+            // Escape in hyprpicker picks nothing, and nothing comes back.
+            static const QRegularExpression hex("#[0-9A-Fa-f]{6}");
+            const QRegularExpressionMatch found = hex.match(QString::fromUtf8(output));
+            if (found.hasMatch()) {
+                Item color = Item::text(found.captured(0).toLower());
+                color.subtitle = QObject::tr("Color");
+                color.icon = "color:" + color.value;
+                outcome.subjects = {color};
+            }
+            done(outcome);
+        });
     });
 }
 

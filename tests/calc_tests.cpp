@@ -462,6 +462,104 @@ private slots:
         QCOMPARE(display("time  in   tokyo ", winterNoon), shortTime(21, 0));
     }
 
+    void aTimeOfDayIsTakenFromOneZoneToAnother() {
+        const QDateTime winterNoon = utc(2025, 1, 15, 12);
+        // Into the local zone, which the tests keep at UTC: 9 pm on the US
+        // west coast tomorrow is early the day after here.
+        const auto pacific = Calc::evaluate("9 pm PST tomorrow", winterNoon);
+        QVERIFY(pacific.has_value());
+        QCOMPARE(pacific->display, shortTime(5, 0));
+        QCOMPARE(pacific->label, longDate(2025, 1, 17));
+        QCOMPARE(display("9pm pst", winterNoon), shortTime(5, 0));
+        QCOMPARE(display("21:00 PST", winterNoon), shortTime(5, 0));
+
+        // From the local zone to a city, and between two named ones.
+        const auto tokyo = Calc::evaluate("15:00 in tokyo", winterNoon);
+        QVERIFY(tokyo.has_value());
+        QCOMPARE(tokyo->display, shortTime(0, 0));
+        QCOMPARE(tokyo->label, "Asia/Tokyo · " + longDate(2025, 1, 16));
+        QCOMPARE(display("12 am CET to UTC", winterNoon), shortTime(23, 0));
+
+        // PT follows the zone into summer time; PST says it is winter time.
+        const QDateTime summerNoon = utc(2025, 7, 15, 12);
+        const auto berlin = Calc::evaluate("9:30pm PT in Berlin", summerNoon);
+        QVERIFY(berlin.has_value());
+        QCOMPARE(berlin->display, shortTime(6, 30));
+        QCOMPARE(berlin->label, "Europe/Berlin · " + longDate(2025, 7, 16));
+        QCOMPARE(display("9:30pm PST in Berlin", summerNoon), shortTime(7, 30));
+
+        // A bare hour is a number, and a time with nowhere to go, or to a
+        // unit rather than a place, is left alone.
+        QVERIFY(leftAlone("9 pst"));
+        QVERIFY(leftAlone("10 am"));
+        QVERIFY(leftAlone("13 pm in tokyo"));
+        QVERIFY(leftAlone("9 pm in narnia"));
+        QVERIFY(leftAlone("5 pm to cm"));
+    }
+
+    void currenciesAreConvertedAtTheCentralBanksRate() {
+        const auto clear = qScopeGuard([] { Calc::setRates({}, QDate()); });
+        // Without rates, nothing is guessed, but the wish is noticed.
+        QVERIFY(!Calc::hasRates());
+        QVERIFY(leftAlone("10 dkk in usd"));
+        QVERIFY(Calc::wantsRates("10 dkk in usd"));
+        QVERIFY(Calc::wantsRates("€25 to SEK"));
+        QVERIFY(!Calc::wantsRates("10 km in mi"));
+        QVERIFY(!Calc::wantsRates("10 abc in usd"));
+        QVERIFY(!Calc::wantsRates("€25 eur in usd"));
+
+        QDate day;
+        const QHash<QString, double> rates = Calc::readRates(
+            "<gesmes:Envelope xmlns:gesmes=\"http://www.gesmes.org/xml/2002-08-01\" xmlns=\"http://www.ecb.int/vocabulary/2002-08-01/eurofxref\">"
+            "<Cube><Cube time=\"2025-03-07\"><Cube currency=\"USD\" rate=\"1.05\"/><Cube currency=\"DKK\" rate=\"7.46\"/>"
+            "<Cube currency=\"XXX\" rate=\"2\"/></Cube></Cube></gesmes:Envelope>",
+            &day);
+        QCOMPARE(rates, (QHash<QString, double>{{"USD", 1.05}, {"DKK", 7.46}}));
+        QCOMPARE(day, QDate(2025, 3, 7));
+        QVERIFY(Calc::readRates("not the file", &day).isEmpty());
+
+        Calc::setRates(rates, day);
+        const auto dollars = Calc::evaluate("10 DKK in USD");
+        QVERIFY(dollars.has_value());
+        QCOMPARE(dollars->plain, QString("1.41"));
+        QCOMPARE(dollars->display, QLocale().toString(1.41, 'f', 2) + " USD");
+        QVERIFY(dollars->label.contains("ECB"));
+        QCOMPARE(plain("€25 to usd"), QString("26.25"));
+        QCOMPARE(plain("1,000 usd in eur"), QString("952.38"));
+        QCOMPARE(plain("2,5 eur in dkk"), QString("18.65"));
+        QCOMPARE(plain("$10 as €"), QString("9.52"));
+        // A currency the bank doesn't list stays unanswered.
+        QVERIFY(leftAlone("10 gbp in usd"));
+    }
+
+    void colorsAreWrittenInAnotherForm() {
+        QCOMPARE(display("#ff8800 to rgb"), QString("rgb(255, 136, 0)"));
+        QCOMPARE(display("#F80 in hsl"), QString("hsl(32, 100%, 50%)"));
+        QCOMPARE(display("rgb(255 136 0) as hex"), QString("#ff8800"));
+        QCOMPARE(display("hsl(32, 100%, 50%) to hex"), QString("#ff8800"));
+        // Grey has no hue of its own.
+        QCOMPARE(display("rgb(128,128,128) to hsl"), QString("hsl(0, 0%, 50%)"));
+
+        // The answer says which colour it is, so it can be shown.
+        const auto converted = Calc::evaluate("#ff8800 to rgb");
+        QVERIFY(converted.has_value());
+        QCOMPARE(converted->plain, QString("rgb(255, 136, 0)"));
+        QCOMPARE(converted->color, QString("#ff8800"));
+        QVERIFY(Calc::evaluate("6*7")->color.isEmpty());
+
+        // A colour on its own is shown in the other forms.
+        const auto bare = Calc::evaluate("#FF8800");
+        QVERIFY(bare.has_value());
+        QCOMPARE(bare->display, QString("#ff8800"));
+        QCOMPARE(bare->label, QString("rgb(255, 136, 0) · hsl(32, 100%, 50%)"));
+
+        QVERIFY(leftAlone("rgb(300, 0, 0) to hex"));
+        QVERIFY(leftAlone("hsl(400, 50%, 50%) to rgb"));
+        QVERIFY(leftAlone("#ff88 to rgb"));
+        QVERIFY(leftAlone("#123"));
+        QCOMPARE(display("255 as hex"), QString("0xFF"));
+    }
+
     void timeInACityFollowsItsSummerTime() {
         QCOMPARE(display("time in new york", utc(2025, 1, 15, 12)), shortTime(7, 0));
         QCOMPARE(display("time in new york", utc(2025, 7, 15, 12)), shortTime(8, 0));
