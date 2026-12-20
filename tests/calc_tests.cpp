@@ -245,6 +245,22 @@ private slots:
         QCOMPARE(plain("5 FT TO CM"), QString("152.4"));
     }
 
+    void stylesheetSizesConvertAtSixteenPixelsARem() {
+        QCOMPARE(plain("24 px to rem"), QString("1.5"));
+        QCOMPARE(display("2 rem in px"), QString("32 px"));
+        QCOMPARE(plain("1.5em to px"), QString("24"));
+    }
+
+    void severalOfOneKindAreAddedUp() {
+        QCOMPARE(plain("5 ft 3 in to cm"), QString("160.02"));
+        QCOMPARE(plain("1h 30min to min"), QString("90"));
+        QCOMPARE(plain("2 kg 500 g in lb"), QString("5.51155655462"));
+        // Only quantities, all of one kind.
+        QVERIFY(leftAlone("5 ft and 3 in to cm"));
+        QVERIFY(leftAlone("5 ft 3 kg to cm"));
+        QVERIFY(leftAlone("5 c 3 f to k"));
+    }
+
     void unitsOfDifferentKindsDoNotConvert() {
         QVERIFY(leftAlone("5 kg to cm"));
         QVERIFY(leftAlone("5 c to km"));
@@ -398,6 +414,30 @@ private slots:
 
         QCOMPARE(plain("days since 2025-03-15"), QString("-5"));
         QVERIFY2(display("days since tomorrow").startsWith("-1 "), qPrintable(display("days since tomorrow")));
+    }
+
+    void aDateIsCountedForwardOrBack() {
+        // From Monday, 10 March 2025.
+        QCOMPARE(plain("3 days from now"), QString("2025-03-13"));
+        QCOMPARE(plain("in 3 days"), QString("2025-03-13"));
+        QCOMPARE(plain("2 weeks ago"), QString("2025-02-24"));
+        QCOMPARE(plain("1 month from today"), QString("2025-04-10"));
+        QCOMPARE(plain("1 year ago"), QString("2024-03-10"));
+        QCOMPARE(plain("10 days after march 1"), QString("2025-03-11"));
+        QCOMPARE(plain("2 weeks before 2025-12-25"), QString("2025-12-11"));
+        QCOMPARE(display("in 3 days"), longDate(2025, 3, 13));
+        QVERIFY(leftAlone("3 days"));
+        QVERIFY(leftAlone("3 days after"));
+        QVERIFY(leftAlone("3 days from now on"));
+        // Days in another unit are still a conversion.
+        QCOMPARE(plain("3 days in hours"), QString("72"));
+    }
+
+    void unixTimeIsReadAndWritten() {
+        QCOMPARE(plain("now in unix"), QString::number(monday().toSecsSinceEpoch()));
+        QCOMPARE(plain("unix 1700000000"), QString("2023-11-14T22:13:20Z"));
+        QCOMPARE(plain("2025-03-10 to unix", utc(2025, 3, 10, 12)), QString("1741564800"));
+        QVERIFY(leftAlone("unix banana"));
     }
 
     void timeInACityIsWorkedOutFromNow() {

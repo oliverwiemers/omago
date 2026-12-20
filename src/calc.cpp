@@ -322,7 +322,7 @@ struct Unit {
     double offset; // added after scaling; only temperatures have one
 };
 
-enum { Length, Mass, Time, Data, Temperature, Volume, Speed, Area, Angle };
+enum { Length, Mass, Time, Data, Temperature, Volume, Speed, Area, Angle, Css };
 
 const Unit units[] = {
     {"mm millimeter millimeters millimetre millimetres", Length, 0.001, 0},
@@ -382,6 +382,10 @@ const Unit units[] = {
     {"acre acres", Area, 4046.8564224, 0},
     {"deg ° degree degrees", Angle, 1, 0},
     {"rad radian radians", Angle, 180.0 / Pi, 0},
+    // A stylesheet's sizes, with the root font at the browsers' 16 pixels.
+    {"px pixel pixels", Css, 1, 0},
+    {"rem", Css, 16, 0},
+    {"em", Css, 16, 0},
 };
 
 const Unit *findUnit(const QString &name) {
@@ -441,7 +445,29 @@ std::optional<Calc::Result> conversion(const QString &left, const QString &right
     double number = 0;
     const Unit *from = nullptr;
     const Unit *to = findUnit(right);
-    if (!to || !splitQuantity(left, &number, &from) || from->dimension != to->dimension)
+    if (!to)
+        return std::nullopt;
+    if (!splitQuantity(left, &number, &from)) {
+        // "5 ft 3 in", "1 h 30 min": several of one kind, added up.
+        static const QRegularExpression part("(\\d+(?:\\.\\d+)?)\\s*([a-z°]+)", QRegularExpression::CaseInsensitiveOption);
+        double total = 0;
+        qsizetype covered = 0;
+        int count = 0;
+        for (auto it = part.globalMatch(left); it.hasNext();) {
+            const auto match = it.next();
+            const Unit *unit = findUnit(match.captured(2));
+            if (!unit || unit->offset != 0 || (from && unit->dimension != from->dimension))
+                return std::nullopt;
+            from = unit;
+            total += match.captured(1).toDouble() * unit->factor;
+            covered += match.capturedLength() + (left.mid(match.capturedEnd()).startsWith(' ') ? 1 : 0);
+            ++count;
+        }
+        if (count < 2 || covered < left.trimmed().size())
+            return std::nullopt;
+        number = total / from->factor;
+    }
+    if (from->dimension != to->dimension)
         return std::nullopt;
     const double converted = tidy((number * from->factor + from->offset - to->offset) / to->factor);
     return Calc::Result{shownNumber(converted) + " " + symbol(*to), plainNumber(converted), label};
@@ -517,6 +543,71 @@ std::optional<Calc::Result> days(const QString &text, const QDate &today) {
                         locale.toString(*from, QLocale::LongFormat) + " – " + locale.toString(*to, QLocale::LongFormat)};
 }
 
+// "3 days from now", "2 weeks ago", "in 6 months", "10 days after march 1".
+std::optional<Calc::Result> shifted(const QString &text, const QDate &today) {
+    static const QRegularExpression pattern(
+        "^(?:in\\s+)?(\\d{1,5})\\s+(day|days|week|weeks|month|months|year|years)"
+        "(?:\\s+(from now|from today|ago|after|before)(?:\\s+(.+))?)?$");
+    const QString wanted = text.trimmed().toLower();
+    const auto match = pattern.match(wanted);
+    if (!match.hasMatch())
+        return std::nullopt;
+    const QString relation = match.captured(3);
+    // Only "in 3 days" goes without a word for which way.
+    if (relation.isEmpty() && !wanted.startsWith("in "))
+        return std::nullopt;
+    const bool hasDate = !match.captured(4).isEmpty();
+    if ((relation == "after" || relation == "before") != hasDate)
+        return std::nullopt;
+    std::optional<QDate> from = today;
+    if (hasDate)
+        from = parseDate(match.captured(4), today, 0);
+    if (!from)
+        return std::nullopt;
+    const int amount = match.captured(1).toInt() * (relation == "ago" || relation == "before" ? -1 : 1);
+    const QString unit = match.captured(2);
+    QDate date = *from;
+    if (unit.startsWith("day"))
+        date = date.addDays(amount);
+    else if (unit.startsWith("week"))
+        date = date.addDays(qint64(amount) * 7);
+    else if (unit.startsWith("month"))
+        date = date.addMonths(amount);
+    else
+        date = date.addYears(amount);
+    if (!date.isValid())
+        return std::nullopt;
+    const QLocale locale;
+    return Calc::Result{locale.toString(date, QLocale::LongFormat), date.toString(Qt::ISODate), text.trimmed()};
+}
+
+// Seconds since 1970 and back: "unix 1700000000", "now in unix",
+// "2027-03-01 to unix".
+std::optional<Calc::Result> unixTime(const QString &text, const QDateTime &now) {
+    static const QRegularExpression from("^(?:unix|timestamp|epoch)\\s+(-?\\d{1,12})$"),
+        to("^(.+?)\\s+(?:in|to|as)\\s+(?:unix|timestamp|epoch)$");
+    const QString wanted = text.trimmed().toLower();
+    const QLocale locale;
+    if (const auto match = from.match(wanted); match.hasMatch()) {
+        const QDateTime moment = QDateTime::fromSecsSinceEpoch(match.captured(1).toLongLong(), now.timeZone());
+        if (!moment.isValid())
+            return std::nullopt;
+        return Calc::Result{locale.toString(moment, QLocale::LongFormat), moment.toUTC().toString(Qt::ISODate), text.trimmed()};
+    }
+    if (wanted == "unix" || wanted == "unix time" || wanted == "now in unix" || wanted == "now to unix") {
+        const QString seconds = QString::number(now.toSecsSinceEpoch());
+        return Calc::Result{seconds, seconds, text.trimmed()};
+    }
+    if (const auto match = to.match(wanted); match.hasMatch()) {
+        const auto date = parseDate(match.captured(1), now.date(), 0);
+        if (!date)
+            return std::nullopt;
+        const QString seconds = QString::number(QDateTime(*date, QTime(0, 0), now.timeZone()).toSecsSinceEpoch());
+        return Calc::Result{seconds, seconds, text.trimmed()};
+    }
+    return std::nullopt;
+}
+
 std::optional<Calc::Result> timeIn(const QString &text, const QDateTime &now) {
     static const QRegularExpression pattern("^time\\s+in\\s+(.+)$");
     const auto match = pattern.match(text.trimmed().toLower());
@@ -559,6 +650,10 @@ std::optional<Calc::Result> Calc::evaluate(const QString &text, const QDateTime 
     if (auto result = timeIn(input, now))
         return result;
     if (auto result = days(input, now.date()))
+        return result;
+    if (auto result = shifted(input, now.date()))
+        return result;
+    if (auto result = unixTime(input, now))
         return result;
 
     // "5 ft to cm", "10 km in mi", "255 as hex": the last such word splits it.
