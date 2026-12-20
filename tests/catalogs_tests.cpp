@@ -660,7 +660,7 @@ private slots:
         QCOMPARE(catalogs.find("theme:catppuccin").subtitle, QString("Current Theme"));
         QCOMPARE(catalogs.find("theme:tokyo-night").subtitle, QString("Theme"));
         for (qsizetype i = asked; i < f.platform.ran.size(); ++i)
-            QVERIFY(f.platform.ran[i].program != "omarchy");
+            QVERIFY(f.platform.ran.value(i).program != "omarchy");
 
         // Without Omarchy there are no themes.
         f.platform.missing << "omarchy";

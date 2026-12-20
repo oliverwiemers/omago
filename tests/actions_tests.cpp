@@ -199,8 +199,8 @@ private slots:
         theme.value = "tokyo-night";
         QCOMPARE(bench.offered({theme}).value(0), QString("apply-theme"));
         QVERIFY(bench.perform("apply-theme", {theme}).error.isEmpty());
-        QCOMPARE(bench.desk.platform.started.constLast().program, QString("omarchy"));
-        QCOMPARE(bench.desk.platform.started.constLast().arguments, QStringList({"theme", "set", "tokyo-night"}));
+        QCOMPARE(bench.desk.platform.lastStarted().program, QString("omarchy"));
+        QCOMPARE(bench.desk.platform.lastStarted().arguments, QStringList({"theme", "set", "tokyo-night"}));
     }
 
     // What `bash` answers for the window and the desktop around it.
@@ -222,7 +222,7 @@ private slots:
         // The active window was asked for, not a list of them.
         QCOMPARE(bench.desk.platform.last("bash").arguments.value(3), QString());
         // Then the dispatches went out, Lua first, each with its classic form.
-        const auto placed = bench.desk.platform.started.constLast();
+        const auto placed = bench.desk.platform.lastStarted();
         QCOMPARE(placed.program, QString("bash"));
         QCOMPARE(placed.arguments.value(2), QString("omago-window"));
         // Inside the screen gap of 10, less the border of 2: x 12, y 52.
@@ -235,7 +235,7 @@ private slots:
         bench.desk.platform.answers["bash"].output = desktopState(
             R"({"address":"0xabc","at":[12,52],"size":[1261,1376],"floating":true,"fullscreen":0,"monitor":0})");
         QVERIFY(bench.perform("run", {Sources::layouts().value(7)}).error.isEmpty());
-        QCOMPARE(bench.desk.platform.started.constLast().arguments.value(3),
+        QCOMPARE(bench.desk.platform.lastStarted().arguments.value(3),
                  QString("hl.dsp.window.resize({ x = 800, y = 600, window = \"address:0xabc\" })"));
         QCOMPARE(bench.perform("run", {Sources::layouts().value(7)}).error, QString("Omago hasn't moved this window"));
     }
@@ -248,7 +248,7 @@ private slots:
         const Outcome outcome = bench.perform("layout:maximize", {window("0xabc")});
         QVERIFY2(outcome.error.isEmpty(), qPrintable(outcome.error));
         QCOMPARE(bench.desk.platform.last("bash").arguments.value(3), QString("0xabc"));
-        const QStringList dispatched = bench.desk.platform.started.constLast().arguments;
+        const QStringList dispatched = bench.desk.platform.lastStarted().arguments;
         QCOMPARE(dispatched.value(3), QString("hl.dsp.window.float({ action = \"on\", window = \"address:0xabc\" })"));
         bench.desk.platform.flush();
         QVERIFY(bench.desk.platform.last("hyprctl").arguments.join(' ').contains("address:0xabc"));
@@ -266,7 +266,7 @@ private slots:
         const Outcome outcome = bench.perform("to-workspace", {window("0xabc")}, Item::text(" 3 "));
         QVERIFY2(outcome.error.isEmpty(), qPrintable(outcome.error));
         // The third of DP-2's own, as Omarchy's bar shows it.
-        QCOMPARE(bench.desk.platform.started.constLast().arguments.mid(3, 3),
+        QCOMPARE(bench.desk.platform.lastStarted().arguments.mid(3, 3),
                  QStringList({"hl.dsp.window.move({ workspace = \"13\", window = \"address:0xabc\" })", "movetoworkspace",
                               "13,address:0xabc"}));
 
@@ -359,9 +359,9 @@ private slots:
         const Item notes = bench.desk.file("Documents/notes.md");
         QVERIFY(bench.perform("open", {notes, bench.catalogs.find("url:https://example.com")}).error.isEmpty());
         QCOMPARE(bench.desk.platform.started.size(), 2);
-        QCOMPARE(bench.desk.platform.started[0].arguments, QStringList({notes.value}));
-        QCOMPARE(bench.desk.platform.started[1].arguments, QStringList({"https://example.com"}));
-        QCOMPARE(bench.desk.platform.started[1].program, QString("xdg-open"));
+        QCOMPARE(bench.desk.platform.started.value(0).arguments, QStringList({notes.value}));
+        QCOMPARE(bench.desk.platform.started.value(1).arguments, QStringList({"https://example.com"}));
+        QCOMPARE(bench.desk.platform.started.value(1).program, QString("xdg-open"));
     }
 
     void openWithHandsTheFilesToTheChosenApp() {

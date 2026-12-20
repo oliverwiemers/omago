@@ -87,6 +87,11 @@ public:
     }
 
     bool used(const QString &program) const { return !last(program).program.isEmpty(); }
+
+    // The last program started or run, or an empty call when there was none,
+    // so a test that expected one fails instead of crashing.
+    Call lastStarted() const { return started.value(started.size() - 1); }
+    Call lastRan() const { return ran.value(ran.size() - 1); }
 };
 
 } // namespace Support

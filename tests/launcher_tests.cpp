@@ -118,7 +118,7 @@ private slots:
         bench.launcher.summon();
         bench.launcher.type("notes");
         bench.press(Qt::Key_Return, Qt::ControlModifier);
-        QVERIFY(bench.platform().ran.constLast().program == "wl-copy");
+        QVERIFY(bench.platform().lastRan().program == "wl-copy");
         QVERIFY(!bench.launcher.shown());
 
         // An action picked by hand is the one run.
@@ -332,7 +332,7 @@ private slots:
         QCOMPARE(bench.picked(), QString("keys:o s"));
         QCOMPARE(bench.launcher.current(0).subtitle, QString("Omarchy · o s"));
         bench.press(Qt::Key_Return);
-        QVERIFY(bench.platform().started.constLast().arguments.join(' ').contains("omarchy screenshot"));
+        QVERIFY(bench.platform().lastStarted().arguments.join(' ').contains("omarchy screenshot"));
         QVERIFY(!bench.launcher.shown());
 
         // A group opens in Combo Mode, ready for its keys.
@@ -552,8 +552,8 @@ private slots:
 
         bench.press(Qt::Key_Return);
         QCOMPARE(bench.platform().started.size(), 2);
-        QCOMPARE(bench.platform().started[0].arguments, QStringList({bench.desk.path("Documents/notes.md")}));
-        QCOMPARE(bench.platform().started[1].arguments, QStringList({bench.desk.path("Documents/report.pdf")}));
+        QCOMPARE(bench.platform().started.value(0).arguments, QStringList({bench.desk.path("Documents/notes.md")}));
+        QCOMPARE(bench.platform().started.value(1).arguments, QStringList({bench.desk.path("Documents/report.pdf")}));
     }
 
     void backspaceOnAnEmptySearchDropsTheLastCollected() {
