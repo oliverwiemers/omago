@@ -21,9 +21,9 @@ QByteArray read(const QString &path) {
 
 // The order results of equal standing appear in, and the order the sources
 // are listed in when browsing.
-const QStringList sourceOrder{"applications", "omarchy", "commands", "context", "links",    "items",
-                              "scripts",      "windows", "files",    "clipboard", "emoji"};
-const QStringList enterable{"applications", "omarchy", "windows", "links", "scripts", "clipboard", "emoji"};
+const QStringList sourceOrder{"applications", "omarchy", "commands", "context", "links",     "items",
+                              "scripts",      "windows", "themes",   "files",   "clipboard", "emoji"};
+const QStringList enterable{"applications", "omarchy", "windows", "themes", "links", "scripts", "clipboard", "emoji"};
 
 } // namespace
 
@@ -39,6 +39,8 @@ Catalogs::Paths Catalogs::Paths::system() {
     paths.emoji = omarchy + "/shell/plugins/emojis/emojis.json";
     paths.clipboard = home + "/.local/state/omarchy/clipboard-history.json";
     paths.downloads = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
+    paths.themes = {home + "/.config/omarchy/themes", omarchy + "/themes"};
+    paths.themeName = home + "/.local/state/omarchy/current/theme.name";
     return paths;
 }
 
@@ -79,12 +81,15 @@ void Catalogs::rescan() {
     set("commands", Sources::commands());
     scanMenu();
     scanFiles();
+    scanThemes();
     refresh();
 }
 
 void Catalogs::refresh() {
     set("clipboard", Sources::clipboard(read(m_paths.clipboard)));
     set("scripts", Sources::scripts(m_config.scriptDirectories));
+    // The theme may have changed since; the list of them rarely does.
+    markCurrentTheme();
     scanWindows();
     emit changed();
 }
@@ -168,6 +173,21 @@ void Catalogs::scanMenu() {
                     });
 }
 
+void Catalogs::scanThemes() {
+    // Omarchy's own list leaves out the themes made for other hardware.
+    m_platform->run("omarchy", {"theme", "list", "--folders"}, QByteArray(),
+                    [this](int exitCode, const QByteArray &output, const QByteArray &) {
+                        m_themeFolders = exitCode == 0 ? QString::fromUtf8(output).split('\n', Qt::SkipEmptyParts) : QStringList();
+                        markCurrentTheme();
+                        emit changed();
+                    });
+}
+
+void Catalogs::markCurrentTheme() {
+    const QString current = QString::fromUtf8(read(m_paths.themeName)).trimmed();
+    set("themes", Sources::themes(m_themeFolders, m_paths.themes, current));
+}
+
 void Catalogs::scanWindows() {
     m_platform->run("hyprctl", {"clients", "-j"}, QByteArray(), [this](int exitCode, const QByteArray &output, const QByteArray &) {
         QList<Item> windows = exitCode == 0 ? Sources::windows(output) : QList<Item>();
@@ -209,9 +229,14 @@ QList<Item> Catalogs::items(const QString &source) const { return m_items.value(
 
 QList<Item> Catalogs::catalogs() const {
     QList<Item> entries;
-    for (const QString &source : enterable)
+    for (const QString &source : enterable) {
+        // Without Omarchy's theme command there are no themes to step into,
+        // and an empty source would only be a dead end.
+        if (source == "themes" && m_items.value(source).isEmpty())
+            continue;
         if (m_config.reach(source) != Config::Off)
             entries << Sources::catalog(source);
+    }
     return entries;
 }
 

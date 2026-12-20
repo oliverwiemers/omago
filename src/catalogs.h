@@ -29,6 +29,8 @@ public:
         QString emoji;
         QString clipboard;
         QString downloads;
+        QStringList themes; // folders holding Omarchy's themes, the user's first
+        QString themeName;  // names the theme in use
 
         static Paths system();
     };
@@ -66,6 +68,8 @@ private:
     void scanFiles();
     void scanMenu();
     void scanWindows();
+    void scanThemes();
+    void markCurrentTheme();
     void set(const QString &source, const QList<Item> &items);
 
     Platform *m_platform;
@@ -77,5 +81,6 @@ private:
     mutable bool m_stale = true;
     int m_fileScan = 0;
     int m_menuScan = 0;
+    QStringList m_themeFolders;
     QList<QPointer<QThread>> m_threads;
 };

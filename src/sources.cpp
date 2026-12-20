@@ -634,6 +634,40 @@ QList<Item> Sources::context() {
             meta("download", QObject::tr("Last Download"), QObject::tr("The newest file in Downloads"), "glyph:file")};
 }
 
+QList<Item> Sources::themes(const QStringList &folders, const QStringList &directories, const QString &current) {
+    QList<Item> items;
+    for (const QString &folder : folders) {
+        if (folder.isEmpty())
+            continue;
+        Item item;
+        item.kind = Item::Theme;
+        item.id = "theme:" + folder;
+        item.value = folder;
+        // Named as Omarchy names it: "tokyo-night" is Tokyo Night.
+        QString title = folder;
+        for (qsizetype i = 0; i < title.size(); ++i) {
+            if (i == 0 || title[i - 1] == '-')
+                title[i] = title[i].toUpper();
+        }
+        item.title = title.replace('-', ' ');
+        item.subtitle = folder == current ? QObject::tr("Current Theme") : QObject::tr("Theme");
+        item.keys = {folder, QObject::tr("Theme")};
+        item.icon = "glyph:theme";
+        for (const QString &directory : directories) {
+            const QString preview = directory + "/" + folder + "/preview.png";
+            if (QFileInfo(directory + "/" + folder).isDir()) {
+                if (QFileInfo(preview).isFile())
+                    item.icon = preview;
+                break;
+            }
+        }
+        item.extra["current"] = folder == current;
+        item.source = "themes";
+        items << item;
+    }
+    return items;
+}
+
 QList<Item> Sources::commands() {
     auto command = [](const QString &name, const QString &title) {
         Item item;
@@ -672,6 +706,8 @@ Item Sources::catalog(const QString &source) {
         item.title = QObject::tr("Clipboard History");
     else if (source == "scripts")
         item.title = QObject::tr("Scripts");
+    else if (source == "themes")
+        item.title = QObject::tr("Themes");
     else
         return {};
     return item;

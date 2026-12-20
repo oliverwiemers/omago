@@ -24,6 +24,7 @@ struct Item {
         Script,  // a script from a scripts directory; value is its path
         Meta,    // a placeholder for context, such as the current selection
         Catalog, // a source to browse into; value is the source's id
+        Theme,   // an Omarchy theme; value is its folder name
     };
 
     Kind kind = Text;

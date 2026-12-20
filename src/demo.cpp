@@ -75,6 +75,10 @@ Catalogs::Paths Demo::populate(const QString &directory) {
     paths.userMenu.clear();
     paths.clipboard = directory + "/clipboard.json";
     paths.downloads = directory + "/home/Downloads";
+    // Omarchy's own themes, with one of them made the demo's.
+    paths.themes = {qEnvironmentVariable("OMARCHY_PATH", "/usr/share/omarchy") + "/themes"};
+    paths.themeName = directory + "/theme.name";
+    write(directory + "/theme.name", "tokyo-night\n");
     // Its files read as "~/Documents", as anyone's would.
     Sources::setHome(directory + "/home");
     return paths;
@@ -98,6 +102,10 @@ void Demo::Stage::run(const QString &program, const QStringList &arguments, cons
         done(0, R"([{"address":"0x1","class":"chromium","initialClass":"chromium","title":"Tide tables — Chromium","workspace":{"name":"1"},"mapped":true,"hidden":false,"focusHistoryID":0},
                     {"address":"0x2","class":"omawrite","initialClass":"omawrite","title":"Trip to Lisbon","workspace":{"name":"2"},"mapped":true,"hidden":false,"focusHistoryID":1}])",
              QByteArray());
+        return;
+    }
+    if (program == "omarchy" && arguments == QStringList{"theme", "list", "--folders"}) {
+        done(0, "catppuccin\ncatppuccin-latte\neverforest\ngruvbox\nkanagawa\nnord\nrose-pine\ntokyo-night\n", QByteArray());
         return;
     }
     // Nothing else is asked of the machine: no menu conditions, no clipboard.

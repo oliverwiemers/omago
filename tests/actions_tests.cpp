@@ -186,6 +186,18 @@ private slots:
         QVERIFY(bench.desk.platform.started.isEmpty());
     }
 
+    void aThemeIsAppliedByOmarchy() {
+        Bench bench;
+        Item theme;
+        theme.kind = Item::Theme;
+        theme.id = "theme:tokyo-night";
+        theme.value = "tokyo-night";
+        QCOMPARE(bench.offered({theme}).value(0), QString("apply-theme"));
+        QVERIFY(bench.perform("apply-theme", {theme}).error.isEmpty());
+        QCOMPARE(bench.desk.platform.started.constLast().program, QString("omarchy"));
+        QCOMPARE(bench.desk.platform.started.constLast().arguments, QStringList({"theme", "set", "tokyo-night"}));
+    }
+
     void openStartsAnAppInItsOwnScope() {
         Bench bench;
         const Outcome outcome = bench.perform("open", {bench.app("firefox")});
@@ -506,7 +518,9 @@ private slots:
         QCOMPARE(upper.subjects.size(), 1);
         QCOMPARE(upper.subjects[0].value, QString("LOW TIDE"));
         QVERIFY(bench.desk.platform.started.isEmpty());
-        QVERIFY(bench.desk.platform.ran.size() <= 1); // only the window list the sources asked for
+        // Only what the sources read for themselves ran: the windows, the themes.
+        for (const auto &call : bench.desk.platform.ran)
+            QVERIFY2(call.program == "hyprctl" || call.program == "omarchy", qPrintable(call.program));
     }
 
     void commandsRunAsShellAndBonitosOwnAreHandedBack() {

@@ -900,6 +900,27 @@ private slots:
                  QString("glyph:script"));
     }
 
+    // ------------------------------------------------------------ themes
+
+    void themesAreNamedAsOmarchyNamesThemAndShowTheirPreview() {
+        file("user/tokyo-night/colors.toml");
+        file("user/tokyo-night/preview.png", "not really a picture");
+        file("system/tokyo-night/preview.png", "not really a picture");
+        file("system/catppuccin-latte/colors.toml");
+        const QList<Item> themes = Sources::themes({"catppuccin-latte", "tokyo-night", ""}, {at("user"), at("system")}, "tokyo-night");
+        QCOMPARE(themes.size(), 2);
+        QCOMPARE(themes[0].title, QString("Catppuccin Latte"));
+        QCOMPARE(themes[0].id, QString("theme:catppuccin-latte"));
+        QCOMPARE(themes[0].kind, Item::Theme);
+        QCOMPARE(themes[0].subtitle, QString("Theme"));
+        // A theme without a preview draws its own icon.
+        QCOMPARE(themes[0].icon, QString("glyph:theme"));
+        // The user's copy of a theme is the one in use.
+        QCOMPARE(themes[1].icon, at("user/tokyo-night/preview.png"));
+        QCOMPARE(themes[1].subtitle, QString("Current Theme"));
+        QVERIFY(themes[1].keys.contains("tokyo-night"));
+    }
+
     void scriptWithoutAHeaderIsNamedAfterItsFile() {
         const Item script = Sources::script(executable("scripts/resize-images_fast.sh", "#!/bin/bash\necho resized\n"));
         QVERIFY(script.isValid());

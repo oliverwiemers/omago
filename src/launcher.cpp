@@ -41,6 +41,7 @@ QString textOf(const Item &item) {
     case Item::Catalog:
     case Item::Meta:
     case Item::Script:
+    case Item::Theme:
         return item.title;
     default:
         return item.value;

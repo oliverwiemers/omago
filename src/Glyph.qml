@@ -25,6 +25,7 @@ Item {
         case "clipboard": return "M8 5H6v15h12V5h-2M9 3h6v4H9z"
         case "calc": return "M6 3h12v18H6zM9 7h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01"
         case "action": return "M13 3l-8 11h6l-1 7l8-11h-6z"
+        case "theme": return "M12 3a9 9 0 1 0 0 18c1.1 0 1.5-.8 1.5-1.5c0-1-.8-1.2-.8-2.2c0-.9.7-1.6 1.6-1.6H17a4 4 0 0 0 4-4c0-4.7-4-8.7-9-8.7zM7.5 12h.01M10 7.5h.01M15 7.5h.01"
         case "app": return "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"
         default: return "M6 3h8l4 4v14H6zM14 3v4h4"
         }

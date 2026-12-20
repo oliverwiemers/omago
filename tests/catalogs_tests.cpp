@@ -120,6 +120,8 @@ struct Fixture {
         paths.emoji = at("omarchy/emojis.json");
         paths.clipboard = at("state/clipboard-history.json");
         paths.downloads = at("home/Downloads");
+        paths.themes = {at("themes")};
+        paths.themeName = at("state/theme.name");
 
         config = Config::defaults();
         config.folders = {{at("home"), 3}};
@@ -635,6 +637,35 @@ private slots:
         const auto back = qScopeGuard([&] { QDir::setCurrent(before); });
         QVERIFY(QDir::setCurrent(f.at("home/notes")));
         QVERIFY(!Catalogs(&f.platform, f.paths).lastDownload().isValid());
+    }
+
+    // -------------------------------------------------------------- themes
+
+    void themesComeFromOmarchyAndTheCurrentOneIsMarkedOnRefresh() {
+        Fixture f;
+        f.file("themes/tokyo-night/preview.png", "not really a picture");
+        f.file("state/theme.name", "tokyo-night\n");
+        f.platform.answers["omarchy"].output = "catppuccin\ntokyo-night\n";
+        Catalogs catalogs(&f.platform, f.paths);
+        catalogs.setConfig(f.config);
+        QCOMPARE(f.platform.last("omarchy").arguments, (QStringList{"theme", "list", "--folders"}));
+        QCOMPARE(ids(catalogs.items("themes")), (QStringList{"theme:catppuccin", "theme:tokyo-night"}));
+        QCOMPARE(catalogs.find("theme:tokyo-night").subtitle, QString("Current Theme"));
+        QVERIFY(ids(catalogs.catalogs()).contains("catalog:themes"));
+
+        // Switching themes doesn't need a rescan to show.
+        const int asked = int(f.platform.ran.size());
+        f.file("state/theme.name", "catppuccin\n");
+        catalogs.refresh();
+        QCOMPARE(catalogs.find("theme:catppuccin").subtitle, QString("Current Theme"));
+        QCOMPARE(catalogs.find("theme:tokyo-night").subtitle, QString("Theme"));
+        for (qsizetype i = asked; i < f.platform.ran.size(); ++i)
+            QVERIFY(f.platform.ran[i].program != "omarchy");
+
+        // Without Omarchy there are no themes.
+        f.platform.missing << "omarchy";
+        catalogs.rescan();
+        QVERIFY(catalogs.items("themes").isEmpty());
     }
 
     void refreshRereadsOnlyWhatChangesBetweenOpenings() {

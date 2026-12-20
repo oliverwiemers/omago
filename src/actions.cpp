@@ -58,6 +58,7 @@ bool applies(const QString &id, const Item &item) {
     if (id == "run") return kind == Item::Command || (kind == Item::Script && !item.extra.value("required").toBool());
     if (id == "run-with-input") return kind == Item::Script && item.extra.value("input").toString() != "none";
     if (id == "focus" || id == "close") return kind == Item::Window;
+    if (id == "apply-theme") return kind == Item::Theme;
     if (id == "open") return kind == Item::App || item.isPath() || kind == Item::Url;
     if (id == "open-link") return kind == Item::Link;
     if (id == "copy") return isTextual(item) || item.isPath();
@@ -81,7 +82,8 @@ bool applies(const QString &id, const Item &item) {
     if (id == "base64-decode") return kind == Item::Text && fromBase64(item.value).has_value();
     if (id == "json") return kind == Item::Text && isJson(item.value);
     if (id == "copy-id")
-        return kind == Item::App || item.isPath() || kind == Item::Command || kind == Item::Link || kind == Item::Script;
+        return kind == Item::App || item.isPath() || kind == Item::Command || kind == Item::Link || kind == Item::Script
+               || kind == Item::Theme;
     return false;
 }
 
@@ -101,6 +103,7 @@ QList<Action> table() {
         plain("run", QObject::tr("Run")),
         typed("run-with-input", QObject::tr("Run with Input…")),
         plain("focus", QObject::tr("Switch To")),
+        plain("apply-theme", QObject::tr("Apply Theme")),
         plain("open", QObject::tr("Open")),
         typed("open-link", QObject::tr("Open Smart Link…")),
         plain("copy", QObject::tr("Copy")),
@@ -476,6 +479,10 @@ void Actions::perform(const Action &action, const QList<Item> &subjects, const I
         }
     } else if (id == "focus") {
         Desktop::focusWindow(platform, first.value);
+    } else if (id == "apply-theme") {
+        // Omarchy's own command sets every app's colors and the background.
+        if (!platform.start("omarchy", {"theme", "set", first.value}))
+            missing("omarchy");
     } else if (id == "close") {
         for (const Item &subject : subjects)
             Desktop::closeWindow(platform, subject.value);
