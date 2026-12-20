@@ -224,6 +224,123 @@ private slots:
         QCOMPARE(bench.platform().started.size() + bench.platform().ran.size(), runs);
     }
 
+    void aPickShowsOnlyWhatItWasGivenAndSaysWhatWasPicked() {
+        Bench bench;
+        QVERIFY(bench.open());
+        bench.launcher.dismiss();
+        QList<QStringList> answers;
+        QList<bool> picked;
+        auto done = [&](bool ok, const QStringList &values) {
+            picked << ok;
+            answers << values;
+        };
+        bench.launcher.pick({Item::text("alpha"), Item::text("beta"), Item::text("gamma")}, "Kill", done);
+        QVERIFY(bench.launcher.shown());
+        QVERIFY(bench.launcher.picking());
+        QCOMPARE(bench.titles(), QStringList({"alpha", "beta", "gamma"}));
+        // The first is picked already, and the prompt names the action.
+        QCOMPARE(bench.picked(), QString("text:alpha"));
+        QCOMPARE(bench.launcher.action().title, QString("Kill"));
+        bench.launcher.type("gam");
+        QCOMPARE(bench.titles(), QStringList({"gamma"}));
+        bench.press(Qt::Key_Return);
+        QCOMPARE(picked, QList<bool>({true}));
+        QCOMPARE(answers.constLast(), QStringList({"gamma"}));
+        QVERIFY(!bench.launcher.shown());
+        QVERIFY(!bench.launcher.picking());
+        // A pick runs nothing and teaches nothing.
+        QVERIFY(bench.platform().started.isEmpty());
+        QVERIFY(bench.learning.sentences().isEmpty());
+
+        // Several, collected with a comma, or something typed instead.
+        bench.launcher.pick({Item::text("alpha"), Item::text("beta")}, QString(), done);
+        QCOMPARE(bench.launcher.action().title, QString("Pick"));
+        bench.launcher.type("alp,bet");
+        bench.press(Qt::Key_Return);
+        QCOMPARE(answers.constLast(), QStringList({"alpha", "beta"}));
+        bench.launcher.pick({Item::text("alpha")}, QString(), done);
+        bench.launcher.type(".delta");
+        bench.press(Qt::Key_Return);
+        QCOMPARE(answers.constLast(), QStringList({"delta"}));
+
+        // Closed, or asked for something else, it answers that nothing was.
+        bench.launcher.pick({Item::text("alpha")}, QString(), done);
+        bench.press(Qt::Key_Escape);
+        QCOMPARE(picked.constLast(), false);
+        bench.launcher.pick({Item::text("alpha")}, QString(), done);
+        bench.launcher.pick({Item::text("beta")}, QString(), done);
+        QCOMPARE(picked.constLast(), false);
+        QCOMPARE(bench.titles(), QStringList({"beta"}));
+        QCOMPARE(picked.size(), 5);
+
+        // Files are picked as their paths, and the usual launcher is back after.
+        const Item notes = bench.desk.file("Documents/notes.md");
+        bench.launcher.pick({notes}, QString(), done);
+        bench.press(Qt::Key_Return);
+        QCOMPARE(answers.constLast(), QStringList({bench.desk.path("Documents/notes.md")}));
+        bench.launcher.summon();
+        QVERIFY(bench.titles().contains("Applications"));
+    }
+
+    void theCommandIsCopiedAsACommandLine() {
+        Bench bench;
+        QVERIFY(bench.open());
+        bench.launcher.type("fire");
+        bench.press(Qt::Key_Tab);
+        bench.launcher.type("new");
+        QCOMPARE(bench.launcher.commandLine(), QString("bonito run app:firefox open-new"));
+        bench.press(Qt::Key_C, Qt::ControlModifier | Qt::ShiftModifier);
+        QCOMPARE(bench.platform().last("wl-copy").input, QByteArray("bonito run app:firefox open-new"));
+
+        // With a target still to choose, it is staged; with one, it runs.
+        bench.launcher.summon();
+        bench.launcher.type("notes");
+        bench.press(Qt::Key_Tab);
+        bench.launcher.type("open w");
+        const QString notes = "file:" + bench.desk.path("Documents/notes.md");
+        QCOMPARE(bench.launcher.commandLine(), "bonito stage " + notes + " open-with");
+        bench.press(Qt::Key_Return);
+        bench.launcher.type("edit");
+        QCOMPARE(bench.launcher.commandLine(), "bonito run " + notes + " open-with app:editor");
+
+        // Typed text is quoted for the shell.
+        bench.launcher.summon();
+        bench.launcher.type("wikipedia");
+        bench.press(Qt::Key_Return);
+        bench.launcher.setText("it's tuna");
+        QCOMPARE(bench.launcher.commandLine(), QString("bonito run link:Wikipedia open-link 'it'\\''s tuna'"));
+
+        // Nothing picked, nothing to copy.
+        bench.launcher.summon();
+        QCOMPARE(bench.launcher.commandLine(), QString());
+        bench.press(Qt::Key_C, Qt::ControlModifier | Qt::ShiftModifier);
+        QVERIFY(bench.launcher.failed());
+    }
+
+    void comboKeysCanBeFoundByName() {
+        Bench bench;
+        QVERIFY(bench.open());
+        // By default only by stepping into them.
+        bench.launcher.type("screensh");
+        QVERIFY(bench.picked() != "keys:o s");
+
+        bench.desk.config.sources["combo"] = Config::Search;
+        bench.reconfigure();
+        bench.launcher.summon();
+        bench.launcher.type("screensh");
+        QCOMPARE(bench.picked(), QString("keys:o s"));
+        QCOMPARE(bench.launcher.current(0).subtitle, QString("Omarchy · o s"));
+        bench.press(Qt::Key_Return);
+        QVERIFY(bench.platform().started.constLast().arguments.join(' ').contains("omarchy screenshot"));
+        QVERIFY(!bench.launcher.shown());
+
+        // A group opens in Combo Mode, ready for its keys.
+        QCOMPARE(bench.launcher.run("keys:o", "run"), QString());
+        QVERIFY(bench.launcher.shown());
+        QCOMPARE(bench.launcher.mode(), QString("combo"));
+        QCOMPARE(bench.launcher.crumbs(), QString("Omarchy"));
+    }
+
     void windowLayoutsWaitForAFewLettersAndGiveWay() {
         Bench bench;
         QVERIFY(bench.open());

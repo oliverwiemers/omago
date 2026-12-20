@@ -27,6 +27,32 @@ private:
     }
 
 private slots:
+    void anAnswerCanComeLater() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString path = dir.path() + "/bonito.sock";
+        Ipc ipc(path);
+        Ipc::Respond later;
+        QVERIFY(ipc.serve([&](const QStringList &words, const Ipc::Respond &respond) {
+            QCOMPARE(words, QStringList({"pick", "", "text", "alpha", "beta"}));
+            later = respond;
+        }));
+        // The asker waits on its thread until the answer is given.
+        Ipc::Reply reply;
+        bool sent = false;
+        QThread *thread = QThread::create([&] { sent = Ipc::send(path, {"pick", "", "text", "alpha", "beta"}, &reply, -1); });
+        thread->start();
+        QVERIFY(QTest::qWaitFor([&] { return bool(later); }, 5000));
+        QTest::qWait(100);
+        QVERIFY(thread->isRunning());
+        later({true, "beta"});
+        QVERIFY(QTest::qWaitFor([&] { return thread->isFinished(); }, 5000));
+        delete thread;
+        QVERIFY(sent);
+        QVERIFY(reply.ok);
+        QCOMPARE(reply.message, QString("beta"));
+    }
+
     void wordsReachTheRunningOneAndItsAnswerComesBack() {
         QTemporaryDir dir;
         const QString path = dir.path() + "/bonito.sock";

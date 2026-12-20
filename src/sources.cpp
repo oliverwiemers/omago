@@ -686,6 +686,31 @@ QList<Item> Sources::layouts() {
     return items;
 }
 
+QList<Item> Sources::combo(const QList<Config::Binding> &bindings) {
+    QList<Item> items;
+    std::function<void(const QList<Config::Binding> &, const QStringList &, const QStringList &)> walk;
+    walk = [&](const QList<Config::Binding> &level, const QStringList &keys, const QStringList &trail) {
+        for (const Config::Binding &binding : level) {
+            const QStringList pressed = keys + QStringList{binding.key};
+            const QString name = binding.label.isEmpty() ? binding.key : binding.label;
+            Item item;
+            item.kind = Item::Command;
+            item.id = "keys:" + pressed.join(' ');
+            item.value = "bonito:combo:" + pressed.join(' ');
+            item.title = name;
+            // Where it is, and the keys that reach it in Combo Mode.
+            item.subtitle = (trail.isEmpty() ? QObject::tr("Combo Keys") : trail.join(" › ")) + " · " + pressed.join(' ');
+            item.icon = "glyph:keys";
+            item.source = "combo";
+            items << item;
+            if (binding.isGroup())
+                walk(binding.bindings, pressed, trail + QStringList{name});
+        }
+    };
+    walk(bindings, {}, {});
+    return items;
+}
+
 QList<Item> Sources::commands() {
     auto command = [](const QString &name, const QString &title) {
         Item item;
@@ -728,6 +753,8 @@ Item Sources::catalog(const QString &source) {
         item.title = QObject::tr("Themes");
     else if (source == "layouts")
         item.title = QObject::tr("Window Layouts");
+    else if (source == "combo")
+        item.title = QObject::tr("Combo Keys");
     else
         return {};
     return item;

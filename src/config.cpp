@@ -222,7 +222,8 @@ Config Config::defaults() {
     Config config;
     // A whole emoji set or a month of copies would drown the things looked
     // for by name, so these two are entered rather than searched.
-    config.sources = {{"emoji", Browse}, {"clipboard", Browse}};
+    // Combo keys are mostly found by their keys; by name only on request.
+    config.sources = {{"emoji", Browse}, {"clipboard", Browse}, {"combo", Browse}};
     config.folders = {{"~", 1},          {"~/Desktop", 2},  {"~/Documents", 3}, {"~/Downloads", 2},
                       {"~/Pictures", 2}, {"~/Music", 2},    {"~/Videos", 2}};
     config.ignore = {"node_modules", "vendor", "dist", "build", "target", "__pycache__"};
@@ -274,7 +275,7 @@ Config Config::parse(const QByteArray &toml, QString *error) {
     if (const toml::table *table = top.table("sources")) {
         Section sources(*table, "sources", &errors);
         static const QStringList known{"applications", "files", "omarchy",  "windows", "links",   "emoji",
-                                       "clipboard",    "scripts", "items", "context", "commands", "themes", "layouts"};
+                                       "clipboard",    "scripts", "items", "context", "commands", "themes", "layouts", "combo"};
         for (const auto &[name, node] : sources.entries()) {
             const auto value = node->value<std::string>();
             const QString reach = value ? text(*value) : QString();

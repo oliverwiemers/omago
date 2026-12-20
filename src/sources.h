@@ -60,6 +60,9 @@ QList<Item> context();
 QList<Item> themes(const QStringList &folders, const QStringList &directories, const QString &current);
 // The window layouts by name, for the window the launcher is over.
 QList<Item> layouts();
+// Every Combo Mode key and group, to be found by name as well: id "keys:o s"
+// for the keys pressed one after another.
+QList<Item> combo(const QList<Config::Binding> &bindings);
 QList<Item> commands();
 // A source as something to enter.
 Item catalog(const QString &source);

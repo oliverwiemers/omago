@@ -249,7 +249,7 @@ bool Launcher::key(int key, int modifiers, const QString &text) {
     const int recalled = m_recalled;
     m_recalled = -1;
     if ((key == Qt::Key_Up || key == Qt::Key_Down) && !control && !alt && !m_combo) {
-        const bool fresh = m_pane == Subject && !typing && slot.query.isEmpty() && !slot.held && slot.frames.isEmpty() &&
+        const bool fresh = !m_picked && m_pane == Subject && !typing && slot.query.isEmpty() && !slot.held && slot.frames.isEmpty() &&
                            m_staged.isEmpty() && slot.index <= 0;
         if (recalled >= 0) {
             if (key == Qt::Key_Up) {
@@ -339,6 +339,10 @@ bool Launcher::key(int key, int modifiers, const QString &text) {
             pasteClipboard();
             return true;
         case Qt::Key_C:
+            if (shift) {
+                copyCommand();
+                return true;
+            }
             if (typing)
                 return false;
             copySelected();
@@ -685,6 +689,14 @@ void Launcher::commit() {
     const QList<Item> items = subjects();
     if (items.isEmpty())
         return;
+    if (m_picked) {
+        QStringList values;
+        for (const Item &item : items)
+            values << item.value;
+        finishPick(true, values);
+        dismiss();
+        return;
+    }
     const Action verb = action();
     if (!verb.isValid()) {
         fail(tr("Nothing can be done with this"));
@@ -837,6 +849,17 @@ void Launcher::finished(const Action &action, const QList<Item> &items, const It
         emit quitRequested();
         return;
     }
+    if (outcome.internal.startsWith("combo:")) {
+        // A Combo key found by name: pressed as if typed in Combo Mode, so a
+        // group opens there and a key runs what it is bound to.
+        if (!m_shown)
+            summon();
+        setMode("combo");
+        for (const QString &key : outcome.internal.mid(6).split(' ', Qt::SkipEmptyParts))
+            if (m_combo && !m_failed)
+                comboKey(key);
+        return;
+    }
     if (outcome.internal == "rescan")
         rescan();
     dismiss();
@@ -900,6 +923,40 @@ void Launcher::copySelected() {
             perform(fitting, {item}, Item(), false);
 }
 
+QString Launcher::commandLine() const {
+    const QList<Item> items = subjects();
+    const Action verb = action();
+    if (m_combo || m_picked || items.size() != 1 || !verb.isValid())
+        return {};
+    // Quoted for the shell, which a key binding hands it to.
+    auto quoted = [](const QString &word) {
+        static const QRegularExpression plain("^[A-Za-z0-9_@%+=:,./-]+$");
+        return plain.match(word).hasMatch() ? word : "'" + QString(word).replace("'", "'\\''") + "'";
+    };
+    QString target;
+    if (verb.target == Action::TextInput)
+        target = m_panes[Target].text;
+    else if (verb.target == Action::ItemTarget && (m_pane == Target || m_panes[Target].held))
+        // Offered is not chosen: Return would go there first.
+        target = current(Target).id;
+    const bool complete = verb.target == Action::None || !target.trimmed().isEmpty();
+    QStringList words{"bonito", complete ? "run" : "stage", quoted(items.constFirst().id), verb.id};
+    if (complete && !target.isEmpty())
+        words << quoted(target);
+    return words.join(' ');
+}
+
+void Launcher::copyCommand() {
+    const QString line = commandLine();
+    if (line.isEmpty()) {
+        fail(tr("This can't be written as one command"));
+        return;
+    }
+    for (const Action &fitting : m_actions->available({Item::text(line)}))
+        if (fitting.id == "copy")
+            perform(fitting, {Item::text(line)}, Item(), false);
+}
+
 void Launcher::repeatLast() {
     const QList<Item> items = subjects();
     if (m_lastAction.isEmpty() || items.isEmpty()) {
@@ -952,6 +1009,9 @@ void Launcher::dismiss() {
 void Launcher::toggle() { m_shown ? dismiss() : summon(); }
 
 void Launcher::reset() {
+    // Whatever closes or starts the launcher over ends a pick unanswered.
+    if (m_picked)
+        finishPick(false, {});
     for (Slot &slot : m_panes)
         slot = Slot();
     m_pane = Subject;
@@ -1137,6 +1197,10 @@ void Launcher::refreshSubjects() {
     } else if (!slot.frames.isEmpty()) {
         const QList<Item> inside = m_catalogs->children(slot.frames.constLast().parent);
         slot.rows = slot.query.isEmpty() ? listed(inside) : ranked(slot.query, inside, false);
+    } else if (m_picked) {
+        // Only what was given, the first already picked.
+        slot.rows = slot.query.isEmpty() ? listed(m_pickable) : ranked(slot.query, m_pickable, false);
+        slot.index = qMax(0, slot.index);
     } else if (slot.query.isEmpty()) {
         // Offered, not picked: Return does nothing until something is
         // typed or the list is stepped into.
@@ -1169,6 +1233,19 @@ void Launcher::refreshSubjects() {
 
 void Launcher::refreshActions() {
     Slot &slot = m_panes[Verb];
+    if (m_picked) {
+        // Picking is the one thing to do.
+        Row picked;
+        // A prompt names what the pick is for: "Kill", "Check Out".
+        picked.action = Action{"pick", m_pickPrompt.isEmpty() ? tr("Pick") : m_pickPrompt, Action::None, {}, QString()};
+        picked.title = picked.action.title;
+        picked.icon = "glyph:action";
+        slot.rows = {picked};
+        slot.index = 0;
+        m_panes[Target] = Slot();
+        refreshTarget();
+        return;
+    }
     const QList<Item> items = subjects();
     QList<Action> fitting = m_actions->available(items);
     // What was last done with this very item is what Return does now.
@@ -1381,6 +1458,39 @@ QString Launcher::prepare(const QString &subject, const QString &action, const Q
         return tr("%1 takes no target").arg(chosen->title);
     }
     return {};
+}
+
+void Launcher::pick(const QList<Item> &items, const QString &prompt, Picked done) {
+    // summon() starts over, which ends any pick still waiting.
+    m_shown ? reset() : summon();
+    m_shown = true;
+    m_pickable = items;
+    m_pickPrompt = prompt;
+    m_picked = std::move(done);
+    refreshSubjects();
+    publish();
+    emit shownChanged();
+    emit textReset();
+}
+
+void Launcher::finishPick(bool picked, const QStringList &values) {
+    const Picked done = std::move(m_picked);
+    m_picked = nullptr;
+    m_pickable.clear();
+    m_pickPrompt.clear();
+    if (done)
+        done(picked, values);
+}
+
+void Launcher::open(const QString &mode, const QString &text) {
+    if (!m_shown)
+        summon();
+    else
+        reset();
+    if (mode == "combo")
+        setMode("combo");
+    else
+        startText(text);
 }
 
 bool Launcher::recall(int steps, int direction) {

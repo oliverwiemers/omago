@@ -122,12 +122,23 @@ public:
     void grabSelection();
     void pasteClipboard();
     void copySelected();
+    // The command as `bonito run …`, for a key binding: `bonito stage …`
+    // when the target is still to be chosen. Empty when there is none.
+    QString commandLine() const;
+    void copyCommand();
     void repeatLast();
     void rescan();
 
     // What the command line asks for. Each answers with what went wrong, or
     // with nothing when it went well.
     QString stage(const QString &subject, const QString &action = QString(), const QString &target = QString());
+    // Shows these to pick from, as `bonito pick` asks, and says what was
+    // picked: false when the launcher was closed instead.
+    using Picked = std::function<void(bool picked, const QStringList &values)>;
+    void pick(const QList<Item> &items, const QString &prompt, Picked done);
+    bool picking() const { return bool(m_picked); }
+    // Shows the launcher in Text Mode holding this, or in Combo Mode.
+    void open(const QString &mode, const QString &text = QString());
     QString run(const QString &subject, const QString &action = QString(), const QString &target = QString());
 
     Item current(int pane) const;
@@ -149,6 +160,7 @@ signals:
 
 private:
     int alternativeRow() const;
+    void finishPick(bool picked, const QStringList &values);
     // Brings back the command run `steps` commands ago, counting from the
     // last; false when there is no such command left to bring back.
     bool recall(int steps, int direction);
@@ -220,6 +232,9 @@ private:
     QList<Row> m_comboRows;
     int m_comboIndex = 0;
     int m_recalled = -1; // how far back ↑ has gone, or -1
+    QList<Item> m_pickable; // what `bonito pick` was given
+    QString m_pickPrompt;
+    Picked m_picked;
 
     bool m_shown = false;
     bool m_revealed = true;

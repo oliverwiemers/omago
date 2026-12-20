@@ -344,6 +344,7 @@ ApplicationWindow {
                 { keys: "Ctrl+G", action: qsTr("Take the selected text") },
                 { keys: "Ctrl+V", action: qsTr("Take the clipboard") },
                 { keys: "Ctrl+C", action: qsTr("Copy the selection") },
+                { keys: "Ctrl+Shift+C", action: qsTr("Copy the command, for a key binding") },
                 { keys: "Alt+1 … 9", action: qsTr("Run the result in that place") },
                 { keys: "Alt+.", action: qsTr("Repeat the last action") },
                 { keys: "Ctrl+R", action: qsTr("Read the sources again") },

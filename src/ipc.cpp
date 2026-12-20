@@ -5,6 +5,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLocalSocket>
+#include <QPointer>
 #include <QStandardPaths>
 
 #include <cstring>
@@ -23,6 +24,10 @@ QString Ipc::defaultPath() {
 }
 
 bool Ipc::listen(Handler handler) {
+    return serve([handler = std::move(handler)](const QStringList &words, const Respond &respond) { respond(handler(words)); });
+}
+
+bool Ipc::serve(Deferred handler) {
     m_handler = std::move(handler);
     // Only this user may talk to it: what it is asked to run, it runs.
     m_server.setSocketOptions(QLocalServer::UserAccessOption);
@@ -39,10 +44,15 @@ bool Ipc::listen(Handler handler) {
                 QStringList words;
                 for (const QJsonValue &word : QJsonDocument::fromJson(socket->readLine()).array())
                     words << word.toString();
-                const Reply reply = m_handler(words);
-                socket->write(QJsonDocument(QJsonObject{{"ok", reply.ok}, {"message", reply.message}}).toJson(QJsonDocument::Compact) + '\n');
-                socket->flush();
-                socket->disconnectFromServer();
+                // The asker may have given up by the time the answer comes.
+                m_handler(words, [socket = QPointer<QLocalSocket>(socket)](const Reply &reply) {
+                    if (!socket)
+                        return;
+                    socket->write(QJsonDocument(QJsonObject{{"ok", reply.ok}, {"message", reply.message}}).toJson(QJsonDocument::Compact)
+                                  + '\n');
+                    socket->flush();
+                    socket->disconnectFromServer();
+                });
             });
         }
     });

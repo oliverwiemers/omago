@@ -1,10 +1,12 @@
 // bonito — a keyboard launcher for Omarchy: pick a thing, then what to do with it.
 
 #include <QDir>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QIcon>
 #include <QKeySequence>
 #include <QLockFile>
+#include <QProcess>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickStyle>
@@ -16,6 +18,7 @@
 #include <QUrl>
 #include <cstdio>
 #include <memory>
+#include <unistd.h>
 
 #include <LayerShellQt/Window>
 
@@ -28,6 +31,7 @@
 #include "launcher.h"
 #include "learning.h"
 #include "platform.h"
+#include "sources.h"
 #include "theme.h"
 #include "translator.h"
 
@@ -40,18 +44,60 @@ const char *usage = "Usage: bonito [command]\n"
                     "  daemon                             Start in the background without showing it\n"
                     "  stage <subject> [action] [target]  Show it with a command filled in\n"
                     "  run <subject> [action] [target]    Run a command without showing it\n"
+                    "  text [text]                        Show it in Text Mode, holding the text\n"
+                    "  combo                              Show it in Combo Mode\n"
+                    "  pick [--files] [--prompt <name>]   Pick one of the lines on standard input and\n"
+                    "                                     print it; exits 1 when closed instead\n"
                     "  rescan                             Read the sources again\n"
                     "  quit                               Stop the running Bonito\n"
                     "\n"
                     "A subject or target is an item id (app:firefox, file:~/notes.md, text:hello,\n"
-                    "link:Wikipedia); Copy Item ID in the launcher gives the id of anything.\n"
+                    "link:Wikipedia), a path (. is the folder you are in), or - for the text on\n"
+                    "standard input. Copy Item ID in the launcher gives the id of anything, and\n"
+                    "Ctrl+Shift+C there copies the whole command.\n"
                     "\n"
                     "Options:\n"
                     "  --demo         A made-up desktop instead of yours, for trying it out\n"
                     "  -h, --help     Show this\n"
                     "  -v, --version  Show the version\n";
 
-const QStringList commands{"toggle", "show", "hide", "daemon", "stage", "run", "rescan", "quit"};
+const QStringList commands{"toggle", "show", "hide", "daemon", "stage", "run", "text", "combo", "pick", "rescan", "quit"};
+
+QString readInput() {
+    QByteArray input;
+    char buffer[65536];
+    size_t count;
+    while ((count = std::fread(buffer, 1, sizeof(buffer), stdin)) > 0)
+        input.append(buffer, qsizetype(count));
+    return QString::fromUtf8(input);
+}
+
+// The running Bonito can't know the folder a command was typed in, so a
+// path relative to it is made whole here, and - is read from the pipe.
+QString located(const QString &word) {
+    if (word == "-") {
+        QString text = readInput();
+        while (text.endsWith('\n') || text.endsWith('\r'))
+            text.chop(1);
+        return "text:" + text;
+    }
+    const bool relative = word == "." || word == ".." || word.startsWith("./") || word.startsWith("../")
+                          || (!word.startsWith('/') && !word.startsWith('~') && word.contains('/') && !word.contains(':')
+                              && QFileInfo::exists(word));
+    return relative ? QDir::cleanPath(QDir::current().absoluteFilePath(word)) : word;
+}
+
+// A Bonito in the background for `bonito pick`, whose own output must not
+// hold the asker's pipe open.
+bool startDaemon() {
+    QProcess daemon;
+    daemon.setProgram(QFileInfo("/proc/self/exe").symLinkTarget());
+    daemon.setArguments({"daemon"});
+    daemon.setStandardInputFile(QProcess::nullDevice());
+    daemon.setStandardOutputFile(QProcess::nullDevice());
+    daemon.setStandardErrorFile(QProcess::nullDevice());
+    return daemon.startDetached();
+}
 
 int answer(const Ipc::Reply &reply) {
     if (!reply.message.isEmpty())
@@ -90,6 +136,43 @@ int main(int argc, char *argv[]) {
         std::fprintf(stderr, "bonito: %s needs a subject\n", qPrintable(command));
         return 2;
     }
+    if (command == "stage" || command == "run") {
+        words[1] = located(words[1]);
+        if (words.size() > 3)
+            words[3] = located(words[3]);
+    }
+    if (command == "text") {
+        const QString text = words.mid(1).join(' ');
+        words = {"text", text == "-" ? located(text).mid(5) : text};
+    }
+    if (command == "pick") {
+        QString prompt;
+        bool files = false;
+        for (int i = 1; i < words.size(); ++i) {
+            if (words[i] == "--files" || words[i] == "-f") {
+                files = true;
+            } else if ((words[i] == "--prompt" || words[i] == "-p") && i + 1 < words.size()) {
+                prompt = words[++i];
+            } else if (words[i] != "-") {
+                std::fprintf(stderr, "bonito: pick takes --files and --prompt <name>, not '%s'\n", qPrintable(words[i]));
+                return 2;
+            }
+        }
+        if (isatty(STDIN_FILENO)) {
+            std::fputs("bonito: pick reads what to pick from standard input, one a line\n", stderr);
+            return 2;
+        }
+        QStringList lines;
+        for (QString line : readInput().split('\n', Qt::SkipEmptyParts)) {
+            if (line.endsWith('\r'))
+                line.chop(1);
+            if (!line.trimmed().isEmpty())
+                lines << (files ? located(line.startsWith('/') || line.startsWith('~') ? line : "./" + line) : line);
+        }
+        if (lines.isEmpty())
+            return 1;
+        words = QStringList{"pick", prompt, files ? "files" : "text"} + lines;
+    }
 
     // `omarchy agent look app` and the demo are an instance of their own, and
     // leave a running Bonito alone.
@@ -99,6 +182,23 @@ int main(int argc, char *argv[]) {
     // If one is running, this is only a messenger: pass the words on and go.
     // No Qt application is made for that, so the key binding answers at once.
     std::unique_ptr<QLockFile> lock;
+    if (!standalone && command == "pick") {
+        // The pick waits for the user, however long they take.
+        Ipc::Reply reply;
+        if (Ipc::send(Ipc::defaultPath(), words, &reply, -1))
+            return answer(reply);
+        if (!startDaemon()) {
+            std::fputs("bonito: could not start Bonito in the background\n", stderr);
+            return 1;
+        }
+        for (int attempt = 0; attempt < 100; ++attempt) {
+            QThread::msleep(50);
+            if (Ipc::send(Ipc::defaultPath(), words, &reply, -1))
+                return answer(reply);
+        }
+        std::fputs("bonito: Bonito started but does not answer\n", stderr);
+        return 1;
+    }
     if (!standalone) {
         Ipc::Reply reply;
         if (Ipc::send(Ipc::defaultPath(), words, &reply))
@@ -223,14 +323,31 @@ int main(int argc, char *argv[]) {
             error = launcher.stage(asked.value(1), asked.value(2), asked.value(3));
         else if (what == "run")
             error = launcher.run(asked.value(1), asked.value(2), asked.value(3));
+        else if (what == "text" || what == "combo")
+            launcher.open(what, asked.value(1));
         else if (what != "daemon")
             error = QStringLiteral("there is no command '%1'").arg(what);
         return {error.isEmpty(), error};
     };
 
+    // A pick is answered once something is picked; the rest at once.
+    auto serve = [&](const QStringList &asked, const Ipc::Respond &respond) {
+        if (asked.value(0) != "pick")
+            return respond(handle(asked));
+        const bool files = asked.value(2) == "files";
+        QList<Item> items;
+        for (const QString &line : asked.mid(3)) {
+            Item item = files ? Sources::path(line) : Item();
+            items << (item.isValid() ? item : Item::text(line));
+        }
+        launcher.pick(items, asked.value(1), [respond](bool picked, const QStringList &values) {
+            respond({picked, picked ? values.join('\n') : QString()});
+        });
+    };
+
     Ipc ipc;
     if (!standalone) {
-        if (!ipc.listen(handle)) {
+        if (!ipc.serve(serve)) {
             std::fprintf(stderr, "bonito: could not listen on %s\n", qPrintable(Ipc::defaultPath()));
             return 1;
         }
@@ -239,9 +356,13 @@ int main(int argc, char *argv[]) {
         lock.reset();
     }
     // A standalone run has nothing to stay hidden for.
-    const Ipc::Reply first = handle(standalone && command == "daemon" ? QStringList{"show"} : words);
-    if (!first.ok)
-        return answer(first);
+    if (command == "pick") {
+        serve(words, [](const Ipc::Reply &reply) { QCoreApplication::exit(answer(reply)); });
+    } else {
+        const Ipc::Reply first = handle(standalone && command == "daemon" ? QStringList{"show"} : words);
+        if (!first.ok)
+            return answer(first);
+    }
 
     // `omarchy agent look app` runs the app offscreen with these set, to see
     // the window without a display: size it to OMARCHY_LOOK_SIZE when given,

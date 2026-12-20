@@ -21,10 +21,10 @@ QByteArray read(const QString &path) {
 
 // The order results of equal standing appear in, and the order the sources
 // are listed in when browsing.
-const QStringList sourceOrder{"applications", "omarchy", "commands", "context", "links",   "items",     "scripts",
-                              "windows",      "layouts", "themes",   "files",   "clipboard", "emoji"};
-const QStringList enterable{"applications", "omarchy",  "windows", "layouts",   "themes",
-                            "links",        "scripts", "clipboard", "emoji"};
+const QStringList sourceOrder{"applications", "omarchy", "commands", "context", "links",     "items", "scripts",
+                              "combo",        "windows", "layouts",  "themes",  "files",     "clipboard", "emoji"};
+const QStringList enterable{"applications", "omarchy", "windows",   "layouts", "themes", "links",
+                            "scripts",      "combo",   "clipboard", "emoji"};
 
 } // namespace
 
@@ -82,6 +82,7 @@ void Catalogs::rescan() {
     set("context", Sources::context());
     set("commands", Sources::commands());
     set("layouts", Sources::layouts());
+    set("combo", Sources::combo(m_config.combo));
     scanMenu();
     scanFiles();
     scanThemes();
@@ -234,8 +235,8 @@ QList<Item> Catalogs::catalogs() const {
     QList<Item> entries;
     for (const QString &source : enterable) {
         // Without Omarchy's theme command there are no themes to step into,
-        // and an empty source would only be a dead end.
-        if (source == "themes" && m_items.value(source).isEmpty())
+        // nor keys without Combo keys, and an empty source is a dead end.
+        if ((source == "themes" || source == "combo") && m_items.value(source).isEmpty())
             continue;
         if (m_config.reach(source) != Config::Off)
             entries << Sources::catalog(source);
