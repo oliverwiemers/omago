@@ -123,12 +123,14 @@
   "Read the sources again": "Read the sources again",
   "Reading the sources again": "Reading the sources again",
   "Reasonable Size": "Reasonable Size",
+  "Recent %1 of %2": "Recent %1 of %2",
   "Repeat the last action": "Repeat the last action",
   "Rescan Sources": "Rescan Sources",
   "Resolve": "Resolve",
   "Restore": "Restore",
   "Right Half": "Right Half",
   "Run": "Run",
+  "Run the result in that place": "Run the result in that place",
   "Run the second action": "Run the second action",
   "Run with Input…": "Run with Input…",
   "Run, or go on to the target": "Run, or go on to the target",
@@ -174,6 +176,7 @@
   "What was copied last": "What was copied last",
   "Window Layout": "Window Layout",
   "Window Layouts": "Window Layouts",
+  "With nothing typed, the commands run lately": "With nothing typed, the commands run lately",
   "aLtErNaTiNg cAsE": "aLtErNaTiNg cAsE",
   "lowercase": "lowercase"
 }

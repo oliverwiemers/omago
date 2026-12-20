@@ -123,12 +123,14 @@
   "Read the sources again": "Læs kilderne igen",
   "Reading the sources again": "Læser kilderne igen",
   "Reasonable Size": "Passende størrelse",
+  "Recent %1 of %2": "Seneste %1 af %2",
   "Repeat the last action": "Gentag den seneste handling",
   "Rescan Sources": "Genindlæs kilder",
   "Resolve": "Opløs",
   "Restore": "Gendan",
   "Right Half": "Højre halvdel",
   "Run": "Kør",
+  "Run the result in that place": "Kør resultatet på den plads",
   "Run the second action": "Kør den anden handling",
   "Run with Input…": "Kør med input…",
   "Run, or go on to the target": "Kør, eller gå videre til målet",
@@ -174,6 +176,7 @@
   "What was copied last": "Det senest kopierede",
   "Window Layout": "Vindueslayout",
   "Window Layouts": "Vindueslayouts",
+  "With nothing typed, the commands run lately": "Uden noget skrevet: de seneste kommandoer",
   "aLtErNaTiNg cAsE": "sKiFtEvIs sToRe oG sMå",
   "lowercase": "små bogstaver"
 }

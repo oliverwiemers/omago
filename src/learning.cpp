@@ -3,6 +3,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSaveFile>
@@ -15,6 +16,8 @@ namespace {
 constexpr int ExactChoice = 400;
 constexpr int InheritedChoice = 160;
 constexpr int MaxRepeats = 5;
+// Enough to find last week's command, few enough to step through.
+constexpr int RecentSentences = 50;
 
 // How much a use still counts after this many days.
 double freshness(qint64 seconds) {
@@ -52,6 +55,16 @@ void Learning::recordAction(const QString &kind, const QString &actionId) {
     if (m_actions.value(kind) == actionId)
         return;
     m_actions[kind] = actionId;
+    save();
+}
+
+void Learning::recordSentence(const Sentence &sentence) {
+    if (sentence.subjects.isEmpty() || sentence.action.isEmpty())
+        return;
+    m_sentences.removeAll(sentence);
+    m_sentences.prepend(sentence);
+    while (m_sentences.size() > RecentSentences)
+        m_sentences.removeLast();
     save();
 }
 
@@ -102,6 +115,7 @@ void Learning::clear() {
     m_queries.clear();
     m_items.clear();
     m_actions.clear();
+    m_sentences.clear();
     save();
 }
 
@@ -128,6 +142,16 @@ void Learning::load() {
     const QJsonObject actions = root.value("actions").toObject();
     for (auto action = actions.begin(); action != actions.end(); ++action)
         m_actions[action.key()] = action.value().toString();
+    for (const QJsonValue &value : root.value("sentences").toArray()) {
+        const QJsonObject object = value.toObject();
+        Sentence sentence;
+        for (const QJsonValue &subject : object.value("s").toArray())
+            sentence.subjects << subject.toString();
+        sentence.action = object.value("a").toString();
+        sentence.target = object.value("t").toString();
+        if (!sentence.subjects.isEmpty() && !sentence.action.isEmpty() && m_sentences.size() < RecentSentences)
+            m_sentences << sentence;
+    }
 }
 
 void Learning::save() const {
@@ -147,6 +171,13 @@ void Learning::save() const {
     QJsonObject actions;
     for (auto action = m_actions.begin(); action != m_actions.end(); ++action)
         actions[action.key()] = action.value();
+    QJsonArray sentences;
+    for (const Sentence &sentence : m_sentences) {
+        QJsonObject object{{"s", QJsonArray::fromStringList(sentence.subjects)}, {"a", sentence.action}};
+        if (!sentence.target.isEmpty())
+            object["t"] = sentence.target;
+        sentences << object;
+    }
 
     // What was typed and run is nobody else's business: the directory is the
     // user's alone, and the file is replaced whole or not at all.
@@ -159,6 +190,6 @@ void Learning::save() const {
     file.setDirectWriteFallback(false);
     if (!file.open(QIODevice::WriteOnly))
         return;
-    file.write(QJsonDocument(QJsonObject{{"queries", queries}, {"items", items}, {"actions", actions}}).toJson(QJsonDocument::Compact));
+    file.write(QJsonDocument(QJsonObject{{"queries", queries}, {"items", items}, {"actions", actions}, {"sentences", sentences}}).toJson(QJsonDocument::Compact));
     file.commit();
 }

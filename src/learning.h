@@ -2,6 +2,7 @@
 
 #include <QDateTime>
 #include <QHash>
+#include <QList>
 #include <QString>
 #include <QStringList>
 
@@ -11,6 +12,17 @@
 // never leaves the machine.
 class Learning {
 public:
+    // A command as it was run: the ids of its subjects, its action, and its
+    // target's id, if it had an item for one.
+    struct Sentence {
+        QStringList subjects;
+        QString action;
+        QString target;
+        bool operator==(const Sentence &other) const {
+            return subjects == other.subjects && action == other.action && target == other.target;
+        }
+    };
+
     // An empty path keeps everything in memory, for tests.
     explicit Learning(const QString &path = QString());
 
@@ -18,6 +30,8 @@ public:
     void recordChoice(const QString &query, const QString &itemId, const QDateTime &when = QDateTime::currentDateTime());
     // The user ran `actionId` on an item of this kind ("App", "File", …).
     void recordAction(const QString &kind, const QString &actionId);
+    // The user ran this command. One already there moves to the front.
+    void recordSentence(const Sentence &sentence);
 
     // How strongly earlier choices say that `query` means `itemId`. A choice
     // made with exactly this query counts in full; one made with a shorter
@@ -31,6 +45,8 @@ public:
     QString preferredAction(const QString &kind) const;
     // The most used items, most used first.
     QStringList favorites(int limit, const QDateTime &now = QDateTime::currentDateTime()) const;
+    // The commands run lately, the last one first.
+    QList<Sentence> sentences() const { return m_sentences; }
 
     void clear();
 
@@ -47,4 +63,5 @@ private:
     QHash<QString, QHash<QString, Use>> m_queries; // query -> item -> use
     QHash<QString, Use> m_items;
     QHash<QString, QString> m_actions;
+    QList<Sentence> m_sentences;
 };

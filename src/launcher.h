@@ -149,6 +149,9 @@ signals:
 
 private:
     int alternativeRow() const;
+    // Brings back the command run `steps` commands ago, counting from the
+    // last; false when there is no such command left to bring back.
+    bool recall(int steps, int direction);
     using Row = ResultsModel::Row;
 
     // One step into a folder or a source, and what to go back to.
@@ -213,6 +216,7 @@ private:
     QStringList m_trail;               // the groups entered to get here
     QList<Row> m_comboRows;
     int m_comboIndex = 0;
+    int m_recalled = -1; // how far back ↑ has gone, or -1
 
     bool m_shown = false;
     bool m_revealed = true;

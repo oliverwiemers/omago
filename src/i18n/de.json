@@ -123,12 +123,14 @@
   "Read the sources again": "Quellen neu einlesen",
   "Reading the sources again": "Quellen werden neu eingelesen",
   "Reasonable Size": "Angemessene Größe",
+  "Recent %1 of %2": "Zuletzt %1 von %2",
   "Repeat the last action": "Letzte Aktion wiederholen",
   "Rescan Sources": "Quellen neu einlesen",
   "Resolve": "Auflösen",
   "Restore": "Wiederherstellen",
   "Right Half": "Rechte Hälfte",
   "Run": "Ausführen",
+  "Run the result in that place": "Treffer an dieser Stelle ausführen",
   "Run the second action": "Zweite Aktion ausführen",
   "Run with Input…": "Mit Eingabe ausführen…",
   "Run, or go on to the target": "Ausführen oder weiter zum Ziel",
@@ -174,6 +176,7 @@
   "What was copied last": "Was zuletzt kopiert wurde",
   "Window Layout": "Fensteranordnung",
   "Window Layouts": "Fensteranordnungen",
+  "With nothing typed, the commands run lately": "Ohne Eingabe: die zuletzt ausgeführten Befehle",
   "aLtErNaTiNg cAsE": "aBwEcHsElNd gRoSs uNd kLeIn",
   "lowercase": "kleinbuchstaben"
 }

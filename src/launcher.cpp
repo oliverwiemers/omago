@@ -179,6 +179,8 @@ QString Launcher::status() const { return m_status.isEmpty() ? m_configError : m
 QString Launcher::crumbs() const {
     if (m_combo)
         return m_trail.join(" › ");
+    if (m_recalled >= 0)
+        return tr("Recent %1 of %2").arg(m_recalled + 1).arg(m_learning->sentences().size());
     const Slot &slot = m_panes[m_pane];
     if (slot.frames.isEmpty())
         return {};
@@ -240,6 +242,30 @@ bool Launcher::key(int key, int modifiers, const QString &text) {
         m_status.clear();
         m_failed = false;
         emit changed();
+    }
+
+    // ↑ with nothing typed brings back the commands run lately, as a shell
+    // does; ↓ goes the other way, and any other key keeps what is there.
+    const int recalled = m_recalled;
+    m_recalled = -1;
+    if ((key == Qt::Key_Up || key == Qt::Key_Down) && !control && !alt && !m_combo) {
+        const bool fresh = m_pane == Subject && !typing && slot.query.isEmpty() && !slot.held && slot.frames.isEmpty() &&
+                           m_staged.isEmpty() && slot.index <= 0;
+        if (recalled >= 0) {
+            if (key == Qt::Key_Up) {
+                if (!recall(recalled + 1, 1))
+                    m_recalled = recalled;
+            } else if (!recall(recalled - 1, -1)) {
+                // Past the newest: back to an empty launcher.
+                reset();
+                refreshSubjects();
+                publish();
+                emit textReset();
+            }
+            return true;
+        }
+        if (fresh && key == Qt::Key_Up && recall(0, 1))
+            return true;
     }
 
     switch (key) {
@@ -325,6 +351,12 @@ bool Launcher::key(int key, int modifiers, const QString &text) {
             repeatLast();
             return true;
         }
+        // Alt+1 to Alt+9 run the result in that place in the list, as a
+        // click on it does. Ctrl and a number is already the modes'.
+        if (!control && key >= Qt::Key_1 && key <= Qt::Key_9) {
+            activate(key - Qt::Key_1);
+            return true;
+        }
         return false;
     }
     if (typing || text.isEmpty() || !text.at(0).isPrint())
@@ -334,6 +366,7 @@ bool Launcher::key(int key, int modifiers, const QString &text) {
 }
 
 void Launcher::type(const QString &typed) {
+    m_recalled = -1;
     for (const QChar c : typed) {
         if (m_combo) {
             comboKey(QString(c));
@@ -408,6 +441,7 @@ void Launcher::type(const QString &typed) {
 }
 
 void Launcher::setText(const QString &text) {
+    m_recalled = -1;
     Slot &slot = m_panes[m_pane];
     if (!slot.editing || slot.text == text)
         return;
@@ -757,6 +791,19 @@ void Launcher::finished(const Action &action, const QList<Item> &items, const It
         if (action.id != "browse" && action.id != "resolve") {
             m_lastAction = action.id;
             m_lastTarget = target;
+            // The command, for ↑ to bring back. Text typed for a target is
+            // left out: it may be anything, and is quickly typed again.
+            const bool kept = std::all_of(items.begin(), items.end(), learnable);
+            const bool aimed = !target.isValid() || learnable(target) || action.target == Action::TextInput;
+            if (kept && aimed) {
+                Learning::Sentence sentence;
+                for (const Item &item : items)
+                    sentence.subjects << item.id;
+                sentence.action = action.id;
+                if (learnable(target))
+                    sentence.target = target.id;
+                m_learning->recordSentence(sentence);
+            }
         }
     }
     if (outcome.enter) {
@@ -802,6 +849,7 @@ void Launcher::hold(const QList<Item> &items) {
     for (Slot &slot : m_panes)
         slot = Slot();
     m_combo = false;
+    m_recalled = -1;
     m_pane = Subject;
     m_staged = items.mid(0, items.size() - 1);
     Slot &slot = m_panes[Subject];
@@ -912,6 +960,7 @@ void Launcher::reset() {
     m_failed = false;
     m_largeType.clear();
     m_busy = false;
+    m_recalled = -1;
     m_reveal.stop();
     m_revealed = m_config.resultsDelay <= 0;
 }
@@ -1308,6 +1357,52 @@ QString Launcher::prepare(const QString &subject, const QString &action, const Q
         return tr("%1 takes no target").arg(chosen->title);
     }
     return {};
+}
+
+bool Launcher::recall(int steps, int direction) {
+    const QList<Learning::Sentence> sentences = m_learning->sentences();
+    // One whose file has gone, or whose action no longer fits, is passed by.
+    for (; steps >= 0 && steps < sentences.size(); steps += direction) {
+        const Learning::Sentence &sentence = sentences[steps];
+        QList<Item> items;
+        for (const QString &id : sentence.subjects) {
+            const Item item = resolve(id);
+            if (!item.isValid())
+                break;
+            items << item;
+        }
+        if (items.size() != sentence.subjects.size())
+            continue;
+        const Item aim = sentence.target.isEmpty() ? Item() : resolve(sentence.target);
+        if (!sentence.target.isEmpty() && !aim.isValid())
+            continue;
+        Action chosen;
+        for (const Action &fit : m_actions->available(items))
+            if (fit.id == sentence.action)
+                chosen = fit;
+        if (!chosen.isValid() || (aim.isValid() && !chosen.accepts.contains(aim.kind)))
+            continue;
+
+        hold(items);
+        Slot &verbs = m_panes[Verb];
+        for (int i = 0; i < verbs.rows.size(); ++i)
+            if (verbs.rows[i].action.id == chosen.id)
+                verbs.index = i;
+        m_panes[Target] = Slot();
+        refreshTarget();
+        m_pane = chosen.target == Action::None ? Verb : Target;
+        if (aim.isValid()) {
+            Slot &slot = m_panes[Target];
+            slot.rows = {row(aim)};
+            slot.held = true;
+            slot.index = 0;
+        }
+        m_recalled = steps;
+        publish();
+        emit textReset();
+        return true;
+    }
+    return false;
 }
 
 QString Launcher::stage(const QString &subject, const QString &action, const QString &target) {

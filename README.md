@@ -16,7 +16,7 @@ The window has a slot for each part of the sentence:
 2. **Action.** Tab moves on to what can be done with the subject, with the usual action already chosen. Type to pick another: `ow` for Open With…, `tr` for Move to Trash.
 3. **Target.** Actions that end in `…` take one more thing: the app to open a file with, the folder to move it to, the text to send to a search.
 
-Return runs the sentence from any slot, and Ctrl+Return runs the second action instead: Open New Window rather than switching to the one open, Copy rather than Open for a file. The footer says what each would do. What you pick for a few letters is remembered, so the next time those letters put it first, and an action you prefer for an item becomes its default.
+Return runs the sentence from any slot, and Ctrl+Return runs the second action instead: Open New Window rather than switching to the one open, Copy rather than Open for a file. The footer says what each would do. With nothing typed, ↑ brings back the commands run lately, one per press, as a shell does; ↓ goes the other way. What you pick for a few letters is remembered, so the next time those letters put it first, and an action you prefer for an item becomes its default.
 
 Some things to try:
 
@@ -67,6 +67,8 @@ Some things to try:
 | Ctrl+Return | Run the second action |
 | Tab / Shift+Tab | Next / previous part of the command |
 | ↑ ↓, Page Up / Page Down | Move in the list |
+| ↑ with nothing typed | The commands run lately, the last one first |
+| Alt+1 … Alt+9 | Run the result in that place |
 | → ← | Into a folder or source, and back |
 | `,` | Add another subject |
 | `.` | Type text or a calculation |
@@ -199,7 +201,7 @@ Scripts written for Tuna (`@tuna.name` and the rest) are read the same way. So a
 
 Omarchy with Hyprland. At run time Bonito uses what Omarchy already has: `uwsm-app` to start apps, `hyprctl` for windows, `omarchy` for themes, `wl-clipboard` and `wtype` to copy and paste, `gio` for the trash, and `xdg-open`.
 
-What Bonito learns is kept in `~/.local/state/bonito/learning.json`; delete it to start over. Nothing leaves the machine except the web address you choose to open.
+What Bonito learns, the last fifty commands for ↑ among it, is kept in `~/.local/state/bonito/learning.json`; delete it to start over. Text you type for a command, such as a search, is not kept. Nothing leaves the machine except the web address you choose to open.
 
 ## Build
 
@@ -223,8 +225,8 @@ To see the window without touching your own desktop, `omarchy agent look app -- 
 
 Ideas, roughly in the order they would be useful:
 
-- ↑ on an empty query for the sentences run lately, and moving a window to another workspace or monitor.
-- Ctrl+1–9 to run the first nine results, and a web-search fallback when nothing matches.
+- Moving a window to another workspace or monitor.
+- A web-search fallback when nothing matches.
 - Snippets with placeholders, and a file search that goes beyond the indexed folders.
 - `bonito doctor` and a setup command that prints the binding to add.
 - A package in the Omarchy Package Repository.

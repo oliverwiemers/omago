@@ -131,6 +131,99 @@ private slots:
         QCOMPARE(bench.launcher.pane(), 2);
     }
 
+    void upBringsBackTheCommandsRunLately() {
+        Bench bench;
+        QVERIFY(bench.open());
+        // Nothing run yet: ↑ has nothing to bring back.
+        bench.press(Qt::Key_Up);
+        QCOMPARE(bench.launcher.crumbs(), QString());
+
+        bench.launcher.type("fire");
+        bench.press(Qt::Key_Return, Qt::ControlModifier);
+        bench.launcher.summon();
+        bench.launcher.type("notes");
+        bench.press(Qt::Key_Tab);
+        bench.launcher.type("open w");
+        bench.press(Qt::Key_Return);
+        bench.launcher.type("edit");
+        bench.press(Qt::Key_Return);
+        bench.launcher.summon();
+        bench.launcher.type("wikipedia");
+        bench.press(Qt::Key_Return);
+        bench.launcher.type("secret plans");
+        bench.press(Qt::Key_Return);
+        const int runs = bench.platform().started.size();
+
+        // The last one first. What was typed for the search is not kept.
+        bench.launcher.summon();
+        bench.press(Qt::Key_Up);
+        QCOMPARE(bench.picked(), QString("link:Wikipedia"));
+        QCOMPARE(bench.launcher.action().id, QString("open-link"));
+        QCOMPARE(bench.launcher.pane(), 2);
+        QCOMPARE(bench.pane(2).value("text").toString(), QString());
+        QCOMPARE(bench.launcher.crumbs(), QString("Recent 1 of 3"));
+
+        bench.press(Qt::Key_Up);
+        QCOMPARE(bench.picked(), "file:" + bench.desk.path("Documents/notes.md"));
+        QCOMPARE(bench.launcher.action().id, QString("open-with"));
+        QCOMPARE(bench.picked(2), QString("app:editor"));
+
+        bench.press(Qt::Key_Up);
+        QCOMPARE(bench.picked(), QString("app:firefox"));
+        QCOMPARE(bench.launcher.action().id, QString("open-new"));
+        // The oldest stays.
+        bench.press(Qt::Key_Up);
+        QCOMPARE(bench.picked(), QString("app:firefox"));
+        QCOMPARE(bench.launcher.crumbs(), QString("Recent 3 of 3"));
+
+        // ↓ comes back, and past the newest the launcher is empty again.
+        bench.press(Qt::Key_Down);
+        QCOMPARE(bench.picked(), "file:" + bench.desk.path("Documents/notes.md"));
+        bench.press(Qt::Key_Down);
+        bench.press(Qt::Key_Down);
+        QCOMPARE(bench.launcher.crumbs(), QString());
+        QCOMPARE(bench.pane(0).value("query").toString(), QString());
+
+        // Return runs the one brought back.
+        bench.press(Qt::Key_Up);
+        bench.press(Qt::Key_Up);
+        bench.press(Qt::Key_Return);
+        QCOMPARE(bench.platform().started.size(), runs + 1);
+        QCOMPARE(bench.platform().last("uwsm-app").arguments, QStringList({"--", "editor.desktop", bench.desk.path("Documents/notes.md")}));
+
+        // Once something is typed, the arrows are the list's again.
+        bench.launcher.summon();
+        bench.launcher.type("f");
+        bench.press(Qt::Key_Up);
+        QCOMPARE(bench.launcher.crumbs(), QString());
+    }
+
+    void altAndANumberRunsTheResultInThatPlace() {
+        Bench bench;
+        QVERIFY(bench.open());
+        bench.launcher.type("notes");
+        bench.press(Qt::Key_Tab);
+        const QStringList actions = bench.titles();
+        QCOMPARE(actions.value(2), QString("Open With…"));
+        // The third action, which wants a target.
+        bench.press(Qt::Key_3, Qt::AltModifier);
+        QCOMPARE(bench.launcher.action().id, QString("open-with"));
+        QCOMPARE(bench.launcher.pane(), 2);
+        const int editor = bench.titles().indexOf("Editor");
+        QVERIFY(editor >= 0);
+        bench.press(Qt::Key_1 + editor, Qt::AltModifier);
+        QCOMPARE(bench.platform().last("uwsm-app").arguments, QStringList({"--", "editor.desktop", bench.desk.path("Documents/notes.md")}));
+        QVERIFY(!bench.launcher.shown());
+
+        // A place the list doesn't reach does nothing.
+        bench.launcher.summon();
+        bench.launcher.type("notes");
+        const int runs = bench.platform().started.size() + bench.platform().ran.size();
+        bench.press(Qt::Key_9, Qt::AltModifier);
+        QVERIFY(bench.launcher.shown());
+        QCOMPARE(bench.platform().started.size() + bench.platform().ran.size(), runs);
+    }
+
     void windowLayoutsWaitForAFewLettersAndGiveWay() {
         Bench bench;
         QVERIFY(bench.open());

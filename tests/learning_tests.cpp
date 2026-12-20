@@ -267,6 +267,40 @@ private slots:
         QCOMPARE(second.preferredAction("App"), QString("reveal"));
     }
 
+    void theCommandsRunLatelyAreKeptLastFirst() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString path = dir.filePath("learning.json");
+
+        Learning learning(path);
+        learning.recordSentence({{"app:firefox"}, "open-new", {}});
+        learning.recordSentence({{"file:/notes.md", "file:/budget.ods"}, "move-to", "file:/Documents"});
+        learning.recordSentence({{"link:Wikipedia"}, "open-link", {}});
+        // Running one again brings it to the front rather than repeating it.
+        learning.recordSentence({{"app:firefox"}, "open-new", {}});
+        // Half a command is no command.
+        learning.recordSentence({{}, "open", {}});
+        learning.recordSentence({{"app:firefox"}, {}, {}});
+
+        const QList<Learning::Sentence> kept = Learning(path).sentences();
+        QCOMPARE(kept.size(), 3);
+        QCOMPARE(kept[0].subjects, QStringList({"app:firefox"}));
+        QCOMPARE(kept[0].action, QString("open-new"));
+        QCOMPARE(kept[1].subjects, QStringList({"link:Wikipedia"}));
+        QCOMPARE(kept[2].subjects, QStringList({"file:/notes.md", "file:/budget.ods"}));
+        QCOMPARE(kept[2].action, QString("move-to"));
+        QCOMPARE(kept[2].target, QString("file:/Documents"));
+
+        // Fifty is enough to step through.
+        for (int i = 0; i < 60; ++i)
+            learning.recordSentence({{QString("app:%1").arg(i)}, "open", {}});
+        QCOMPARE(learning.sentences().size(), 50);
+        QCOMPARE(learning.sentences().constFirst().subjects, QStringList({"app:59"}));
+
+        learning.clear();
+        QVERIFY(Learning(path).sentences().isEmpty());
+    }
+
     void aMissingFileStartsEmptyAndIsNotMade() {
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
