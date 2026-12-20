@@ -168,6 +168,9 @@ private:
         bool editing = false;
         // The rows were put here, not searched for, and stay until typing.
         bool held = false;
+        // Nothing was found, and the rows are the Smart Links offering to
+        // search for it instead.
+        bool fallback = false;
         QList<Row> rows;
         int index = 0;
         QList<Frame> frames;

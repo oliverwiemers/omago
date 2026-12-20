@@ -314,6 +314,43 @@ private slots:
         QVERIFY(!bench.launcher.shown());
     }
 
+    void whatFindsNothingIsSearchedForOnTheWeb() {
+        Bench bench;
+        QVERIFY(bench.open());
+        bench.launcher.type("qwzx plover");
+        QCOMPARE(bench.picked(), QString("link:DuckDuckGo"));
+        QVERIFY(bench.titles().contains("Wikipedia"));
+        QCOMPARE(bench.model()->data(bench.model()->index(0, 0), ResultsModel::Subtitle).toString(), QString("Search for “qwzx plover”"));
+        // One Return: the text is already there.
+        bench.press(Qt::Key_Return);
+        QCOMPARE(bench.platform().last("xdg-open").arguments, QStringList({"https://duckduckgo.com/?q=qwzx%20plover"}));
+        QVERIFY(!bench.launcher.shown());
+
+        // The search used most comes first next time.
+        for (int time = 0; time < 2; ++time) {
+            bench.launcher.summon();
+            bench.launcher.type("qwzx plover");
+            bench.launcher.activate(bench.titles().indexOf("Wikipedia"));
+            QVERIFY(bench.platform().last("xdg-open").arguments.value(0).contains("wikipedia"));
+        }
+        bench.launcher.summon();
+        bench.launcher.type("plover qwzx");
+        QCOMPARE(bench.picked(), QString("link:Wikipedia"));
+
+        // Tab still lets the text be changed first.
+        bench.press(Qt::Key_Tab);
+        bench.press(Qt::Key_Tab);
+        QCOMPARE(bench.launcher.pane(), 2);
+        QCOMPARE(bench.pane(2).value("text").toString(), QString("plover qwzx"));
+
+        // Without Smart Links nothing is offered.
+        bench.desk.config.sources["links"] = Config::Off;
+        bench.reconfigure();
+        bench.launcher.summon();
+        bench.launcher.type("qwzx plover");
+        QVERIFY(bench.titles().isEmpty());
+    }
+
     void aCommaCollectsSeveralSubjects() {
         Bench bench;
         QVERIFY(bench.open());
@@ -417,12 +454,17 @@ private slots:
 
     void aSearchWithoutResultsCanTurnIntoText() {
         Bench bench;
+        // Without Smart Links to offer a search, nothing is nothing.
+        bench.desk.config.sources["links"] = Config::Off;
+        bench.reconfigure();
         QVERIFY(bench.open());
         bench.launcher.type("zzqx");
         QCOMPARE(bench.launcher.mode(), QString("fuzzy"));
         QVERIFY(bench.launcher.subjects().isEmpty());
         QCOMPARE(bench.pane(0).value("placeholder").toString(), QString("No matches"));
 
+        // Text Mode, asked for, wins over the searches.
+        bench.desk.config.sources.remove("links");
         bench.desk.config.textWhenNoResults = true;
         bench.reconfigure();
         bench.launcher.summon();

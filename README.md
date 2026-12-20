@@ -31,6 +31,7 @@ Some things to try:
 | `nord` | Return | Omarchy switches to the Nord theme |
 | `.` `{"a":1}` | Tab `json` Return | The JSON comes back indented, ready to copy |
 | `wiki` | Return, type `bonito`, Return | A Smart Link searches the web with what you typed |
+| `bonito fish recipes` | Return | Nothing has that name, so the Smart Links offer to search for it; the one you use most comes first |
 | `down` | → | Steps into the folder; ← steps back out |
 | `report` `,` `budget` | Tab `mt` Tab `doc` Return | Both files move to the folder: the comma collects several subjects |
 | `.` `Gate B14` | Tab `lar` Return | Shows the text across the screen in large type |
@@ -134,7 +135,7 @@ typing_timeout = 2.5         # seconds of pause after which typing starts over; 
 navigation = "arrows"        # "arrows", "emacs" (Ctrl+N/P/F/B) or "vim" (Ctrl+J/K/L/H)
 backspace = "clear"          # "clear" or "delete"
 space = "normal"             # "normal", "text" or "target"
-text_when_no_results = false # go to Text Mode when nothing matches
+text_when_no_results = false # go to Text Mode when nothing matches, rather than offer a web search
 max_results = 60
 
 [sources]                    # "search", "browse" (only by stepping into it) or "off"
@@ -226,7 +227,6 @@ To see the window without touching your own desktop, `omarchy agent look app -- 
 Ideas, roughly in the order they would be useful:
 
 - Moving a window to another workspace or monitor.
-- A web-search fallback when nothing matches.
 - Snippets with placeholders, and a file search that goes beyond the indexed folders.
 - `bonito doctor` and a setup command that prints the binding to add.
 - A package in the Omarchy Package Repository.

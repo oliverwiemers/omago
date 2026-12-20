@@ -427,7 +427,7 @@ void Launcher::type(const QString &typed) {
             // What finds nothing and starts with a digit is most likely
             // something to work out: "5 km in mi".
             const bool sum = slot.query.at(0).isDigit() && slot.query.size() > 1;
-            if (slot.rows.isEmpty() && slot.frames.isEmpty() && (m_config.textWhenNoResults || sum)) {
+            if ((slot.rows.isEmpty() || slot.fallback) && slot.frames.isEmpty() && (m_config.textWhenNoResults || sum)) {
                 startText(slot.query);
                 continue;
             }
@@ -690,7 +690,10 @@ void Launcher::commit() {
         fail(tr("Nothing can be done with this"));
         return;
     }
-    if (verb.target != Action::None && m_pane != Target) {
+    // The text a search was offered with is there already, so Return runs it.
+    const bool given = verb.target == Action::TextInput && !current(Subject).extra.value("input").toString().isEmpty() &&
+                       !m_panes[Target].text.trimmed().isEmpty();
+    if (verb.target != Action::None && m_pane != Target && !given) {
         focusPane(Target);
         return;
     }
@@ -1120,6 +1123,7 @@ QList<Item> Launcher::targetPool(const Action &action) const {
 
 void Launcher::refreshSubjects() {
     Slot &slot = m_panes[Subject];
+    slot.fallback = false;
     auto listed = [](const QList<Item> &items) {
         QList<Row> rows;
         for (int i = 0; i < items.size() && i < BrowseLimit; ++i)
@@ -1140,6 +1144,22 @@ void Launcher::refreshSubjects() {
         slot.index = -1;
     } else {
         slot.rows = ranked(slot.query, m_catalogs->searchable(), true);
+        if (slot.rows.isEmpty() && m_config.reach("links") != Config::Off) {
+            // Nothing by that name: search the web for it. The search used
+            // most comes first.
+            QList<Item> links = m_catalogs->items("links");
+            const QDateTime now = QDateTime::currentDateTime();
+            std::stable_sort(links.begin(), links.end(), [&](const Item &a, const Item &b) {
+                return m_learning->usageBoost(a.id, now) > m_learning->usageBoost(b.id, now);
+            });
+            for (Item link : links) {
+                link.extra["input"] = slot.query;
+                Row found = row(link);
+                found.subtitle = tr("Search for “%1”").arg(slot.query);
+                slot.rows << found;
+            }
+            slot.fallback = !slot.rows.isEmpty();
+        }
     }
     if (slot.index >= 0 || slot.editing || slot.held || !slot.frames.isEmpty() || !slot.query.isEmpty())
         slot.index = qBound(0, slot.index, qMax(0, int(slot.rows.size()) - 1));
@@ -1191,6 +1211,10 @@ void Launcher::refreshTarget() {
     Slot &slot = m_panes[Target];
     const Action verb = action();
     slot.editing = verb.target == Action::TextInput;
+    // A search offered for what was typed searches for just that.
+    const QString input = current(Subject).extra.value("input").toString();
+    if (slot.editing && slot.text.isEmpty() && !input.isEmpty())
+        slot.text = input;
     if (verb.target != Action::ItemTarget) {
         slot.rows.clear();
         slot.index = 0;

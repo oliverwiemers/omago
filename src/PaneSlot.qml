@@ -95,6 +95,15 @@ Rectangle {
                             editor.cursorPosition = editor.length
                         }
                     }
+                    // A slot not being typed in shows the text the launcher
+                    // put there, such as what a search was offered for.
+                    function onChanged() {
+                        const text = launcher.panes[slot.number].text
+                        if (!slot.focused && editor.text !== text) {
+                            editor.text = text
+                            editor.cursorPosition = editor.length
+                        }
+                    }
                 }
             }
 
