@@ -127,6 +127,10 @@ ApplicationWindow {
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
                     highlightMoveDuration: 0
+                    // No rows are made ahead of the visible ones: the list is
+                    // replaced on every keystroke, and Qt logs a warning for
+                    // each row it was still making when its model went away.
+                    cacheBuffer: 0
                     model: launcher.results
                     currentIndex: launcher.index
 

@@ -177,7 +177,8 @@ private:
     static Row row(const Item &item);
     void hold(const QList<Item> &items);
     void select(int pane, const QString &id);
-    void startText(const QString &text);
+    // By value: the text is often the very query that starting over clears.
+    void startText(QString text);
     void stopText();
     void fail(const QString &message);
     void perform(const Action &action, const QList<Item> &items, const Item &target, bool learn);

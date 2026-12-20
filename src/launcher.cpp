@@ -412,7 +412,7 @@ void Launcher::setText(const QString &text) {
     publish();
 }
 
-void Launcher::startText(const QString &text) {
+void Launcher::startText(QString text) {
     Slot &slot = m_panes[Subject];
     slot = Slot();
     slot.editing = true;

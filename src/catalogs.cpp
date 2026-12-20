@@ -90,8 +90,11 @@ void Catalogs::refresh() {
 }
 
 void Catalogs::scanApplications() {
-    set("applications",
-        Sources::applications(m_paths.dataDirectories, Sources::hides(read(m_paths.hides)), m_language));
+    // Bonito leaves itself out: picked from its own list it would only put
+    // itself away and come straight back.
+    QStringList hidden = Sources::hides(read(m_paths.hides));
+    hidden << "bonito";
+    set("applications", Sources::applications(m_paths.dataDirectories, hidden, m_language));
 }
 
 void Catalogs::scanFiles() {

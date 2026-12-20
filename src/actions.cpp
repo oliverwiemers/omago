@@ -370,9 +370,11 @@ void Actions::perform(const Action &action, const QList<Item> &subjects, const I
                                     } else if (exitCode != 0 || text.trimmed().isEmpty()) {
                                         result.error = selection ? QObject::tr("Nothing is selected") : QObject::tr("The clipboard holds no text");
                                     } else {
-                                        // A selected path is the file it names.
-                                        const Item file = text.contains('\n') ? Item() : Sources::path(text.trimmed());
-                                        result.subjects = {file.isValid() && text.trimmed().startsWith('/') ? file : Item::text(text)};
+                                        // A selected path is the file it names. A line picked
+                                        // with a triple click brings its line end along.
+                                        const QString line = text.trimmed();
+                                        const Item file = line.contains('\n') || !line.startsWith('/') ? Item() : Sources::path(line);
+                                        result.subjects = {file.isValid() ? file : Item::text(text)};
                                     }
                                     done(result);
                                 });

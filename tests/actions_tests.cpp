@@ -1,0 +1,504 @@
+#include <QFile>
+#include <QtTest>
+
+#include "actions.h"
+#include "config.h"
+#include "desk.h"
+
+// What each action asks of the desktop. Nothing here starts a program: the
+// platform is the fake one, and the tests read what it was asked to do.
+class ActionsTests : public QObject {
+    Q_OBJECT
+
+private:
+    // A desk with its sources read, and the actions on top of it.
+    struct Bench {
+        Desk desk;
+        Catalogs catalogs;
+        Actions actions;
+
+        Bench() : catalogs(&desk.platform, desk.paths), actions(&desk.platform, &catalogs, desk.directory.path() + "/config/config.toml") {
+            catalogs.setConfig(desk.config);
+        }
+
+        // The fake platform answers at once, so the outcome is there on return.
+        Outcome perform(const QString &id, const QList<Item> &subjects, const Item &target = Item()) {
+            Outcome outcome;
+            outcome.error = "the action never answered";
+            actions.perform(actions.byId(id), subjects, target, [&](const Outcome &result) { outcome = result; });
+            return outcome;
+        }
+
+        QStringList offered(const QList<Item> &subjects) const {
+            QStringList ids;
+            for (const Action &action : actions.available(subjects))
+                ids << action.id;
+            return ids;
+        }
+
+        Item app(const QString &id) const { return catalogs.find("app:" + id); }
+    };
+
+    static Item link(const QString &url) {
+        Item item;
+        item.kind = Item::Link;
+        item.id = "link:Search";
+        item.title = "Search";
+        item.value = url;
+        item.source = "links";
+        return item;
+    }
+
+    static Item window(const QString &address) {
+        Item item;
+        item.kind = Item::Window;
+        item.id = "window:" + address;
+        item.title = "A window";
+        item.value = address;
+        item.source = "windows";
+        return item;
+    }
+
+private slots:
+    void theFirstActionIsWhatReturnDoes_data() {
+        QTest::addColumn<QString>("id");
+        QTest::addColumn<QString>("action");
+        QTest::newRow("an app is opened") << "app:firefox" << "open";
+        QTest::newRow("a file is opened") << "file:Documents/notes.md" << "open";
+        QTest::newRow("a folder is opened") << "file:Documents" << "open";
+        QTest::newRow("text is copied") << "text:hello" << "copy";
+        QTest::newRow("an address is opened") << "url:https://example.com" << "open";
+        QTest::newRow("a Smart Link asks for text") << "link:Wikipedia" << "open-link";
+        QTest::newRow("an emoji is pasted") << "emoji:🐟" << "paste";
+        QTest::newRow("a clipboard entry is pasted") << "clip:0" << "paste";
+        QTest::newRow("the selection is resolved") << "meta:selection" << "resolve";
+        QTest::newRow("a command is run") << "bonito:rescan" << "run";
+        QTest::newRow("a source is entered") << "catalog:emoji" << "browse";
+    }
+
+    void theFirstActionIsWhatReturnDoes() {
+        QFETCH(QString, id);
+        QFETCH(QString, action);
+        Bench bench;
+        const Item item = id.startsWith("file:") ? bench.desk.file(id.mid(5)) : bench.catalogs.find(id);
+        QVERIFY2(item.isValid(), qPrintable(id));
+        QCOMPARE(bench.offered({item}).value(0), action);
+    }
+
+    void aWindowIsSwitchedToAndCanBeClosed() {
+        Bench bench;
+        QCOMPARE(bench.offered({window("0xabc")}), QStringList({"focus", "close"}));
+    }
+
+    void aScriptThatNeedsInputOnlyRunsWithIt() {
+        Bench bench;
+        const Item plain = Sources::script(bench.desk.script("plain.sh", ""));
+        const Item needy = Sources::script(bench.desk.script("needy.sh", "# @bonito.input arguments-required\n"));
+        const Item silent = Sources::script(bench.desk.script("silent.sh", "# @bonito.input none\n"));
+        QCOMPARE(bench.offered({plain}).mid(0, 2), QStringList({"run", "run-with-input"}));
+        QCOMPARE(bench.offered({needy}).value(0), QString("run-with-input"));
+        QVERIFY(!bench.offered({silent}).contains("run-with-input"));
+    }
+
+    void severalSubjectsAreOfferedWhatFitsThemAll() {
+        Bench bench;
+        const QStringList both = bench.offered({bench.desk.file("Documents/notes.md"), bench.app("firefox")});
+        QVERIFY(both.contains("open"));
+        QVERIFY(both.contains("copy-id"));
+        // Only files can be handed to an app, and only an app has a new window.
+        QVERIFY(!both.contains("open-with"));
+        QVERIFY(!both.contains("open-new"));
+        QVERIFY(bench.offered({}).isEmpty());
+    }
+
+    void anActionSaysWhatItsTargetMayBe() {
+        Bench bench;
+        QCOMPARE(bench.actions.byId("open").target, Action::None);
+        QCOMPARE(bench.actions.byId("open-link").target, Action::TextInput);
+        QCOMPARE(bench.actions.byId("open-with").target, Action::ItemTarget);
+        QCOMPARE(bench.actions.byId("open-with").accepts, QList<Item::Kind>({Item::App}));
+        QCOMPARE(bench.actions.byId("move-to").accepts, QList<Item::Kind>({Item::Folder}));
+        QVERIFY(!bench.actions.byId("no-such-action").isValid());
+    }
+
+    void aSmartLinkTakesTheTextPercentEncoded() {
+        QCOMPARE(Actions::filled("https://example.com/?q={{input}}", "fish & chips"), QString("https://example.com/?q=fish%20%26%20chips"));
+        QCOMPARE(Actions::filled("https://example.com/?q={{input|plusify}}", "fish & chips"),
+                 QString("https://example.com/?q=fish+%26+chips"));
+        QCOMPARE(Actions::filled("https://example.com/{{clipboard}}/{{input}}", "a", "b c"), QString("https://example.com/b%20c/a"));
+        QCOMPARE(Actions::filled("https://example.com/", "unused"), QString("https://example.com/"));
+    }
+
+    void textChangesCase() {
+        QCOMPARE(Actions::transformed("upper", "low tide"), QString("LOW TIDE"));
+        QCOMPARE(Actions::transformed("lower", "Low TIDE"), QString("low tide"));
+        QCOMPARE(Actions::transformed("title-case", "low TIDE at the harbour's edge"), QString("Low Tide At The Harbour's Edge"));
+        QCOMPARE(Actions::transformed("alternating", "low tide"), QString("lOw TiDe"));
+    }
+
+    void openStartsAnAppInItsOwnScope() {
+        Bench bench;
+        const Outcome outcome = bench.perform("open", {bench.app("firefox")});
+        QVERIFY2(outcome.error.isEmpty(), qPrintable(outcome.error));
+        QCOMPARE(bench.desk.platform.last("uwsm-app").arguments, QStringList({"--", "firefox.desktop"}));
+    }
+
+    void openSwitchesToAnAppThatIsAlreadyOpen() {
+        Bench bench;
+        bench.desk.platform.answers["hyprctl"] = {0, Desk::firefoxWindow(), QByteArray()};
+        bench.catalogs.refresh();
+        const Outcome outcome = bench.perform("open", {bench.app("firefox")});
+        QVERIFY(outcome.error.isEmpty());
+        // The window is focused once the launcher is off the screen.
+        QVERIFY(!bench.desk.platform.used("uwsm-app"));
+        bench.desk.platform.flush();
+        const Support::FakePlatform::Call focus = bench.desk.platform.last("hyprctl");
+        QCOMPARE(focus.arguments.value(0), QString("dispatch"));
+        QVERIFY2(focus.arguments.join(' ').contains("address:0xabc"), qPrintable(focus.arguments.join(' ')));
+        QVERIFY(!bench.desk.platform.used("uwsm-app"));
+    }
+
+    void openNewWindowStartsItEvenWhenItIsOpen() {
+        Bench bench;
+        bench.desk.platform.answers["hyprctl"] = {0, Desk::firefoxWindow(), QByteArray()};
+        bench.catalogs.refresh();
+        QVERIFY(bench.perform("open-new", {bench.app("firefox")}).error.isEmpty());
+        QCOMPARE(bench.desk.platform.last("uwsm-app").arguments, QStringList({"--", "firefox.desktop"}));
+    }
+
+    void openHandsFilesAndAddressesToTheirDefaultApp() {
+        Bench bench;
+        const Item notes = bench.desk.file("Documents/notes.md");
+        QVERIFY(bench.perform("open", {notes, bench.catalogs.find("url:https://example.com")}).error.isEmpty());
+        QCOMPARE(bench.desk.platform.started.size(), 2);
+        QCOMPARE(bench.desk.platform.started[0].arguments, QStringList({notes.value}));
+        QCOMPARE(bench.desk.platform.started[1].arguments, QStringList({"https://example.com"}));
+        QCOMPARE(bench.desk.platform.started[1].program, QString("xdg-open"));
+    }
+
+    void openWithHandsTheFilesToTheChosenApp() {
+        Bench bench;
+        const Item notes = bench.desk.file("Documents/notes.md");
+        const Item report = bench.desk.file("Documents/report.pdf");
+        QVERIFY(bench.perform("open-with", {notes, report}, bench.app("editor")).error.isEmpty());
+        QCOMPARE(bench.desk.platform.last("uwsm-app").arguments, QStringList({"--", "editor.desktop", notes.value, report.value}));
+    }
+
+    void openFileHandsTheChosenFileToTheApp() {
+        Bench bench;
+        const Item notes = bench.desk.file("Documents/notes.md");
+        QVERIFY(bench.perform("open-file", {bench.app("editor")}, notes).error.isEmpty());
+        QCOMPARE(bench.desk.platform.last("uwsm-app").arguments, QStringList({"--", "editor.desktop", notes.value}));
+    }
+
+    void aProgramThatIsNotInstalledIsNamed() {
+        Bench bench;
+        bench.desk.platform.missing << "uwsm-app" << "xdg-open";
+        QVERIFY(bench.perform("open", {bench.app("firefox")}).error.contains("uwsm-app"));
+        QVERIFY(bench.perform("open", {bench.desk.file("Documents/notes.md")}).error.contains("xdg-open"));
+    }
+
+    void copyPutsTextOnTheClipboardWithoutShowingItInTheProcessList() {
+        Bench bench;
+        QVERIFY(bench.perform("copy", {Item::text("first"), Item::text("second")}).error.isEmpty());
+        const Support::FakePlatform::Call copy = bench.desk.platform.last("wl-copy");
+        QCOMPARE(copy.input, QByteArray("first\nsecond"));
+        QVERIFY(copy.arguments.isEmpty());
+    }
+
+    void copiedFilesPasteAsFiles() {
+        Bench bench;
+        const Item notes = bench.desk.file("Documents/notes.md");
+        QVERIFY(bench.perform("copy", {notes}).error.isEmpty());
+        const Support::FakePlatform::Call copy = bench.desk.platform.last("wl-copy");
+        QCOMPARE(copy.arguments, QStringList({"--type", "text/uri-list"}));
+        QCOMPARE(copy.input, QUrl::fromLocalFile(notes.value).toEncoded());
+    }
+
+    void copyPathCopiesThePathAsText() {
+        Bench bench;
+        const Item notes = bench.desk.file("Documents/notes.md");
+        QVERIFY(bench.perform("copy-path", {notes}).error.isEmpty());
+        QCOMPARE(bench.desk.platform.last("wl-copy").input, notes.value.toUtf8());
+        QVERIFY(bench.desk.platform.last("wl-copy").arguments.isEmpty());
+    }
+
+    void pasteCopiesAndThenPressesShiftInsertInTheWindowBehind() {
+        Bench bench;
+        QVERIFY(bench.perform("paste", {bench.catalogs.find("emoji:🐟")}).error.isEmpty());
+        QCOMPARE(bench.desk.platform.last("wl-copy").input, QByteArray("🐟"));
+        // Not before the launcher has left the screen.
+        QVERIFY(!bench.desk.platform.used("wtype"));
+        bench.desk.platform.flush();
+        QCOMPARE(bench.desk.platform.last("wtype").arguments, QStringList({"-M", "shift", "-k", "Insert", "-m", "shift"}));
+    }
+
+    void anImageFromTheClipboardHistoryIsCopiedAsAnImage() {
+        Bench bench;
+        Item picture = bench.desk.file("Documents/report.pdf");
+        picture.extra["mime"] = "image/png";
+        picture.source = "clipboard";
+        QCOMPARE(bench.offered({picture}).value(0), QString("paste"));
+        QVERIFY(bench.perform("copy", {picture}).error.isEmpty());
+        QCOMPARE(bench.desk.platform.last("wl-copy").arguments, QStringList({"--type", "image/png"}));
+        QCOMPARE(bench.desk.platform.last("wl-copy").input, QByteArray("made up\n"));
+    }
+
+    void moveToAndCopyToPutTheFilesInTheFolder() {
+        Bench bench;
+        const Item notes = bench.desk.file("Documents/notes.md");
+        const Item projects = bench.desk.file("Projects");
+        QVERIFY(bench.perform("move-to", {notes}, projects).error.isEmpty());
+        QCOMPARE(bench.desk.platform.last("mv").arguments, QStringList({"--", notes.value, projects.value + "/"}));
+        QVERIFY(bench.perform("copy-to", {notes}, projects).error.isEmpty());
+        QCOMPARE(bench.desk.platform.last("cp").arguments, QStringList({"-a", "--", notes.value, projects.value + "/"}));
+    }
+
+    void movingNeverWritesOverWhatIsThere() {
+        Bench bench;
+        Support::write(bench.desk.path("Projects/notes.md"), "already here\n");
+        const Outcome outcome = bench.perform("move-to", {bench.desk.file("Documents/report.pdf"), bench.desk.file("Documents/notes.md")},
+                                              bench.desk.file("Projects"));
+        QVERIFY(outcome.error.contains("notes.md"));
+        // Not even the file that would have fitted has moved.
+        QVERIFY(!bench.desk.platform.used("mv"));
+    }
+
+    void aMoveThatFailsSaysWhy() {
+        Bench bench;
+        bench.desk.platform.answers["mv"] = {1, QByteArray(), "mv: some warning\nmv: cannot move: Permission denied\n"};
+        const Outcome outcome = bench.perform("move-to", {bench.desk.file("Documents/notes.md")}, bench.desk.file("Projects"));
+        QCOMPARE(outcome.error, QString("mv: cannot move: Permission denied"));
+    }
+
+    void trashGoesToTheTrashRatherThanAway() {
+        Bench bench;
+        const Item notes = bench.desk.file("Documents/notes.md");
+        QVERIFY(bench.perform("trash", {notes}).error.isEmpty());
+        QCOMPARE(bench.desk.platform.last("gio").arguments, QStringList({"trash", "--", notes.value}));
+        QVERIFY(QFile::exists(notes.value));
+
+        bench.desk.platform.missing << "gio";
+        QVERIFY(bench.perform("trash", {notes}).error.contains("gio"));
+    }
+
+    void showInFilesAsksTheFileManagerToSelectThem() {
+        Bench bench;
+        const Item notes = bench.desk.file("Documents/notes.md");
+        QVERIFY(bench.perform("reveal", {notes}).error.isEmpty());
+        const QStringList arguments = bench.desk.platform.last("gdbus").arguments;
+        QVERIFY(arguments.contains("org.freedesktop.FileManager1.ShowItems"));
+        QVERIFY(arguments.contains("['" + QString::fromLatin1(QUrl::fromLocalFile(notes.value).toEncoded()) + "']"));
+    }
+
+    void aTerminalOpensInTheFolder() {
+        Bench bench;
+        const Item documents = bench.desk.file("Documents");
+        QVERIFY(bench.offered({documents}).contains("terminal"));
+        QVERIFY(!bench.offered({bench.desk.file("Documents/notes.md")}).contains("terminal"));
+        QVERIFY(bench.perform("terminal", {documents}).error.isEmpty());
+        QCOMPARE(bench.desk.platform.last("omarchy-launch-terminal").arguments, QStringList({"--dir=" + documents.value}));
+    }
+
+    void aSmartLinkOpensWithTheTypedText() {
+        Bench bench;
+        QVERIFY(bench.perform("open-link", {link("https://example.com/?q={{input}}")}, Item::text("low tide")).error.isEmpty());
+        QCOMPARE(bench.desk.platform.last("xdg-open").arguments, QStringList({"https://example.com/?q=low%20tide"}));
+        // The clipboard is nobody's business unless the link asks for it.
+        QVERIFY(!bench.desk.platform.used("wl-paste"));
+    }
+
+    void aSmartLinkReadsTheClipboardWhenItAsksForIt() {
+        Bench bench;
+        bench.desk.platform.answers["wl-paste"] = {0, "from the clipboard", QByteArray()};
+        QVERIFY(bench.perform("open-link", {link("https://example.com/{{clipboard}}?q={{input}}")}, Item::text("x")).error.isEmpty());
+        QCOMPARE(bench.desk.platform.last("xdg-open").arguments, QStringList({"https://example.com/from%20the%20clipboard?q=x"}));
+    }
+
+    void textIsSentToASmartLink() {
+        Bench bench;
+        QVERIFY(bench.perform("send-to-link", {Item::text("low tide")}, link("https://example.com/?q={{input|plusify}}")).error.isEmpty());
+        QCOMPARE(bench.desk.platform.last("xdg-open").arguments, QStringList({"https://example.com/?q=low+tide"}));
+    }
+
+    void appendAddsALineToTheFile() {
+        Bench bench;
+        const Item notes = bench.desk.file("Documents/notes.md");
+        QVERIFY(bench.perform("append", {Item::text("buy salt")}, notes).error.isEmpty());
+        QCOMPARE(Support::read(notes.value), QByteArray("made up\nbuy salt\n"));
+
+        // A file that doesn't end in a new line gets one before the text.
+        Support::write(notes.value, "no new line");
+        QVERIFY(bench.perform("append", {Item::text("second")}, notes).error.isEmpty());
+        QCOMPARE(Support::read(notes.value), QByteArray("no new line\nsecond\n"));
+    }
+
+    void aScriptsTextBecomesTheNextSubject() {
+        Bench bench;
+        const QString path = bench.desk.script("shout.sh", "# @bonito.output text\n");
+        bench.desk.platform.answers[path] = {0, "LOW TIDE\n", QByteArray()};
+        const Outcome outcome = bench.perform("run-with-input", {Sources::script(path)}, Item::text("low tide"));
+        QVERIFY2(outcome.error.isEmpty(), qPrintable(outcome.error));
+        QCOMPARE(bench.desk.platform.last(path).arguments, QStringList({"low tide"}));
+        QCOMPARE(outcome.subjects.size(), 1);
+        QCOMPARE(outcome.subjects[0].kind, Item::Text);
+        QCOMPARE(outcome.subjects[0].value, QString("LOW TIDE"));
+    }
+
+    void aScriptsFilesBecomeTheNextSubjects() {
+        Bench bench;
+        const QString path = bench.desk.script("pick.sh", "# @bonito.output files\n");
+        const QString notes = bench.desk.path("Documents/notes.md");
+        bench.desk.platform.answers[path] = {0, (notes + "\n" + bench.desk.path("Documents") + "\n").toUtf8(), QByteArray()};
+        const Outcome outcome = bench.perform("run", {Sources::script(path)});
+        QCOMPARE(outcome.subjects.size(), 2);
+        QCOMPARE(outcome.subjects[0].kind, Item::File);
+        QCOMPARE(outcome.subjects[1].kind, Item::Folder);
+
+        // A path that isn't there is the script's mistake, and is said so.
+        bench.desk.platform.answers[path] = {0, (notes + "\n/no/such/file\n").toUtf8(), QByteArray()};
+        const Outcome wrong = bench.perform("run", {Sources::script(path)});
+        QVERIFY(wrong.error.contains("/no/such/file"));
+        QVERIFY(wrong.subjects.isEmpty());
+    }
+
+    void aScriptCanTakeItsInputOnStandardInput() {
+        Bench bench;
+        const QString path = bench.desk.script("count.sh", "# @bonito.input stdin\n");
+        QVERIFY(bench.perform("send-to-script", {Item::text("one"), Item::text("two")}, Sources::script(path)).error.isEmpty());
+        QCOMPARE(bench.desk.platform.last(path).input, QByteArray("one\ntwo"));
+        QVERIFY(bench.desk.platform.last(path).arguments.isEmpty());
+    }
+
+    void aScriptThatFailsSaysItsLastLine() {
+        Bench bench;
+        const QString path = bench.desk.script("broken.sh", "# @bonito.name Broken\n");
+        bench.desk.platform.answers[path] = {3, QByteArray(), "first line\nno such thing\n"};
+        QCOMPARE(bench.perform("run", {Sources::script(path)}).error, QString("Broken failed: no such thing"));
+    }
+
+    void aScriptThatIsNotMarkedExecutableRunsThroughItsInterpreter() {
+        Bench bench;
+        const QString path = bench.desk.script("plain.sh", "", false);
+        QVERIFY(bench.perform("run", {Sources::script(path)}).error.isEmpty());
+        QCOMPARE(bench.desk.platform.last("/bin/bash").arguments, QStringList({path}));
+    }
+
+    void aBackgroundScriptLetsTheLauncherGoAndReportsLater() {
+        Bench bench;
+        const QString path = bench.desk.script("slow.sh", "# @bonito.name Slow\n# @bonito.mode background\n");
+        bench.desk.platform.answers[path] = {1, QByteArray(), "it broke\n"};
+        const Outcome outcome = bench.perform("run", {Sources::script(path)});
+        // Nothing holds the launcher back, and the failure arrives as a notification.
+        QVERIFY(outcome.error.isEmpty());
+        QVERIFY(outcome.subjects.isEmpty());
+        QCOMPARE(bench.desk.platform.last("notify-send").arguments.mid(2), QStringList({"Slow failed", "it broke"}));
+    }
+
+    void theSelectionBecomesTextToGoOnWith() {
+        Bench bench;
+        bench.desk.platform.answers["wl-paste"] = {0, "selected words", QByteArray()};
+        const Outcome outcome = bench.perform("resolve", {bench.catalogs.find("meta:selection")});
+        QCOMPARE(bench.desk.platform.last("wl-paste").arguments, QStringList({"--primary", "--no-newline"}));
+        QCOMPARE(outcome.subjects.size(), 1);
+        QCOMPARE(outcome.subjects[0].value, QString("selected words"));
+
+        const Outcome clipboard = bench.perform("resolve", {bench.catalogs.find("meta:clipboard")});
+        QCOMPARE(bench.desk.platform.last("wl-paste").arguments, QStringList({"--no-newline"}));
+        QCOMPARE(clipboard.subjects.size(), 1);
+    }
+
+    void aSelectedPathIsTheFileItNames() {
+        Bench bench;
+        const QString notes = bench.desk.path("Documents/notes.md");
+        bench.desk.platform.answers["wl-paste"] = {0, notes.toUtf8() + "\n", QByteArray()};
+        const Outcome outcome = bench.perform("resolve", {bench.catalogs.find("meta:selection")});
+        QCOMPARE(outcome.subjects.size(), 1);
+        QCOMPARE(outcome.subjects[0].kind, Item::File);
+        QCOMPARE(outcome.subjects[0].value, notes);
+    }
+
+    void nothingSelectedIsSaidRatherThanStagedAsNothing() {
+        Bench bench;
+        bench.desk.platform.answers["wl-paste"] = {1, QByteArray(), "Nothing is copied\n"};
+        const Outcome nothing = bench.perform("resolve", {bench.catalogs.find("meta:selection")});
+        QVERIFY(!nothing.error.isEmpty());
+        QVERIFY(nothing.subjects.isEmpty());
+
+        bench.desk.platform.missing << "wl-paste";
+        QVERIFY(bench.perform("resolve", {bench.catalogs.find("meta:clipboard")}).error.contains("wl-paste"));
+    }
+
+    void theLastDownloadIsTheNewestFileThere() {
+        Bench bench;
+        const Outcome outcome = bench.perform("resolve", {bench.catalogs.find("meta:download")});
+        QCOMPARE(outcome.subjects.size(), 1);
+        QCOMPARE(outcome.subjects[0].title, QString("ticket.pdf"));
+
+        QVERIFY(QFile::remove(bench.desk.path("Downloads/ticket.pdf")));
+        QVERIFY(!bench.perform("resolve", {bench.catalogs.find("meta:download")}).error.isEmpty());
+    }
+
+    void windowsAreFocusedAndClosedThroughHyprland() {
+        Bench bench;
+        QVERIFY(bench.perform("focus", {window("0xabc")}).error.isEmpty());
+        bench.desk.platform.flush();
+        QVERIFY(bench.desk.platform.last("hyprctl").arguments.join(' ').contains("address:0xabc"));
+
+        QVERIFY(bench.perform("close", {window("0xdef")}).error.isEmpty());
+        QVERIFY(bench.desk.platform.last("hyprctl").arguments.join(' ').contains("address:0xdef"));
+    }
+
+    void largeTypeAndTheCasesHandBackWhatToShow() {
+        Bench bench;
+        QCOMPARE(bench.perform("large-type", {Item::text("42")}).largeType, QString("42"));
+        const Outcome upper = bench.perform("upper", {Item::text("low tide")});
+        QCOMPARE(upper.subjects.size(), 1);
+        QCOMPARE(upper.subjects[0].value, QString("LOW TIDE"));
+        QVERIFY(bench.desk.platform.started.isEmpty());
+        QVERIFY(bench.desk.platform.ran.size() <= 1); // only the window list the sources asked for
+    }
+
+    void commandsRunAsShellAndBonitosOwnAreHandedBack() {
+        Bench bench;
+        Item command;
+        command.kind = Item::Command;
+        command.id = "omarchy:system.lock";
+        command.value = "omarchy-system-lock";
+        QVERIFY(bench.perform("run", {command}).error.isEmpty());
+        QCOMPARE(bench.desk.platform.last("bash").arguments, QStringList({"-c", "omarchy-system-lock"}));
+
+        QCOMPARE(bench.perform("run", {bench.catalogs.find("bonito:rescan")}).internal, QString("rescan"));
+        QCOMPARE(bench.perform("run", {bench.catalogs.find("bonito:shortcuts")}).internal, QString("shortcuts"));
+        QCOMPARE(bench.perform("run", {bench.catalogs.find("bonito:quit")}).internal, QString("quit"));
+        QCOMPARE(bench.perform("browse", {bench.catalogs.find("catalog:emoji")}).enter, true);
+    }
+
+    void openingTheConfigurationWritesAStarterFileOnce() {
+        Bench bench;
+        const QString path = bench.desk.directory.path() + "/config/config.toml";
+        QVERIFY(!QFile::exists(path));
+        QVERIFY(bench.perform("run", {bench.catalogs.find("bonito:config")}).error.isEmpty());
+        QCOMPARE(bench.desk.platform.last("omarchy-launch-editor").arguments, QStringList({path}));
+
+        // The starter is all comments, so it changes nothing until edited.
+        QString error;
+        Config::parse(Support::read(path), &error);
+        QVERIFY2(error.isEmpty(), qPrintable(error));
+        QVERIFY(!Support::read(path).isEmpty());
+
+        // What the user has written since is left alone.
+        Support::write(path, "[settings]\nmax_results = 5\n");
+        QVERIFY(bench.perform("run", {bench.catalogs.find("bonito:config")}).error.isEmpty());
+        QCOMPARE(Support::read(path), QByteArray("[settings]\nmax_results = 5\n"));
+    }
+
+    void copyItemIdGivesWhatAliasesAndTheCommandLineTake() {
+        Bench bench;
+        QVERIFY(bench.perform("copy-id", {bench.app("firefox"), bench.desk.file("Documents/notes.md")}).error.isEmpty());
+        QCOMPARE(bench.desk.platform.last("wl-copy").input, QByteArray("app:firefox\nfile:~/Documents/notes.md"));
+    }
+};
+
+QTEST_GUILESS_MAIN(ActionsTests)
+#include "actions_tests.moc"

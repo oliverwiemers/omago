@@ -1,0 +1,843 @@
+#include <QSignalSpy>
+#include <QtTest>
+
+#include "actions.h"
+#include "desk.h"
+#include "launcher.h"
+#include "learning.h"
+
+// The launcher as the keys drive it, without a window: what is picked in
+// each slot, what Return then asks of the desktop, and what is remembered.
+class LauncherTests : public QObject {
+    Q_OBJECT
+
+private:
+    struct Bench {
+        Desk desk;
+        Catalogs catalogs;
+        Learning learning;
+        Actions actions;
+        Launcher launcher;
+        qint64 now = 1000000;
+
+        Bench()
+            : catalogs(&desk.platform, desk.paths), actions(&desk.platform, &catalogs, desk.directory.path() + "/config.toml"),
+              launcher(&catalogs, &actions, &learning) {
+            launcher.setClock([this] { return now; });
+            launcher.setConfig(desk.config);
+        }
+
+        // The files are walked on a thread of their own; wait for them, then
+        // open the launcher.
+        bool open() {
+            if (!QTest::qWaitFor([this] { return !catalogs.items("files").isEmpty(); }, 5000))
+                return false;
+            launcher.summon();
+            return launcher.shown();
+        }
+
+        void reconfigure() { launcher.setConfig(desk.config); }
+
+        bool press(int key, Qt::KeyboardModifiers modifiers = Qt::NoModifier) { return launcher.key(key, int(modifiers), QString()); }
+        QVariantMap pane(int number) const { return launcher.panes().value(number).toMap(); }
+        QString picked(int number = 0) const { return launcher.current(number).id; }
+        QStringList titles() {
+            QStringList all;
+            for (int row = 0; row < model()->rowCount(); ++row)
+                all << model()->data(model()->index(row, 0), ResultsModel::Title).toString();
+            return all;
+        }
+        Support::FakePlatform &platform() { return desk.platform; }
+        QAbstractItemModel *model() { return launcher.results(); }
+    };
+
+private slots:
+    void nothingIsPickedBeforeAnythingIsTyped() {
+        Bench bench;
+        QVERIFY(bench.open());
+        QCOMPARE(bench.launcher.mode(), QString("fuzzy"));
+        QCOMPARE(bench.launcher.index(), -1);
+        QVERIFY(bench.launcher.subjects().isEmpty());
+        // The sources are offered to look around in.
+        QVERIFY(bench.titles().contains("Applications"));
+        QVERIFY(bench.launcher.listShown());
+
+        // Return has nothing to run, so it does nothing at all.
+        bench.press(Qt::Key_Return);
+        QVERIFY(bench.launcher.shown());
+        QVERIFY(bench.platform().started.isEmpty());
+
+        // Down steps into what is offered.
+        bench.press(Qt::Key_Down);
+        QCOMPARE(bench.launcher.index(), 0);
+        QVERIFY(!bench.launcher.subjects().isEmpty());
+    }
+
+    void typingFindsAnAppAndReturnOpensIt() {
+        Bench bench;
+        QVERIFY(bench.open());
+        // The letters arrive as the window passes them on.
+        for (const QChar letter : QString("fire"))
+            QVERIFY(bench.launcher.key(Qt::Key_A, 0, QString(letter)));
+        QCOMPARE(bench.picked(), QString("app:firefox"));
+        QCOMPARE(bench.pane(0).value("title").toString(), QString("Firefox"));
+        QCOMPARE(bench.pane(0).value("query").toString(), QString("fire"));
+        QCOMPARE(bench.launcher.action().id, QString("open"));
+        QCOMPARE(bench.pane(1).value("title").toString(), QString("Open"));
+        // Open needs nothing more, so there is no third slot.
+        QCOMPARE(bench.pane(2).value("shown").toBool(), false);
+
+        bench.press(Qt::Key_Return);
+        QCOMPARE(bench.platform().last("uwsm-app").arguments, QStringList({"--", "firefox.desktop"}));
+        QVERIFY(!bench.launcher.shown());
+    }
+
+    void theMatchedLettersAreMarkedForTheWindow() {
+        Bench bench;
+        QVERIFY(bench.open());
+        bench.launcher.type("ff");
+        QCOMPARE(bench.pane(0).value("positions").toList(), QVariantList({0, 4}));
+        QCOMPARE(bench.launcher.highlighted("A<b", {1}, "#fff"), QString("A<font color=\"#fff\"><b>&lt;</b></font>b"));
+    }
+
+    void whatWasChosenForAQueryComesFirstNextTime() {
+        Bench bench;
+        QVERIFY(bench.open());
+        bench.launcher.type("fi");
+        const QString first = bench.picked();
+        bench.press(Qt::Key_Down);
+        const QString second = bench.picked();
+        QVERIFY(first != second);
+        bench.press(Qt::Key_Return);
+        QVERIFY(!bench.launcher.shown());
+
+        bench.launcher.summon();
+        bench.launcher.type("fi");
+        QCOMPARE(bench.picked(), second);
+        // And it is among what is offered before typing.
+        bench.launcher.summon();
+        QCOMPARE(bench.titles().value(0), bench.catalogs.find(second).title);
+    }
+
+    void tabGoesToTheActionAndTypingPicksOne() {
+        Bench bench;
+        QVERIFY(bench.open());
+        bench.launcher.type("notes");
+        QCOMPARE(bench.picked(), "file:" + bench.desk.path("Documents/notes.md"));
+        bench.press(Qt::Key_Tab);
+        QCOMPARE(bench.launcher.pane(), 1);
+        QVERIFY(bench.titles().contains("Copy Path"));
+
+        bench.launcher.type("path");
+        QCOMPARE(bench.launcher.action().id, QString("copy-path"));
+        bench.press(Qt::Key_Return);
+        QCOMPARE(bench.platform().last("wl-copy").input, bench.desk.path("Documents/notes.md").toUtf8());
+        QVERIFY(!bench.launcher.shown());
+    }
+
+    void anActionThatNeedsATargetAsksForItFirst() {
+        Bench bench;
+        QVERIFY(bench.open());
+        bench.launcher.type("notes");
+        bench.press(Qt::Key_Tab);
+        bench.launcher.type("open w");
+        QCOMPARE(bench.launcher.action().id, QString("open-with"));
+        QCOMPARE(bench.pane(2).value("shown").toBool(), true);
+
+        // Return goes on to the target rather than running half a command.
+        bench.press(Qt::Key_Return);
+        QVERIFY(bench.launcher.shown());
+        QCOMPARE(bench.launcher.pane(), 2);
+        QVERIFY(bench.platform().started.isEmpty());
+        // Only apps are offered there.
+        QCOMPARE(bench.titles(), QStringList({"Editor", "Files", "Firefox"}));
+
+        bench.launcher.type("edit");
+        QCOMPARE(bench.picked(2), QString("app:editor"));
+        bench.press(Qt::Key_Return);
+        QCOMPARE(bench.platform().last("uwsm-app").arguments, QStringList({"--", "editor.desktop", bench.desk.path("Documents/notes.md")}));
+        QVERIFY(!bench.launcher.shown());
+    }
+
+    void aTypedTargetIsAskedForBeforeItRuns() {
+        Bench bench;
+        QVERIFY(bench.open());
+        bench.launcher.type("wikipedia");
+        QCOMPARE(bench.picked(), QString("link:Wikipedia"));
+        bench.press(Qt::Key_Return);
+        QCOMPARE(bench.launcher.pane(), 2);
+        QCOMPARE(bench.launcher.mode(), QString("text"));
+
+        bench.press(Qt::Key_Return);
+        QVERIFY(bench.launcher.failed());
+        QVERIFY(bench.launcher.shown());
+
+        bench.launcher.setText("bonito fish");
+        bench.press(Qt::Key_Return);
+        QVERIFY(bench.platform().last("xdg-open").arguments.value(0).contains("bonito"));
+        QVERIFY(!bench.launcher.shown());
+    }
+
+    void aCommaCollectsSeveralSubjects() {
+        Bench bench;
+        QVERIFY(bench.open());
+        bench.launcher.type("notes");
+        bench.launcher.type(",");
+        QCOMPARE(bench.pane(0).value("count").toInt(), 1);
+        QCOMPARE(bench.pane(0).value("query").toString(), QString());
+        bench.launcher.type("report");
+        QCOMPARE(bench.launcher.subjects().size(), 2);
+
+        bench.press(Qt::Key_Return);
+        QCOMPARE(bench.platform().started.size(), 2);
+        QCOMPARE(bench.platform().started[0].arguments, QStringList({bench.desk.path("Documents/notes.md")}));
+        QCOMPARE(bench.platform().started[1].arguments, QStringList({bench.desk.path("Documents/report.pdf")}));
+    }
+
+    void backspaceOnAnEmptySearchDropsTheLastCollected() {
+        Bench bench;
+        QVERIFY(bench.open());
+        bench.launcher.type("notes,");
+        QCOMPARE(bench.launcher.subjects().size(), 1);
+        bench.press(Qt::Key_Backspace);
+        QVERIFY(bench.launcher.subjects().isEmpty());
+        QCOMPARE(bench.pane(0).value("count").toInt(), 0);
+    }
+
+    void aPeriodStartsTextMode() {
+        Bench bench;
+        QVERIFY(bench.open());
+        QSignalSpy reset(&bench.launcher, &Launcher::textReset);
+        bench.launcher.type(".");
+        QCOMPARE(bench.launcher.mode(), QString("text"));
+        QVERIFY(bench.launcher.editing());
+        QVERIFY(reset.count() > 0);
+        // In Text Mode the letters and the arrows are the editor's.
+        QVERIFY(!bench.launcher.key(Qt::Key_A, 0, "a"));
+        QVERIFY(!bench.press(Qt::Key_Left));
+
+        bench.launcher.setText("low tide");
+        QCOMPARE(bench.launcher.current(0).kind, Item::Text);
+        QCOMPARE(bench.launcher.action().id, QString("copy"));
+        // One reading of the text needs no list.
+        QVERIFY(!bench.launcher.listShown());
+        bench.press(Qt::Key_Return);
+        QCOMPARE(bench.platform().last("wl-copy").input, QByteArray("low tide"));
+    }
+
+    void textThatIsASumShowsWhatItComesTo() {
+        Bench bench;
+        QVERIFY(bench.open());
+        bench.launcher.type(".");
+        bench.launcher.setText("6 * 7");
+        QCOMPARE(bench.launcher.current(0).kind, Item::Number);
+        QCOMPARE(bench.launcher.current(0).value, QString("42"));
+        QCOMPARE(bench.pane(0).value("result").toString(), QString("42"));
+        // The text itself is still there to pick instead.
+        QVERIFY(bench.launcher.listShown());
+        QVERIFY(bench.press(Qt::Key_Down));
+        QCOMPARE(bench.launcher.current(0).kind, Item::Text);
+        QCOMPARE(bench.pane(0).value("result").toString(), QString());
+    }
+
+    void textThatIsAnAddressOrAPathIsReadAsOne() {
+        Bench bench;
+        QVERIFY(bench.open());
+        bench.launcher.type(".");
+        bench.launcher.setText("https://example.com/tides");
+        QCOMPARE(bench.launcher.current(0).kind, Item::Url);
+        QCOMPARE(bench.launcher.action().id, QString("open"));
+
+        bench.launcher.setText(bench.desk.path("Documents/notes.md"));
+        QCOMPARE(bench.launcher.current(0).kind, Item::File);
+
+        // A bare name with a dot may as well be a file name: text first.
+        bench.launcher.setText("example.com");
+        QCOMPARE(bench.launcher.current(0).kind, Item::Text);
+        bench.press(Qt::Key_Down);
+        QCOMPARE(bench.launcher.current(0).kind, Item::Url);
+        QCOMPARE(bench.launcher.current(0).value, QString("https://example.com"));
+    }
+
+    void aNumberFollowedByAnOperatorIsASum() {
+        Bench bench;
+        QVERIFY(bench.open());
+        bench.launcher.type("7");
+        QCOMPARE(bench.launcher.mode(), QString("fuzzy"));
+        bench.launcher.type("*");
+        QCOMPARE(bench.launcher.mode(), QString("text"));
+        QCOMPARE(bench.launcher.text(), QString("7*"));
+        bench.launcher.type("6");
+        QCOMPARE(bench.launcher.current(0).value, QString("42"));
+    }
+
+    void whatFindsNothingAndStartsWithADigitIsWorkedOut() {
+        Bench bench;
+        QVERIFY(bench.open());
+        bench.launcher.type("5 km in m");
+        QCOMPARE(bench.launcher.mode(), QString("text"));
+        QCOMPARE(bench.launcher.current(0).value, QString("5000"));
+    }
+
+    void aSearchWithoutResultsCanTurnIntoText() {
+        Bench bench;
+        QVERIFY(bench.open());
+        bench.launcher.type("zzqx");
+        QCOMPARE(bench.launcher.mode(), QString("fuzzy"));
+        QVERIFY(bench.launcher.subjects().isEmpty());
+        QCOMPARE(bench.pane(0).value("placeholder").toString(), QString("No matches"));
+
+        bench.desk.config.textWhenNoResults = true;
+        bench.reconfigure();
+        bench.launcher.summon();
+        bench.launcher.type("zzqx");
+        QCOMPARE(bench.launcher.mode(), QString("text"));
+        QCOMPARE(bench.launcher.text(), QString("zzqx"));
+    }
+
+    void anApostropheEditsThePickedItemAsText() {
+        Bench bench;
+        QVERIFY(bench.open());
+        bench.press(Qt::Key_Down);
+        QCOMPARE(bench.picked(), QString("catalog:applications"));
+        bench.launcher.type("'");
+        QCOMPARE(bench.launcher.mode(), QString("text"));
+        QCOMPARE(bench.launcher.text(), QString("Applications"));
+        QCOMPARE(bench.launcher.current(0).kind, Item::Text);
+    }
+
+    void escapeLeavesTextModeBeforeItHides() {
+        Bench bench;
+        QVERIFY(bench.open());
+        bench.launcher.type(".");
+        bench.launcher.setText("draft");
+        bench.press(Qt::Key_Escape);
+        QCOMPARE(bench.launcher.mode(), QString("fuzzy"));
+        QVERIFY(bench.launcher.shown());
+        bench.press(Qt::Key_Escape);
+        QVERIFY(!bench.launcher.shown());
+    }
+
+    void backspaceOnEmptyTextLeavesTextMode() {
+        Bench bench;
+        QVERIFY(bench.open());
+        bench.launcher.type(".");
+        bench.launcher.setText("x");
+        // With text left, deleting is the editor's.
+        QVERIFY(!bench.press(Qt::Key_Backspace));
+        bench.launcher.setText("");
+        QVERIFY(bench.press(Qt::Key_Backspace));
+        QCOMPARE(bench.launcher.mode(), QString("fuzzy"));
+    }
+
+    void rightGoesIntoAFolderAndLeftComesBack() {
+        Bench bench;
+        QVERIFY(bench.open());
+        bench.launcher.type("docu");
+        QCOMPARE(bench.picked(), "file:" + bench.desk.path("Documents"));
+        bench.press(Qt::Key_Right);
+        QCOMPARE(bench.launcher.crumbs(), QString("~/Documents"));
+        // Folders first, then the files.
+        QCOMPARE(bench.titles(), QStringList({"Recipes", "notes.md", "report.pdf"}));
+
+        // Typing looks only through what is in here.
+        bench.launcher.type("repo");
+        QCOMPARE(bench.titles(), QStringList({"report.pdf"}));
+        // In here Backspace takes a letter; the search it came from is kept.
+        bench.press(Qt::Key_Backspace);
+        QCOMPARE(bench.pane(0).value("query").toString(), QString("rep"));
+        bench.press(Qt::Key_Backspace, Qt::ControlModifier);
+        QCOMPARE(bench.titles().size(), 3);
+
+        bench.press(Qt::Key_Left);
+        QCOMPARE(bench.launcher.crumbs(), QString());
+        QCOMPARE(bench.pane(0).value("query").toString(), QString("docu"));
+        QCOMPARE(bench.picked(), "file:" + bench.desk.path("Documents"));
+    }
+
+    void leftFromAFileGoesUpToItsFolder() {
+        Bench bench;
+        QVERIFY(bench.open());
+        bench.launcher.type("soup");
+        QCOMPARE(bench.picked(), "file:" + bench.desk.path("Documents/Recipes/soup.md"));
+        bench.press(Qt::Key_Left);
+        QCOMPARE(bench.launcher.crumbs(), QString("~/Documents/Recipes"));
+        QCOMPARE(bench.picked(), "file:" + bench.desk.path("Documents/Recipes/soup.md"));
+        // And further up, with the folder just left still picked.
+        bench.press(Qt::Key_Left);
+        QCOMPARE(bench.launcher.crumbs(), QString("~/Documents"));
+        QCOMPARE(bench.picked(), "file:" + bench.desk.path("Documents/Recipes"));
+    }
+
+    void aSourceIsEnteredAndWhatIsInItIsUsed() {
+        Bench bench;
+        QVERIFY(bench.open());
+        // Emoji are not in the search by default, only their source is.
+        bench.launcher.type("fish");
+        QVERIFY(!bench.titles().contains("fish"));
+        bench.launcher.summon();
+        bench.launcher.type("emoji");
+        QCOMPARE(bench.picked(), QString("catalog:emoji"));
+        QCOMPARE(bench.launcher.action().id, QString("browse"));
+        bench.press(Qt::Key_Return);
+        QVERIFY(bench.launcher.shown());
+        QCOMPARE(bench.launcher.crumbs(), QString("Emoji"));
+        QCOMPARE(bench.titles(), QStringList({"fish", "water wave"}));
+
+        bench.launcher.type("wave");
+        QCOMPARE(bench.picked(), QString("emoji:🌊"));
+        QCOMPARE(bench.launcher.action().id, QString("paste"));
+        bench.press(Qt::Key_Return);
+        QVERIFY(!bench.launcher.shown());
+        QCOMPARE(bench.platform().last("wl-copy").input, QByteArray("🌊"));
+        bench.platform().flush();
+        QVERIFY(bench.platform().used("wtype"));
+    }
+
+    void backspaceClearsTheSearchOrTakesOneLetter() {
+        Bench bench;
+        QVERIFY(bench.open());
+        bench.launcher.type("fire");
+        bench.press(Qt::Key_Backspace);
+        QCOMPARE(bench.pane(0).value("query").toString(), QString());
+        QCOMPARE(bench.launcher.index(), -1);
+
+        bench.desk.config.backspace = "delete";
+        bench.reconfigure();
+        bench.launcher.type("fire");
+        bench.press(Qt::Key_Backspace);
+        QCOMPARE(bench.pane(0).value("query").toString(), QString("fir"));
+        // Ctrl+Backspace takes the lot either way.
+        bench.press(Qt::Key_Backspace, Qt::ControlModifier);
+        QCOMPARE(bench.pane(0).value("query").toString(), QString());
+    }
+
+    void aPauseInTypingStartsANewSearch() {
+        Bench bench;
+        QVERIFY(bench.open());
+        bench.launcher.type("fi");
+        bench.now += 1000;
+        bench.launcher.type("r");
+        QCOMPARE(bench.pane(0).value("query").toString(), QString("fir"));
+        bench.now += 3000;
+        bench.launcher.type("no");
+        QCOMPARE(bench.pane(0).value("query").toString(), QString("no"));
+
+        // Zero turns the timeout off.
+        bench.desk.config.typingTimeout = 0;
+        bench.reconfigure();
+        bench.launcher.summon();
+        bench.launcher.type("fi");
+        bench.now += 60000;
+        bench.launcher.type("r");
+        QCOMPARE(bench.pane(0).value("query").toString(), QString("fir"));
+    }
+
+    void theListCanWaitUntilTypingPauses() {
+        Bench bench;
+        bench.desk.config.resultsDelay = 30;
+        bench.reconfigure();
+        QVERIFY(bench.open());
+        bench.launcher.type("fi");
+        // The slot already shows the best fit; the list holds back.
+        QCOMPARE(bench.picked(), QString("app:files"));
+        QVERIFY(!bench.launcher.listShown());
+        // Down asks for it at once, without moving off the first row.
+        bench.press(Qt::Key_Down);
+        QVERIFY(bench.launcher.listShown());
+        QCOMPARE(bench.launcher.index(), 0);
+    }
+
+    void comboModeRunsACommandByItsKey() {
+        Bench bench;
+        Config::Binding lock;
+        lock.key = "l";
+        lock.label = "Lock";
+        lock.command = "omarchy-system-lock";
+        Config::Binding group;
+        group.key = "o";
+        group.label = "Omarchy";
+        group.bindings = {lock};
+        Config::Binding search;
+        search.key = "s";
+        search.label = "Find Firefox";
+        search.search = "fire";
+        bench.desk.config.combo = {group, search};
+        bench.reconfigure();
+        QVERIFY(bench.open());
+
+        bench.press(Qt::Key_4, Qt::ControlModifier);
+        QCOMPARE(bench.launcher.mode(), QString("combo"));
+        QCOMPARE(bench.titles(), QStringList({"Omarchy", "Find Firefox"}));
+        QCOMPARE(bench.model()->data(bench.model()->index(0, 0), ResultsModel::Badge).toString(), QString("o"));
+
+        // A key nothing is on is said, and nothing runs.
+        bench.launcher.type("z");
+        QVERIFY(bench.launcher.failed());
+        QVERIFY(bench.launcher.status().contains("z"));
+
+        bench.launcher.type("o");
+        QCOMPARE(bench.launcher.crumbs(), QString("Omarchy"));
+        QCOMPARE(bench.titles(), QStringList({"Lock"}));
+        // Escape goes back up before it closes.
+        bench.press(Qt::Key_Escape);
+        QCOMPARE(bench.titles().size(), 2);
+        QVERIFY(bench.launcher.shown());
+
+        bench.launcher.type("ol");
+        QCOMPARE(bench.platform().last("bash").arguments, QStringList({"-c", "omarchy-system-lock"}));
+        QVERIFY(!bench.launcher.shown());
+
+        // A binding can also hand over to a search.
+        bench.launcher.summon();
+        bench.launcher.setMode("combo");
+        bench.launcher.type("s");
+        QCOMPARE(bench.launcher.mode(), QString("fuzzy"));
+        QCOMPARE(bench.picked(), QString("app:firefox"));
+    }
+
+    void comboBindingsCanNameItemsAndNeedNoLearning() {
+        Bench bench;
+        Config::Binding home;
+        home.key = "n";
+        home.label = "Notes";
+        home.item = "file:" + bench.desk.path("Documents/notes.md");
+        Config::Binding with;
+        with.key = "w";
+        with.label = "Notes with…";
+        with.item = home.item;
+        with.action = "open-with";
+        bench.desk.config.combo = {home, with};
+        bench.reconfigure();
+        QVERIFY(bench.open());
+
+        bench.launcher.setMode("combo");
+        bench.launcher.type("n");
+        QCOMPARE(bench.platform().last("xdg-open").arguments, QStringList({bench.desk.path("Documents/notes.md")}));
+        QVERIFY(bench.learning.favorites(5).isEmpty());
+
+        // One that needs a target is laid out for the target to be picked.
+        bench.launcher.summon();
+        bench.launcher.setMode("combo");
+        bench.launcher.type("w");
+        QVERIFY(bench.launcher.shown());
+        QCOMPARE(bench.launcher.mode(), QString("fuzzy"));
+        QCOMPARE(bench.launcher.pane(), 2);
+        QCOMPARE(bench.launcher.action().id, QString("open-with"));
+    }
+
+    void anAliasNamesItsItemOutright() {
+        Bench bench;
+        bench.desk.config.aliases["ff"] = "app:editor";
+        bench.reconfigure();
+        QVERIFY(bench.open());
+        bench.launcher.type("ff");
+        QCOMPARE(bench.picked(), QString("app:editor"));
+        // Firefox still fits the letters and comes after.
+        QVERIFY(bench.titles().contains("Firefox"));
+    }
+
+    void aProgramThatIsMissingIsSaidAndTheLauncherStays() {
+        Bench bench;
+        bench.platform().missing << "uwsm-app";
+        QVERIFY(bench.open());
+        bench.launcher.type("fire");
+        bench.press(Qt::Key_Return);
+        QVERIFY(bench.launcher.shown());
+        QVERIFY(bench.launcher.failed());
+        QVERIFY(bench.launcher.status().contains("uwsm-app"));
+        // Nothing is learned from what didn't happen.
+        QVERIFY(bench.learning.favorites(5).isEmpty());
+        // The next key clears the message.
+        bench.press(Qt::Key_Down);
+        QVERIFY(!bench.launcher.failed());
+    }
+
+    void whatIsWrongWithTheConfigurationStaysInView() {
+        Bench bench;
+        bench.launcher.setConfig(bench.desk.config, "config.toml: line 3: navigation should be one of arrows, emacs, vim");
+        QVERIFY(bench.open());
+        QVERIFY(bench.launcher.failed());
+        QVERIFY(bench.launcher.status().contains("line 3"));
+        bench.launcher.type("fire");
+        QVERIFY(bench.launcher.status().contains("line 3"));
+        bench.reconfigure();
+        QVERIFY(!bench.launcher.failed());
+    }
+
+    void theActionLastUsedOnAnItemIsWhatReturnDoesNext() {
+        Bench bench;
+        QVERIFY(bench.open());
+        bench.launcher.type("notes");
+        bench.press(Qt::Key_Tab);
+        bench.launcher.type("path");
+        bench.press(Qt::Key_Return);
+
+        bench.launcher.summon();
+        bench.launcher.type("notes");
+        QCOMPARE(bench.launcher.action().id, QString("copy-path"));
+        // Other files keep their own usual action.
+        bench.launcher.summon();
+        bench.launcher.type("report");
+        QCOMPARE(bench.launcher.action().id, QString("open"));
+    }
+
+    void anActionThatLosesSomethingNeverBecomesTheUsualOne() {
+        Bench bench;
+        QVERIFY(bench.open());
+        bench.launcher.type("report");
+        bench.press(Qt::Key_Tab);
+        bench.launcher.type("trash");
+        QCOMPARE(bench.launcher.action().id, QString("trash"));
+        bench.press(Qt::Key_Return);
+        QVERIFY(bench.platform().used("gio"));
+
+        bench.launcher.summon();
+        bench.launcher.type("report");
+        QCOMPARE(bench.launcher.action().id, QString("open"));
+    }
+
+    void theLastActionIsRepeatedOnANewSubject() {
+        Bench bench;
+        QVERIFY(bench.open());
+        bench.launcher.type("report");
+        bench.press(Qt::Key_Period, Qt::AltModifier);
+        QVERIFY(bench.launcher.failed()); // nothing to repeat yet
+        bench.launcher.summon();
+
+        bench.launcher.type("notes");
+        bench.press(Qt::Key_Tab);
+        bench.launcher.type("open w");
+        bench.press(Qt::Key_Return);
+        bench.launcher.type("edit");
+        bench.press(Qt::Key_Return);
+
+        bench.launcher.summon();
+        bench.launcher.type("report");
+        bench.press(Qt::Key_Period, Qt::AltModifier);
+        QCOMPARE(bench.platform().last("uwsm-app").arguments, QStringList({"--", "editor.desktop", bench.desk.path("Documents/report.pdf")}));
+
+        // It is said when the action doesn't fit what is picked now.
+        bench.launcher.summon();
+        bench.launcher.type("fire");
+        bench.press(Qt::Key_Period, Qt::AltModifier);
+        QVERIFY(bench.launcher.failed());
+        QVERIFY(bench.launcher.shown());
+    }
+
+    void theSelectionAndTheClipboardCanBeTakenAsTheSubject() {
+        Bench bench;
+        bench.platform().answers["wl-paste"] = {0, "selected words", QByteArray()};
+        QVERIFY(bench.open());
+        bench.press(Qt::Key_G, Qt::ControlModifier);
+        QCOMPARE(bench.platform().last("wl-paste").arguments, QStringList({"--primary", "--no-newline"}));
+        QCOMPARE(bench.launcher.current(0).value, QString("selected words"));
+        QCOMPARE(bench.launcher.action().id, QString("copy"));
+        // It is in the slot; a list of one would only repeat it.
+        QVERIFY(!bench.launcher.listShown());
+
+        bench.press(Qt::Key_V, Qt::ControlModifier);
+        QCOMPARE(bench.platform().last("wl-paste").arguments, QStringList({"--no-newline"}));
+        // Typing starts a search again.
+        bench.launcher.type("fire");
+        QCOMPARE(bench.picked(), QString("app:firefox"));
+    }
+
+    void controlCCopiesWhatIsPicked() {
+        Bench bench;
+        QVERIFY(bench.open());
+        bench.launcher.type("notes");
+        bench.press(Qt::Key_C, Qt::ControlModifier);
+        QCOMPARE(bench.platform().last("wl-copy").arguments, QStringList({"--type", "text/uri-list"}));
+    }
+
+    void largeTypeFillsTheWindowUntilAnyKey() {
+        Bench bench;
+        QVERIFY(bench.open());
+        bench.launcher.type(".");
+        bench.launcher.setText("gate B14");
+        bench.press(Qt::Key_Tab);
+        bench.launcher.type("large");
+        bench.press(Qt::Key_Return);
+        QCOMPARE(bench.launcher.largeType(), QString("gate B14"));
+        QVERIFY(bench.launcher.shown());
+        bench.launcher.key(Qt::Key_A, 0, "a");
+        QVERIFY(!bench.launcher.shown());
+        QCOMPARE(bench.launcher.largeType(), QString());
+    }
+
+    void changedTextStaysToGoOnWith() {
+        Bench bench;
+        QVERIFY(bench.open());
+        bench.launcher.type(".");
+        bench.launcher.setText("low tide");
+        bench.press(Qt::Key_Tab);
+        bench.launcher.type("upper");
+        bench.press(Qt::Key_Return);
+        QVERIFY(bench.launcher.shown());
+        QCOMPARE(bench.launcher.pane(), 0);
+        QCOMPARE(bench.launcher.current(0).value, QString("LOW TIDE"));
+        QCOMPARE(bench.launcher.mode(), QString("fuzzy"));
+    }
+
+    void emacsAndVimKeysMoveTheSelection() {
+        Bench bench;
+        bench.desk.config.navigation = "vim";
+        bench.reconfigure();
+        QVERIFY(bench.open());
+        bench.launcher.type("fi");
+        bench.press(Qt::Key_J, Qt::ControlModifier);
+        QCOMPARE(bench.launcher.index(), 1);
+        bench.press(Qt::Key_K, Qt::ControlModifier);
+        QCOMPARE(bench.launcher.index(), 0);
+        QCOMPARE(bench.launcher.pane(), 0);
+
+        bench.desk.config.navigation = "emacs";
+        bench.reconfigure();
+        bench.press(Qt::Key_N, Qt::ControlModifier);
+        QCOMPARE(bench.launcher.index(), 1);
+        // With the arrows free again, Ctrl+K goes to the action.
+        bench.press(Qt::Key_K, Qt::ControlModifier);
+        QCOMPARE(bench.launcher.pane(), 1);
+    }
+
+    void spaceCanJumpToTheTargetOrStartText() {
+        Bench bench;
+        QVERIFY(bench.open());
+        bench.launcher.type("fire fox");
+        QCOMPARE(bench.pane(0).value("query").toString(), QString("fire fox"));
+
+        bench.desk.config.space = "target";
+        bench.reconfigure();
+        bench.launcher.summon();
+        bench.launcher.type("fire ");
+        QCOMPARE(bench.launcher.pane(), 1);
+
+        bench.desk.config.space = "text";
+        bench.reconfigure();
+        bench.launcher.summon();
+        bench.launcher.type("fire ");
+        QCOMPARE(bench.launcher.mode(), QString("text"));
+        QCOMPARE(bench.launcher.text(), QString("fire "));
+    }
+
+    void aClickOnARowRunsIt() {
+        Bench bench;
+        QVERIFY(bench.open());
+        bench.launcher.type("fi");
+        const int row = bench.titles().indexOf("Firefox");
+        QVERIFY(row > 0);
+        bench.launcher.activate(row);
+        QCOMPARE(bench.platform().last("uwsm-app").arguments, QStringList({"--", "firefox.desktop"}));
+    }
+
+    void aSourceArrivingLateKeepsWhatIsPicked() {
+        Bench bench;
+        QVERIFY(bench.open());
+        bench.launcher.type("fi");
+        bench.press(Qt::Key_Down);
+        const QString picked = bench.picked();
+        // The window list comes in while the launcher is open.
+        bench.platform().answers["hyprctl"] = {0, Desk::firefoxWindow(), QByteArray()};
+        bench.catalogs.refresh();
+        QVERIFY(bench.titles().contains("Mozilla Firefox"));
+        QCOMPARE(bench.picked(), picked);
+    }
+
+    void stageLaysOutACommandFromTheCommandLine() {
+        Bench bench;
+        QVERIFY(QTest::qWaitFor([&] { return !bench.catalogs.items("files").isEmpty(); }, 5000));
+        const QString notes = "file:" + bench.desk.path("Documents/notes.md");
+
+        QCOMPARE(bench.launcher.stage(notes), QString());
+        QVERIFY(bench.launcher.shown());
+        QCOMPARE(bench.picked(), notes);
+        QCOMPARE(bench.launcher.pane(), 0);
+
+        QCOMPARE(bench.launcher.stage(notes, "open-with"), QString());
+        QCOMPARE(bench.launcher.action().id, QString("open-with"));
+        QCOMPARE(bench.launcher.pane(), 2);
+
+        QCOMPARE(bench.launcher.stage(notes, "open-with", "app:editor"), QString());
+        QCOMPARE(bench.picked(2), QString("app:editor"));
+        bench.press(Qt::Key_Return);
+        QCOMPARE(bench.platform().last("uwsm-app").arguments, QStringList({"--", "editor.desktop", bench.desk.path("Documents/notes.md")}));
+
+        // A Smart Link's target is the text to send.
+        QCOMPARE(bench.launcher.stage("link:Wikipedia", "open-link", "bonito"), QString());
+        QCOMPARE(bench.launcher.text(), QString("bonito"));
+        QCOMPARE(bench.launcher.mode(), QString("text"));
+    }
+
+    void stageSaysWhatItCannotDo() {
+        Bench bench;
+        QVERIFY(bench.launcher.stage("app:nothing").contains("app:nothing"));
+        QVERIFY(bench.launcher.stage("app:firefox", "trash").contains("trash"));
+        QVERIFY(bench.launcher.stage("app:firefox", "open", "app:editor").contains("Open"));
+        QVERIFY(bench.launcher.stage("app:firefox", "open-file", "app:editor").contains("Editor"));
+        QVERIFY(!bench.launcher.shown());
+    }
+
+    void runDoesACommandWithoutShowingTheLauncher() {
+        Bench bench;
+        QCOMPARE(bench.launcher.run("app:firefox"), QString());
+        QCOMPARE(bench.platform().last("uwsm-app").arguments, QStringList({"--", "firefox.desktop"}));
+        QVERIFY(!bench.launcher.shown());
+
+        QVERIFY(bench.launcher.run("app:firefox", "open-file").contains("target"));
+        // Nothing done from the command line is learned as a habit.
+        QVERIFY(bench.learning.favorites(5).isEmpty());
+    }
+
+    void aResultFromTheCommandLineBringsTheLauncherUp() {
+        Bench bench;
+        const QString path = bench.desk.script("shout.sh", "# @bonito.output text\n");
+        bench.platform().answers[path] = {0, "LOW TIDE\n", QByteArray()};
+        bench.catalogs.refresh();
+        QCOMPARE(bench.launcher.run("script:" + path, "run-with-input", "low tide"), QString());
+        QVERIFY(bench.launcher.shown());
+        QCOMPARE(bench.launcher.current(0).value, QString("LOW TIDE"));
+
+        // So does something that went wrong.
+        bench.launcher.dismiss();
+        bench.platform().answers[path] = {2, QByteArray(), "boom\n"};
+        QCOMPARE(bench.launcher.run("script:" + path), QString());
+        QVERIFY(bench.launcher.shown());
+        QVERIFY(bench.launcher.status().contains("boom"));
+    }
+
+    void bonitosOwnCommandsReachTheWindow() {
+        Bench bench;
+        QVERIFY(bench.open());
+        QSignalSpy help(&bench.launcher, &Launcher::helpRequested);
+        QSignalSpy quit(&bench.launcher, &Launcher::quitRequested);
+        bench.launcher.type("keyboard shortcuts");
+        QCOMPARE(bench.picked(), QString("bonito:shortcuts"));
+        bench.press(Qt::Key_Return);
+        QCOMPARE(help.count(), 1);
+        QVERIFY(bench.launcher.shown());
+
+        bench.launcher.summon();
+        bench.launcher.type("quit bonito");
+        bench.press(Qt::Key_Return);
+        QCOMPARE(quit.count(), 1);
+    }
+
+    void toggleShowsAndHidesAndStartsClean() {
+        Bench bench;
+        QVERIFY(bench.open());
+        QSignalSpy shown(&bench.launcher, &Launcher::shownChanged);
+        bench.launcher.type("fire");
+        bench.launcher.toggle();
+        QVERIFY(!bench.launcher.shown());
+        QCOMPARE(bench.model()->rowCount(), 0);
+        bench.launcher.toggle();
+        QVERIFY(bench.launcher.shown());
+        QCOMPARE(shown.count(), 2);
+        QCOMPARE(bench.pane(0).value("query").toString(), QString());
+        QVERIFY(bench.launcher.subjects().isEmpty());
+    }
+};
+
+QTEST_GUILESS_MAIN(LauncherTests)
+#include "launcher_tests.moc"

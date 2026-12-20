@@ -82,7 +82,11 @@ Catalogs::Paths Demo::populate(const QString &directory) {
 
 Config Demo::config(const QString &directory) {
     Config config = Config::defaults();
-    config.folders = {{directory + "/home", 3}};
+    // The folders in the home rather than the home itself, which would be
+    // listed too, as a folder in whatever temp directory holds it.
+    config.folders.clear();
+    for (const char *folder : {"Documents", "Downloads", "Pictures", "Projects", "Music", "Videos"})
+        config.folders << Config::Folder{directory + "/home/" + folder, 2};
     config.scriptDirectories.clear();
     return config;
 }
