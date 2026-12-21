@@ -1,6 +1,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QtTest>
 
@@ -9,6 +10,7 @@
 
 #include "jsonstore.h"
 #include "paths.h"
+#include "stores.h"
 #include "support.h"
 
 namespace {
@@ -202,6 +204,84 @@ private slots:
             store.setData(QJsonObject{{"pinned", QJsonArray{"🌊"}}});
         }
         QCOMPARE(readJson(path).value("pinned").toArray().first().toString(), QString("🌊"));
+    }
+
+    void commandSettingsLiveInTheConfigFolderInOmacastsShape() {
+        QTemporaryDir dir;
+        const Paths paths = Paths::under(dir.path());
+        {
+            CommandStore store(paths.config);
+            store.update("app:chromium", [](RootSearch::Settings &s) { s.alias = "ff"; });
+            store.update("app:signal-desktop", [](RootSearch::Settings &s) { s.enabled = false; });
+            store.setFavoriteOrders({{"omarchy:system.lock", 0}});
+            store.update("app:chromium", [](RootSearch::Settings &s) { s.alias = "ch"; });
+            QVERIFY(store.flush());
+        }
+        const QString path = paths.config + "/commands.json";
+        QCOMPARE(octal(modeOf(path)), QString("600"));
+        QCOMPARE(octal(modeOf(paths.config)), QString("700"));
+        const QJsonObject commands = readJson(path).value("commands").toObject();
+        QCOMPARE(commands.value("app:chromium").toObject(), (QJsonObject{{"alias", "ch"}}));
+        QCOMPARE(commands.value("app:signal-desktop").toObject(), (QJsonObject{{"enabled", false}}));
+        QCOMPARE(commands.value("omarchy:system.lock").toObject(), (QJsonObject{{"favoriteOrder", 0}}));
+        CommandStore again(paths.config);
+        QCOMPARE(again.settings("app:chromium").alias, QString("ch"));
+        QVERIFY(!again.settings("app:signal-desktop").enabled);
+        QCOMPARE(again.settings("omarchy:system.lock").favoriteOrder, std::optional<int>(0));
+        // Taking everything away drops the command.
+        again.update("app:chromium", [](RootSearch::Settings &s) { s.alias.clear(); });
+        again.setFavoriteOrders({{"omarchy:system.lock", std::nullopt}});
+        QVERIFY(!again.commands().contains("app:chromium"));
+        QVERIFY(!again.commands().contains("omarchy:system.lock"));
+    }
+
+    void aHandEditToCommandsIsReadAgain() {
+        QTemporaryDir dir;
+        const QString config = dir.path() + "/config";
+        Support::write(config + "/commands.json", R"({"schemaVersion": 1, "commands": {}})");
+        CommandStore store(config);
+        QSignalSpy changed(&store, &CommandStore::changed);
+        Support::write(config + "/commands.json", R"({"schemaVersion": 1, "commands": {"app:foot": {"alias": "T"}}})");
+        QTRY_VERIFY_WITH_TIMEOUT(changed.count() >= 1, 3000);
+        QCOMPARE(store.settings("app:foot").alias, QString("t"));
+    }
+
+    void visitsAndQueriesAreLearnedInTheDataFolder() {
+        QTemporaryDir dir;
+        const Paths paths = Paths::under(dir.path());
+        const qint64 now = 1'800'000'000'000;
+        {
+            FrecencyStore store(paths.data);
+            store.recordVisit("app:firefox", " web ", now);
+            store.recordVisit("app:firefox", "fire", now + 1000);
+            store.recordVisit("app:foot", "", now + 2000);
+            QVERIFY(store.flush());
+        }
+        const QString path = paths.database() + "/frecency.json";
+        QCOMPARE(octal(modeOf(path)), QString("600"));
+        const QJsonObject data = readJson(path);
+        QCOMPARE(data.value("searchHistory").toArray(), (QJsonArray{"fire", "web"}));
+        const QJsonObject firefox = data.value("items").toObject().value("app:firefox").toObject();
+        QCOMPARE(firefox.value("openedAt").toDouble(), double(now + 1000));
+        QCOMPARE(firefox.value("searchTerms").toArray().size(), 2);
+        FrecencyStore again(paths.data);
+        QCOMPARE(again.searchHistory(), (QStringList{"fire", "web"}));
+        QVERIFY(Frecency::score(again.items().value("app:firefox").anchor, double(now) / 1000) > 100);
+        again.reset("app:firefox");
+        QVERIFY(!again.items().contains("app:firefox"));
+        QVERIFY(again.items().contains("app:foot"));
+    }
+
+    void theSearchHistoryKeepsTwentyDistinctQueries() {
+        QStringList history;
+        for (int i = 0; i < 25; ++i)
+            history = FrecencyStore::pushSearchHistory(history, QString::number(i));
+        QCOMPARE(history.size(), 20);
+        QCOMPARE(history.first(), QString("24"));
+        history = FrecencyStore::pushSearchHistory(history, " 10 ");
+        QCOMPARE(history.first(), QString("10"));
+        QCOMPARE(history.count("10"), 1);
+        QCOMPARE(FrecencyStore::pushSearchHistory(history, "  "), history);
     }
 };
 

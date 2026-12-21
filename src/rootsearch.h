@@ -1,0 +1,154 @@
+#pragma once
+
+#include <QHash>
+#include <QList>
+#include <QPair>
+#include <QString>
+#include <QStringList>
+#include <optional>
+
+#include "apps.h"
+#include "flea.h"
+#include "omarchymenu.h"
+#include "ranker.h"
+
+// What the root search lists and what can be done with each row: a port of
+// omacast's core/RootSearch.js (MIT, (c) 2026 typecraft and omacast
+// contributors). Texts are translated when a candidate or a section is
+// made, so the user searches in their own language; English stays a
+// keyword where it differs.
+namespace RootSearch {
+
+constexpr int SuggestionsLimit = 6;
+
+// An input a command asks for before it runs (a web search's query).
+struct Argument {
+    QString name;
+    QString placeholder;
+    bool required = false;
+};
+
+// When a row is in the root list: always, only while searching (deep
+// Omarchy items, desktop actions), or only with an empty query.
+enum class When { Always, Searching, Empty };
+
+struct Candidate : Ranker::Candidate {
+    QString kind;      // app, app-action, omarchy-action, omarchy-menu, omarchy-link, builtin, fallback
+    QString typeLabel; // shown on the right: Application, Command, Menu
+    QString icon;      // an icon theme name or a path
+    QString glyph;     // characters from a Nerd Font, for rows without an icon
+    QString glyphFont; // "omarchy" for Omarchy's own icon font
+    QString detail;    // shown when there is no subtitle: an app's GenericName
+    QString appId;
+    QString appAction; // a desktop action's id
+    QStringList windowKeys;
+    QString menuId;
+    QString action; // an Omarchy action's command
+    QString target;
+    QString provider;
+    bool checked = false;
+    bool disabled = false;
+    QString url;    // a web search's, with {query} where the text goes
+    QString summon; // an Omarchy shell plugin it summons
+    QString payload;
+    QList<Argument> arguments;
+    When when = When::Always;
+    std::optional<int> favoriteOrder = {};
+};
+
+// What the user set for one command in commands.json.
+struct Settings {
+    QString alias;
+    std::optional<int> favoriteOrder = {};
+    bool enabled = true;
+};
+
+struct Context {
+    QHash<QString, Settings> commands;
+    QHash<QString, Frecency::Entry> frecency;
+    qint64 nowMs = 0;
+    QString sensitivity = QStringLiteral("medium");
+    QString filter = QStringLiteral("all"); // all, applications or commands
+    // Flea's hits for the query, by candidate id (the root search only).
+    const QHash<QString, Flea::Hit> *fleaHits = nullptr;
+};
+
+struct Section {
+    QString id; // favorites, suggestions, commands, apps, results, fallback-commands, menu
+    QString title;
+    QList<Candidate> rows;
+};
+
+Candidate appCandidate(const Apps::Entry &entry);
+// One row per [Desktop Action]: "New Incognito Window" under Chromium.
+QList<Candidate> appActionCandidates(const Apps::Entry &entry);
+Candidate menuCandidate(const OmarchyMenu::Tree &tree, const OmarchyMenu::Item &item, const OmarchyMenu::Guards &guards);
+// Every visible menu item, then the rows providers filled in.
+QList<Candidate> menuCandidates(const OmarchyMenu::Tree &tree, const OmarchyMenu::Guards &guards,
+                                const QHash<QString, QList<OmarchyMenu::Item>> &providerRows);
+// Omago's own commands.
+QList<Candidate> builtins();
+// "Search Google" and "Search DuckDuckGo" for what was typed.
+QList<Candidate> fallbacks(const QString &query);
+
+Candidate decorate(const Candidate &candidate, const Context &context);
+bool isEnabled(const Candidate &candidate, const Context &context);
+
+// The root list: Favorites, Suggestions, Commands and Applications while the
+// query is empty; Results and the fallbacks while typing.
+QList<Section> rootSections(const QList<Candidate> &candidates, const QString &query, const Context &context);
+// An Omarchy submenu: its children, or its descendants that match.
+QList<Section> submenuSections(const QList<Candidate> &candidates, const QString &menuId, const QString &query,
+                               const Context &context);
+
+struct Action {
+    QString id;
+    QString title;
+    QString shortcut; // as shown: "Ctrl Shift C"
+    QString section;  // primary, copy, favorites, configure, delete
+    QString icon;
+};
+
+QList<Action> actionsFor(const Candidate &candidate);
+
+// The favourites' new order after `action` (favorite-add, favorite-remove,
+// favorite-up, favorite-down) on `id`; nothing for one taken out.
+QHash<QString, std::optional<int>> reorderFavorites(const QHash<QString, Settings> &commands, const QString &id,
+                                                    const QString &action);
+
+// encodeURIComponent, as the URLs expect.
+QString encodeComponent(const QString &text);
+QString fallbackUrl(const QString &url, const QString &query);
+QString fillArguments(const QString &pattern, const QHash<QString, QString> &values);
+// The first required argument left empty, or -1.
+int missingArgument(const QList<Argument> &arguments, const QHash<QString, QString> &values);
+
+struct Confirmation {
+    QString title;
+    QString message;
+    QString primary;
+    bool destructive = true;
+};
+
+// Shut down, restart and log out ask first.
+std::optional<Confirmation> confirmationFor(const QString &id, const QString &action);
+
+// The About panel's lines: what a row is and where it comes from.
+QList<QPair<QString, QString>> aboutFor(const Candidate &candidate, qint64 nowMs);
+QString relativeTime(qint64 ms, qint64 nowMs);
+
+// Flea's catalog over the candidates, for the root search.
+class Index {
+public:
+    void load(const QList<Candidate> &candidates);
+    // Hits by candidate id; empty when the query is too long for Flea, and
+    // then `usable` is false and the fuzzy ranker works alone.
+    QHash<QString, Flea::Hit> hits(const QString &query, const QString &sensitivity) const;
+    static bool usable(const QString &query);
+
+private:
+    Flea::Catalog m_catalog;
+    QStringList m_ids;
+};
+
+} // namespace RootSearch

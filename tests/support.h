@@ -9,6 +9,7 @@
 #include <QString>
 #include <QStringList>
 #include <functional>
+#include <optional>
 
 #include "platform.h"
 
@@ -51,6 +52,15 @@ public:
     QHash<QString, Answer> answers; // by program name; anything else exits 0 with no output
     QStringList missing;            // programs that aren't installed
     QList<std::function<void()>> waiting; // what later() was asked to do
+    // Answers a run by what it was asked, before `answers` is looked at.
+    std::function<std::optional<Answer>(const Call &)> respond;
+    // When set, runs wait in `pending` until a test answers them.
+    bool holdRuns = false;
+    struct Pending {
+        Call call;
+        Done done;
+    };
+    QList<Pending> pending;
 
     bool start(const QString &program, const QStringList &arguments, const QString &directory = QString()) override {
         if (missing.contains(program))
@@ -60,13 +70,34 @@ public:
     }
 
     void run(const QString &program, const QStringList &arguments, const QByteArray &input, Done done) override {
-        ran.append({program, arguments, input, QString()});
+        const Call call{program, arguments, input, QString()};
+        ran.append(call);
         if (missing.contains(program)) {
             done(-1, QByteArray(), QByteArray());
             return;
         }
-        const Answer answer = answers.value(program);
+        if (holdRuns) {
+            pending.append({call, std::move(done)});
+            return;
+        }
+        const Answer answer = answerFor(call);
         done(answer.exitCode, answer.output, answer.errors);
+    }
+
+    Answer answerFor(const Call &call) const {
+        if (respond)
+            if (const std::optional<Answer> answer = respond(call))
+                return *answer;
+        return answers.value(call.program);
+    }
+
+    // Answers the runs that wait, in the order they came.
+    void answerPending() {
+        while (!pending.isEmpty()) {
+            Pending next = pending.takeFirst();
+            const Answer answer = answerFor(next.call);
+            next.done(answer.exitCode, answer.output, answer.errors);
+        }
     }
 
     void later(int, std::function<void()> then) override { waiting.append(std::move(then)); }

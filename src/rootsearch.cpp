@@ -1,0 +1,537 @@
+#include "rootsearch.h"
+
+#include <QCoreApplication>
+#include <QRegularExpression>
+#include <QSet>
+#include <QUrl>
+#include <algorithm>
+#include <cmath>
+
+namespace {
+
+// The texts' translation context, as a QObject's Text::tr() would give it.
+struct Text {
+    Q_DECLARE_TR_FUNCTIONS(RootSearch)
+};
+
+// An alias as words: "power-menu" -> "power menu", "nightLight" -> "night Light".
+QString words(const QString &value) {
+    static const QRegularExpression camel("([a-z0-9])([A-Z])");
+    static const QRegularExpression separators("[._:/\\\\-]+");
+    return QString(value).replace(camel, "\\1 \\2").replace(separators, " ").trimmed();
+}
+
+// The English text stays a keyword when the shown one is translated.
+void keepEnglish(RootSearch::Candidate &candidate, const QString &english) {
+    if (candidate.title != english && !candidate.keywords.contains(english))
+        candidate.keywords << english;
+}
+
+bool passesFilter(const RootSearch::Candidate &candidate, const QString &filter) {
+    if (filter.isEmpty() || filter == "all")
+        return true;
+    return (candidate.type == "application") == (filter == "applications");
+}
+
+Ranker::Options rankOptions(const RootSearch::Context &context) {
+    Ranker::Options options;
+    options.sensitivity = context.sensitivity;
+    options.nowMs = context.nowMs;
+    options.fleaHits = context.fleaHits;
+    return options;
+}
+
+// Ranks decorated candidates and hands back the ones that matched, best
+// first. The ranker sees only its own part of each candidate; a record's
+// place in that list says which candidate it was.
+QList<RootSearch::Candidate> ranked(const QList<RootSearch::Candidate> &candidates, const QString &query,
+                                    const Ranker::Options &options) {
+    QList<Ranker::Candidate> base;
+    base.reserve(candidates.size());
+    for (const RootSearch::Candidate &candidate : candidates)
+        base << static_cast<const Ranker::Candidate &>(candidate);
+    QList<RootSearch::Candidate> out;
+    for (const Ranker::Record &record : Ranker::rank(base, query, options))
+        out << candidates.at(record.candidate - base.constData());
+    return out;
+}
+
+RootSearch::Candidate menuCandidateWith(const QStringList &crumbs, const OmarchyMenu::Item &item,
+                                        const OmarchyMenu::Guards &guards) {
+    RootSearch::Candidate c;
+    c.id = "omarchy:" + item.id;
+    c.type = "command";
+    c.kind = item.kind == "action" ? "omarchy-action" : item.kind == "link" ? "omarchy-link" : "omarchy-menu";
+    c.title = item.label;
+    c.subtitle = crumbs.isEmpty() ? QStringLiteral("Omarchy") : crumbs.join(QStringLiteral(" › "));
+    for (const QString &alias : item.aliases)
+        if (const QString w = words(alias); !w.isEmpty())
+            c.keywords << w;
+    if (!item.title.isEmpty() && item.title != item.label)
+        c.keywords << item.title;
+    if (!item.description.isEmpty())
+        c.keywords << item.description;
+    for (const QString &term : item.searchTerms)
+        if (!c.keywords.contains(term))
+            c.keywords << term;
+    c.typeLabel = item.kind == "action" ? Text::tr("Command") : Text::tr("Menu");
+    c.menuId = item.id;
+    c.action = item.action;
+    c.target = item.target;
+    c.provider = item.provider;
+    c.glyph = item.icon;
+    c.glyphFont = item.iconFont;
+    c.checked = item.isCurrent || guards.checked.value(item.id, false);
+    c.disabled = guards.disabled.value(item.id, false);
+    c.when = crumbs.isEmpty() ? RootSearch::When::Always : RootSearch::When::Searching;
+    return c;
+}
+
+RootSearch::Action action(const QString &id, const QString &title, const QString &shortcut, const QString &section,
+                          const QString &icon) {
+    return {id, title, shortcut, section, icon};
+}
+
+} // namespace
+
+RootSearch::Candidate RootSearch::appCandidate(const Apps::Entry &entry) {
+    Candidate c;
+    c.id = "app:" + entry.id;
+    c.type = "application";
+    c.kind = "app";
+    c.title = entry.name.isEmpty() ? entry.id : entry.name;
+    if (!entry.genericName.isEmpty())
+        c.keywords << entry.genericName;
+    for (const QString &keyword : entry.keywords)
+        if (!keyword.isEmpty() && !c.keywords.contains(keyword))
+            c.keywords << keyword;
+    c.bundleId = entry.id;
+    c.typeLabel = Text::tr("Application");
+    c.appId = entry.id;
+    c.windowKeys = Apps::windowKeys(entry);
+    c.icon = entry.icon;
+    c.detail = entry.genericName;
+    c.when = When::Always;
+    return c;
+}
+
+QList<RootSearch::Candidate> RootSearch::appActionCandidates(const Apps::Entry &entry) {
+    QList<Candidate> out;
+    const QString app = entry.name.isEmpty() ? entry.id : entry.name;
+    for (const Apps::Action &desktopAction : entry.actions) {
+        Candidate c;
+        c.id = "app:" + entry.id + "#" + desktopAction.id;
+        c.type = "application";
+        c.kind = "app-action";
+        c.title = desktopAction.name;
+        c.subtitle = app;
+        c.keywords << app;
+        if (!entry.genericName.isEmpty())
+            c.keywords << entry.genericName;
+        c.typeLabel = Text::tr("Action");
+        c.appId = entry.id;
+        c.appAction = desktopAction.id;
+        c.icon = desktopAction.icon.isEmpty() ? entry.icon : desktopAction.icon;
+        c.when = When::Searching;
+        out << c;
+    }
+    return out;
+}
+
+RootSearch::Candidate RootSearch::menuCandidate(const OmarchyMenu::Tree &tree, const OmarchyMenu::Item &item,
+                                                const OmarchyMenu::Guards &guards) {
+    return menuCandidateWith(OmarchyMenu::breadcrumb(tree, item.id), item, guards);
+}
+
+QList<RootSearch::Candidate> RootSearch::menuCandidates(const OmarchyMenu::Tree &tree, const OmarchyMenu::Guards &guards,
+                                                        const QHash<QString, QList<OmarchyMenu::Item>> &providerRows) {
+    QList<Candidate> out;
+    for (const QString &id : tree.order) {
+        if (!OmarchyMenu::isVisible(tree, guards, id))
+            continue;
+        out << menuCandidate(tree, tree.items[id], guards);
+    }
+    // Provider rows in the order their menus come in the tree.
+    for (const QString &menuId : tree.order) {
+        const auto rows = providerRows.constFind(menuId);
+        if (rows == providerRows.constEnd() || !OmarchyMenu::isVisible(tree, guards, menuId))
+            continue;
+        const QStringList crumbs = OmarchyMenu::breadcrumb(tree, menuId) << tree.items[menuId].label;
+        for (const OmarchyMenu::Item &row : *rows)
+            out << menuCandidateWith(crumbs, row, guards);
+    }
+    return out;
+}
+
+QList<RootSearch::Candidate> RootSearch::builtins() {
+    QList<Candidate> out;
+    auto webSearch = [&](const QString &name, const QString &title, const QString &english, const QString &glyph,
+                         const QString &url, const QStringList &keywords) {
+        Candidate c;
+        c.id = "builtin:" + name + "-search";
+        c.type = "command";
+        c.kind = "builtin";
+        c.title = title;
+        c.subtitle = Text::tr("Quicklink");
+        c.keywords = keywords;
+        keepEnglish(c, english);
+        c.typeLabel = Text::tr("Command");
+        c.glyph = glyph;
+        c.url = url;
+        c.arguments << Argument{"query", Text::tr("Query"), true};
+        out << c;
+    };
+    webSearch("google", Text::tr("Search Google"), "Search Google", QStringLiteral(u"\uf1a0"),
+              "https://www.google.com/search?q={query}", {});
+    webSearch("duckduckgo", Text::tr("Search DuckDuckGo"), "Search DuckDuckGo", QStringLiteral(u"\uf002"),
+              "https://duckduckgo.com/?q={query}", {"ddg"});
+
+    Candidate menu;
+    menu.id = "builtin:omarchy-menu";
+    menu.type = "command";
+    menu.kind = "builtin";
+    menu.title = Text::tr("Omarchy Menu");
+    menu.subtitle = Text::tr("Open the original Omarchy menu");
+    menu.keywords = {"menu", "omarchy"};
+    keepEnglish(menu, "Omarchy Menu");
+    menu.typeLabel = Text::tr("Command");
+    menu.glyph = QStringLiteral(u"\ue900");
+    menu.glyphFont = "omarchy";
+    menu.summon = "omarchy.menu";
+    menu.payload = "{\"menu\":\"root\"}";
+    out << menu;
+    return out;
+}
+
+QList<RootSearch::Candidate> RootSearch::fallbacks(const QString &query) {
+    QList<Candidate> out;
+    auto fallback = [&](const QString &name, const QString &title, const QString &glyph, const QString &url) {
+        Candidate c;
+        c.id = "fallback:" + name;
+        c.type = "command";
+        c.kind = "fallback";
+        c.title = title;
+        c.subtitle = query;
+        c.typeLabel = Text::tr("Fallback");
+        c.glyph = glyph;
+        c.url = url;
+        c.when = When::Searching;
+        out << c;
+    };
+    fallback("google", Text::tr("Search Google"), QStringLiteral(u"\uf1a0"), "https://www.google.com/search?q={query}");
+    fallback("duckduckgo", Text::tr("Search DuckDuckGo"), QStringLiteral(u"\uf002"), "https://duckduckgo.com/?q={query}");
+    return out;
+}
+
+RootSearch::Candidate RootSearch::decorate(const Candidate &candidate, const Context &context) {
+    Candidate out = candidate;
+    const Settings settings = context.commands.value(candidate.id);
+    out.alias = settings.alias.toLower();
+    out.favoriteOrder = settings.favoriteOrder;
+    const auto visits = context.frecency.constFind(candidate.id);
+    if (visits != context.frecency.constEnd()) {
+        out.frecency = Frecency::score(visits->anchor, double(context.nowMs) / 1000);
+        out.openedAt = visits->openedAt;
+        out.searchTerms = visits->searchTerms;
+    } else {
+        out.frecency = 1;
+        out.openedAt = std::nullopt;
+        out.searchTerms.clear();
+    }
+    return out;
+}
+
+bool RootSearch::isEnabled(const Candidate &candidate, const Context &context) {
+    const auto settings = context.commands.constFind(candidate.id);
+    return settings == context.commands.constEnd() || settings->enabled;
+}
+
+QList<RootSearch::Section> RootSearch::rootSections(const QList<Candidate> &candidates, const QString &query,
+                                                    const Context &context) {
+    const QString q = query.trimmed();
+    const bool filtered = !context.filter.isEmpty() && context.filter != "all";
+    QList<Candidate> decorated;
+    for (const Candidate &candidate : candidates)
+        if (isEnabled(candidate, context) && passesFilter(candidate, context.filter))
+            decorated << decorate(candidate, context);
+    const Ranker::Options options = rankOptions(context);
+
+    QList<Section> sections;
+    if (!q.isEmpty()) {
+        QList<Candidate> searchable;
+        for (const Candidate &c : decorated)
+            if (c.when != When::Empty)
+                searchable << c;
+        const QList<Candidate> results = ranked(searchable, q, options);
+        if (!results.isEmpty())
+            sections << Section{"results", Text::tr("Results"), results};
+        if (!filtered)
+            sections << Section{"fallback-commands", Text::tr("Use “%1” with…").arg(q), fallbacks(q)};
+        return sections;
+    }
+
+    QList<Candidate> shown;
+    for (const Candidate &c : decorated)
+        if (c.when != When::Searching || c.favoriteOrder)
+            shown << c;
+    QSet<QString> taken;
+    QList<Candidate> favorites;
+    for (const Candidate &c : shown)
+        if (c.favoriteOrder)
+            favorites << c;
+    std::stable_sort(favorites.begin(), favorites.end(),
+                     [](const Candidate &a, const Candidate &b) { return *a.favoriteOrder < *b.favoriteOrder; });
+    for (const Candidate &c : favorites)
+        taken << c.id;
+
+    QList<Candidate> visited;
+    for (const Candidate &c : decorated)
+        if (!taken.contains(c.id) && c.frecency > 1)
+            visited << c;
+    const QList<Candidate> suggestions = ranked(visited, QString(), options).mid(0, SuggestionsLimit);
+    for (const Candidate &c : suggestions)
+        taken << c.id;
+
+    QList<Candidate> commands, apps;
+    for (const Candidate &c : shown) {
+        if (taken.contains(c.id))
+            continue;
+        (c.type == "application" ? apps : commands) << c;
+    }
+    if (!favorites.isEmpty())
+        sections << Section{"favorites", Text::tr("Favorites"), favorites};
+    if (!suggestions.isEmpty())
+        sections << Section{"suggestions", Text::tr("Suggestions"), suggestions};
+    if (const QList<Candidate> rows = ranked(commands, QString(), options); !rows.isEmpty())
+        sections << Section{"commands", Text::tr("Commands"), rows};
+    if (const QList<Candidate> rows = ranked(apps, QString(), options); !rows.isEmpty())
+        sections << Section{"apps", Text::tr("Applications"), rows};
+    return sections;
+}
+
+QList<RootSearch::Section> RootSearch::submenuSections(const QList<Candidate> &candidates, const QString &menuId,
+                                                       const QString &query, const Context &context) {
+    const QString prefix = "omarchy:" + menuId + ".";
+    const QString q = query.trimmed();
+    QList<Candidate> inside;
+    for (const Candidate &c : candidates) {
+        if (!c.id.startsWith(prefix) || !isEnabled(c, context))
+            continue;
+        if (q.isEmpty() && c.id.mid(prefix.size()).contains('.'))
+            continue;
+        inside << decorate(c, context);
+    }
+    if (q.isEmpty()) {
+        if (inside.isEmpty())
+            return {};
+        // Inside the menu its own path says nothing.
+        for (Candidate &c : inside)
+            c.subtitle.clear();
+        return {Section{"menu", QString(), inside}};
+    }
+    Context own = context;
+    own.fleaHits = nullptr;
+    const QList<Candidate> results = ranked(inside, q, rankOptions(own));
+    if (results.isEmpty())
+        return {};
+    return {Section{"results", Text::tr("Results"), results}};
+}
+
+QList<RootSearch::Action> RootSearch::actionsFor(const Candidate &candidate) {
+    QList<Action> list;
+    const QString &kind = candidate.kind;
+    if (kind == "app" || kind == "app-action")
+        list << action("open", Text::tr("Open Application"), "↵", "primary", QStringLiteral(u"\uf35d"));
+    else if (kind == "omarchy-action")
+        list << action("open", Text::tr("Run"), "↵", "primary", QStringLiteral(u"\uf04b"));
+    else if (kind == "omarchy-menu" || kind == "omarchy-link")
+        list << action("open", Text::tr("Open Menu"), "↵", "primary", QStringLiteral(u"\uf054"));
+    else if (kind == "fallback")
+        list << action("open", candidate.title, "↵", "primary", QStringLiteral(u"\uf002"));
+    else
+        list << action("open", Text::tr("Open Command"), "↵", "primary", QStringLiteral(u"\uf054"));
+
+    if (kind.startsWith("omarchy-"))
+        list << action("open-in-omarchy-menu", Text::tr("Open in Omarchy Menu"), "Ctrl ↵", "primary", QStringLiteral(u"\ue900"));
+    if (kind == "fallback")
+        return list;
+
+    if (kind == "app")
+        list << action("open-new", Text::tr("Open New Window"), "Shift ↵", "primary", QStringLiteral(u"\uf2d2"));
+    if (kind == "app")
+        list << action("copy-id", Text::tr("Copy Desktop ID"), "Ctrl Shift C", "copy", QStringLiteral(u"\uf0c5"));
+    if (kind == "omarchy-action")
+        list << action("copy-command", Text::tr("Copy Command"), "Ctrl Shift C", "copy", QStringLiteral(u"\uf0c5"));
+    if (kind == "app")
+        list << action("show-in-file-manager", Text::tr("Show in File Manager"), "", "copy", QStringLiteral(u"\uf07c"));
+
+    if (!candidate.favoriteOrder) {
+        list << action("favorite-add", Text::tr("Add to Favorites"), "Ctrl Shift F", "favorites", QStringLiteral(u"\uf005"));
+    } else {
+        list << action("favorite-remove", Text::tr("Remove from Favorites"), "Ctrl Shift F", "favorites", QStringLiteral(u"\uf006"));
+        list << action("favorite-up", Text::tr("Move Up in Favorites"), "Ctrl Alt ↑", "favorites", QStringLiteral(u"\uf062"));
+        list << action("favorite-down", Text::tr("Move Down in Favorites"), "Ctrl Alt ↓", "favorites", QStringLiteral(u"\uf063"));
+    }
+    list << action("set-alias", candidate.alias.isEmpty() ? Text::tr("Set Alias") : Text::tr("Change Alias"), "", "configure",
+                   QStringLiteral(u"\uf02b"));
+    if (!candidate.alias.isEmpty())
+        list << action("remove-alias", Text::tr("Remove Alias"), "", "configure", QStringLiteral(u"\uf02b"));
+    if (candidate.frecency > 1)
+        list << action("reset-ranking", Text::tr("Reset Ranking"), "", "configure", QStringLiteral(u"\uf0e2"));
+    list << action("disable", Text::tr("Disable Command"), "Alt Shift D", "delete", QStringLiteral(u"\uf05e"));
+    return list;
+}
+
+QHash<QString, std::optional<int>> RootSearch::reorderFavorites(const QHash<QString, Settings> &commands,
+                                                                const QString &id, const QString &action) {
+    QList<QPair<int, QString>> favorites;
+    for (auto it = commands.constBegin(); it != commands.constEnd(); ++it)
+        if (it->favoriteOrder)
+            favorites << qMakePair(*it->favoriteOrder, it.key());
+    std::sort(favorites.begin(), favorites.end());
+    QStringList ids;
+    for (const auto &favorite : favorites)
+        ids << favorite.second;
+    const qsizetype at = ids.indexOf(id);
+    if (action == "favorite-add" && at < 0) {
+        ids << id;
+    } else if (action == "favorite-remove" && at >= 0) {
+        ids.removeAt(at);
+    } else if (action == "favorite-up" && at > 0) {
+        ids.move(at, at - 1);
+    } else if (action == "favorite-down" && at >= 0 && at < ids.size() - 1) {
+        ids.move(at, at + 1);
+    }
+    QHash<QString, std::optional<int>> out;
+    for (const auto &favorite : favorites)
+        out.insert(favorite.second, std::nullopt);
+    for (int i = 0; i < ids.size(); ++i)
+        out.insert(ids[i], i);
+    return out;
+}
+
+QString RootSearch::encodeComponent(const QString &text) {
+    return QString::fromLatin1(QUrl::toPercentEncoding(text, "!*'()"));
+}
+
+QString RootSearch::fallbackUrl(const QString &url, const QString &query) {
+    return QString(url).replace("{query}", encodeComponent(query.trimmed()));
+}
+
+QString RootSearch::fillArguments(const QString &pattern, const QHash<QString, QString> &values) {
+    static const QRegularExpression placeholder("\\{(\\w+)\\}");
+    QString out;
+    qsizetype last = 0;
+    for (auto it = placeholder.globalMatch(pattern); it.hasNext();) {
+        const QRegularExpressionMatch m = it.next();
+        out += pattern.mid(last, m.capturedStart() - last);
+        out += encodeComponent(values.value(m.captured(1)).trimmed());
+        last = m.capturedEnd();
+    }
+    return out + pattern.mid(last);
+}
+
+int RootSearch::missingArgument(const QList<Argument> &arguments, const QHash<QString, QString> &values) {
+    for (int i = 0; i < arguments.size(); ++i)
+        if (arguments[i].required && values.value(arguments[i].name).trimmed().isEmpty())
+            return i;
+    return -1;
+}
+
+std::optional<RootSearch::Confirmation> RootSearch::confirmationFor(const QString &id, const QString &action) {
+    // Raycast's System commands ask before they act; Omarchy's scripts don't.
+    if (action != "open")
+        return std::nullopt;
+    if (id == "omarchy:system.shutdown")
+        return Confirmation{Text::tr("Shut Down"), Text::tr("Are you sure you want to shut down?"), Text::tr("Shut Down")};
+    if (id == "omarchy:system.reboot")
+        return Confirmation{Text::tr("Restart"), Text::tr("Are you sure you want to restart?"), Text::tr("Restart")};
+    if (id == "omarchy:system.logout")
+        return Confirmation{Text::tr("Log Out"), Text::tr("Are you sure you want to log out?"), Text::tr("Log Out")};
+    return std::nullopt;
+}
+
+QList<QPair<QString, QString>> RootSearch::aboutFor(const Candidate &c, qint64 nowMs) {
+    QList<QPair<QString, QString>> rows;
+    auto add = [&](const QString &label, const QString &value) {
+        if (!value.isEmpty())
+            rows << qMakePair(label, value);
+    };
+    add(Text::tr("Title"), c.title);
+    add(Text::tr("Type"), c.typeLabel);
+    if (c.kind != "fallback")
+        add(Text::tr("Location"), c.subtitle);
+    add(Text::tr("ID"), c.id);
+    if (c.kind == "app" || c.kind == "app-action")
+        add(Text::tr("Desktop Entry"), c.appId + ".desktop");
+    if (c.kind == "omarchy-action")
+        add(Text::tr("Command"), c.action);
+    if (c.kind == "omarchy-link")
+        add(Text::tr("Opens"), c.target);
+    add(Text::tr("URL"), c.url);
+    QStringList arguments;
+    for (const Argument &argument : c.arguments)
+        arguments << (argument.required ? argument.name : Text::tr("%1 (optional)").arg(argument.name));
+    add(Text::tr("Arguments"), arguments.join(", "));
+    add(Text::tr("Keywords"), c.keywords.join(", "));
+    add(Text::tr("Alias"), c.alias);
+    if (c.favoriteOrder)
+        add(Text::tr("Favorite"), "#" + QString::number(*c.favoriteOrder + 1));
+    if (c.openedAt && *c.openedAt > 0)
+        add(Text::tr("Last Opened"), relativeTime(*c.openedAt, nowMs));
+    if (c.frecency > 1)
+        add(Text::tr("Frecency"), QString::number(std::round(c.frecency * 10) / 10));
+    return rows;
+}
+
+QString RootSearch::relativeTime(qint64 ms, qint64 nowMs) {
+    const qint64 s = std::max<qint64>(0, qRound64(double(nowMs - ms) / 1000));
+    if (s < 60)
+        return Text::tr("Just now");
+    if (s < 3600)
+        return Text::tr("%n min ago", "", int(s / 60));
+    if (s < 86400)
+        return Text::tr("%n h ago", "", int(s / 3600));
+    const qint64 d = s / 86400;
+    return d == 1 ? Text::tr("Yesterday") : Text::tr("%n days ago", "", int(d));
+}
+
+void RootSearch::Index::load(const QList<Candidate> &candidates) {
+    QList<Flea::Entry> entries;
+    m_ids.clear();
+    entries.reserve(candidates.size());
+    auto fold = [](const QStringList &values) {
+        QStringList out;
+        for (const QString &value : values)
+            out << Ranker::transliterate(value);
+        return out;
+    };
+    for (const Candidate &c : candidates) {
+        Flea::Entry entry;
+        entry.title = Ranker::transliterate(c.title);
+        entry.subtitle = Ranker::transliterate(c.subtitle);
+        entry.alternateTitles = fold(c.alternateTitles);
+        entry.keywords = fold(c.keywords);
+        entry.bundleId = Ranker::transliterate(c.bundleId);
+        entries << entry;
+        m_ids << c.id;
+    }
+    m_catalog.load(entries);
+}
+
+bool RootSearch::Index::usable(const QString &query) {
+    const QString q = query.trimmed();
+    return !q.isEmpty() && q.size() <= Flea::MaxQueryChars;
+}
+
+QHash<QString, Flea::Hit> RootSearch::Index::hits(const QString &query, const QString &sensitivity) const {
+    QHash<QString, Flea::Hit> out;
+    if (!usable(query))
+        return out;
+    const QString folded = Ranker::transliterate(query.toLower()).trimmed();
+    const QHash<int, Flea::Hit> found = m_catalog.search(folded, Flea::sensitivity(sensitivity));
+    for (auto it = found.constBegin(); it != found.constEnd(); ++it)
+        if (it.key() >= 0 && it.key() < m_ids.size())
+            out.insert(m_ids[it.key()], it.value());
+    return out;
+}

@@ -1,0 +1,172 @@
+#include "stores.h"
+
+#include <QDir>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QTimer>
+
+CommandStore::CommandStore(const QString &root, QObject *parent)
+    : QObject(parent), m_store(root, root + "/commands.json", 1) {
+    read();
+    // A hand edit, a checkout or a sync replaces the file; Omago's own
+    // writes come back the same way and change nothing.
+    auto reread = [this] {
+        const auto before = m_commands;
+        m_store.reload();
+        read();
+        bool same = before.size() == m_commands.size();
+        for (auto it = before.constBegin(); same && it != before.constEnd(); ++it) {
+            const RootSearch::Settings now = m_commands.value(it.key());
+            same = m_commands.contains(it.key()) && now.alias == it->alias && now.favoriteOrder == it->favoriteOrder
+                   && now.enabled == it->enabled;
+        }
+        if (!same)
+            emit changed();
+    };
+    connect(&m_watcher, &QFileSystemWatcher::fileChanged, this, reread);
+    connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, [this, reread] {
+        watch();
+        reread();
+    });
+    watch();
+}
+
+QJsonObject CommandStore::toJson(const RootSearch::Settings &settings) {
+    QJsonObject object;
+    if (!settings.alias.isEmpty())
+        object.insert("alias", settings.alias);
+    if (settings.favoriteOrder)
+        object.insert("favoriteOrder", *settings.favoriteOrder);
+    if (!settings.enabled)
+        object.insert("enabled", false);
+    return object;
+}
+
+RootSearch::Settings CommandStore::fromJson(const QJsonObject &object) {
+    RootSearch::Settings settings;
+    settings.alias = object.value("alias").toString().trimmed().toLower();
+    if (object.value("favoriteOrder").isDouble())
+        settings.favoriteOrder = object.value("favoriteOrder").toInt();
+    settings.enabled = object.value("enabled").toBool(true);
+    return settings;
+}
+
+void CommandStore::read() {
+    m_commands.clear();
+    const QJsonObject commands = m_store.data().value("commands").toObject();
+    for (auto it = commands.constBegin(); it != commands.constEnd(); ++it)
+        m_commands.insert(it.key(), fromJson(it.value().toObject()));
+}
+
+void CommandStore::update(const QString &id, const std::function<void(RootSearch::Settings &)> &change) {
+    RootSearch::Settings settings = m_commands.value(id);
+    change(settings);
+    if (toJson(settings).isEmpty())
+        m_commands.remove(id);
+    else
+        m_commands.insert(id, settings);
+    write();
+}
+
+void CommandStore::setFavoriteOrders(const QHash<QString, std::optional<int>> &orders) {
+    for (auto it = orders.constBegin(); it != orders.constEnd(); ++it) {
+        RootSearch::Settings settings = m_commands.value(it.key());
+        settings.favoriteOrder = it.value();
+        if (toJson(settings).isEmpty())
+            m_commands.remove(it.key());
+        else
+            m_commands.insert(it.key(), settings);
+    }
+    write();
+}
+
+void CommandStore::write() {
+    QJsonObject data = m_store.data();
+    QJsonObject commands;
+    for (auto it = m_commands.constBegin(); it != m_commands.constEnd(); ++it)
+        commands.insert(it.key(), toJson(*it));
+    data.insert("commands", commands);
+    m_store.setData(data);
+    // The first write makes the folder and the file, which are then watched.
+    QTimer::singleShot(JsonStore::writeDelayMs + 50, this, &CommandStore::watch);
+    emit changed();
+}
+
+void CommandStore::watch() {
+    const QString folder = QFileInfo(m_store.path()).absolutePath();
+    if (QFileInfo(folder).isDir() && !m_watcher.directories().contains(folder))
+        m_watcher.addPath(folder);
+    if (QFileInfo::exists(m_store.path()) && !m_watcher.files().contains(m_store.path()))
+        m_watcher.addPath(m_store.path());
+}
+
+FrecencyStore::FrecencyStore(const QString &root, QObject *parent)
+    : QObject(parent), m_store(root, root + "/db/frecency.json", 1) {
+    const QJsonObject data = m_store.data();
+    const QJsonObject items = data.value("items").toObject();
+    for (auto it = items.constBegin(); it != items.constEnd(); ++it)
+        m_items.insert(it.key(), fromJson(it.value().toObject()));
+    for (const QJsonValue &query : data.value("searchHistory").toArray())
+        if (query.isString() && !query.toString().trimmed().isEmpty())
+            m_history << query.toString();
+    m_history = m_history.mid(0, SearchHistoryLimit);
+}
+
+QStringList FrecencyStore::pushSearchHistory(const QStringList &history, const QString &query) {
+    const QString q = query.trimmed();
+    if (q.isEmpty())
+        return history;
+    QStringList list = history;
+    list.removeAll(q);
+    list.prepend(q);
+    return list.mid(0, SearchHistoryLimit);
+}
+
+QJsonObject FrecencyStore::toJson(const Frecency::Entry &entry) {
+    QJsonObject object;
+    if (entry.anchor)
+        object.insert("anchor", *entry.anchor);
+    object.insert("openedAt", double(entry.openedAt));
+    QJsonArray terms;
+    for (const Ranker::SearchTerm &term : entry.searchTerms)
+        terms << QJsonObject{{"term", term.term}, {"at", double(term.at)}};
+    object.insert("searchTerms", terms);
+    return object;
+}
+
+Frecency::Entry FrecencyStore::fromJson(const QJsonObject &object) {
+    Frecency::Entry entry;
+    if (object.value("anchor").isDouble())
+        entry.anchor = object.value("anchor").toDouble();
+    entry.openedAt = qint64(object.value("openedAt").toDouble());
+    for (const QJsonValue &value : object.value("searchTerms").toArray()) {
+        const QJsonObject term = value.toObject();
+        if (term.value("term").isString())
+            entry.searchTerms << Ranker::SearchTerm{term.value("term").toString(), qint64(term.value("at").toDouble())};
+    }
+    return entry;
+}
+
+void FrecencyStore::recordVisit(const QString &id, const QString &query, qint64 nowMs) {
+    const auto prior = m_items.constFind(id);
+    m_items.insert(id, Frecency::recordVisit(prior == m_items.constEnd() ? std::nullopt : std::optional(*prior), nowMs,
+                                             query.trimmed()));
+    m_history = pushSearchHistory(m_history, query);
+    write();
+}
+
+void FrecencyStore::reset(const QString &id) {
+    if (m_items.remove(id))
+        write();
+}
+
+void FrecencyStore::write() {
+    QJsonObject data = m_store.data();
+    QJsonObject items;
+    for (auto it = m_items.constBegin(); it != m_items.constEnd(); ++it)
+        items.insert(it.key(), toJson(*it));
+    data.insert("items", items);
+    data.insert("searchHistory", QJsonArray::fromStringList(m_history));
+    m_store.setData(data);
+    emit changed();
+}

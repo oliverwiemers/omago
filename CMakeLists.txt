@@ -64,6 +64,8 @@ foreach(test_source ${omago_tests})
   get_filename_component(test_name ${test_source} NAME_WE)
   add_executable(${test_name} ${test_source} src/resources.qrc)
   target_link_libraries(${test_name} PRIVATE omago_core Qt6::Test tomlplusplus::tomlplusplus)
+  # Test data (tests/fixtures) is read where it is checked in.
+  target_compile_definitions(${test_name} PRIVATE OMAGO_TESTS_DIR="${CMAKE_SOURCE_DIR}/tests")
   add_test(NAME ${test_name} COMMAND ${test_name})
   set_tests_properties(${test_name} PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)
 endforeach()
