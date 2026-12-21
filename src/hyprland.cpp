@@ -122,6 +122,20 @@ void Hyprland::dispatch(const QString &lua, const QString &classic, std::functio
     });
 }
 
+bool Hyprland::requestNow(const QByteArray &command, int timeoutMs) {
+    if (!available())
+        return false;
+    QLocalSocket socket;
+    socket.connectToServer(m_directory + "/.socket.sock");
+    if (!socket.waitForConnected(timeoutMs))
+        return false;
+    socket.write(command);
+    if (!socket.waitForBytesWritten(timeoutMs))
+        return false;
+    // Hyprland has acted once it answers.
+    return socket.waitForReadyRead(timeoutMs);
+}
+
 Hyprland::Monitor Hyprland::monitor(const QString &name) const {
     for (const Monitor &monitor : m_monitors)
         if (monitor.name == name)

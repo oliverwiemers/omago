@@ -107,6 +107,17 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+-"; onActivated: launcher.zoomBy(-1) }
     Shortcut { sequence: "Ctrl+0"; onActivated: launcher.zoomReset() }
     Shortcut { sequences: ["F1", "Ctrl+?", "Ctrl+Shift+/"]; onActivated: launcher.toggleHelp() }
+    // Inside Omago's submap Omarchy's universal Super+Backspace and Super+V
+    // arrive as they are, so they do here what they do everywhere else.
+    Shortcut { sequence: "Meta+Backspace"; enabled: win.listKeys; onActivated: launcher.query = "" }
+    Shortcut {
+        sequence: "Meta+V"
+        enabled: win.listKeys
+        onActivated: {
+            search.forceActiveFocus()
+            search.paste()
+        }
+    }
     Shortcut { sequence: "Ctrl+1"; enabled: win.listKeys; onActivated: launcher.openNth(1) }
     Shortcut { sequence: "Ctrl+2"; enabled: win.listKeys; onActivated: launcher.openNth(2) }
     Shortcut { sequence: "Ctrl+3"; enabled: win.listKeys; onActivated: launcher.openNth(3) }

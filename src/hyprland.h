@@ -42,6 +42,10 @@ public:
     // A dispatcher in the Lua form Hyprland 0.56 and later take, and the
     // classic form when that one isn't understood.
     void dispatch(const QString &lua, const QString &classic, std::function<void(bool ok)> done = {});
+    // Sends a request and waits, at most `timeoutMs` for each step, until
+    // Hyprland has answered: for the last word on the way out, when no
+    // event loop is left to wait on.
+    bool requestNow(const QByteArray &command, int timeoutMs = 200);
 
     QString focusedMonitor() const { return m_focusedMonitor; }
     QList<Monitor> monitors() const { return m_monitors; }

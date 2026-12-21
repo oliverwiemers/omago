@@ -371,6 +371,56 @@ private slots:
         QVERIFY2(f.warnings.isEmpty(), qPrintable(f.warnings.join('\n')));
     }
 
+    void theActionPanelTakesTheListKeys() {
+        Fixture f;
+        QVERIFY(f.open());
+        type(f.window, "folio");
+        QTest::keyClick(f.window, Qt::Key_K, Qt::ControlModifier);
+        QTRY_VERIFY(f.find("panelFilter")->hasActiveFocus());
+        QCOMPARE(f.launcher.panelSelected(), 0);
+        QTest::keyClick(f.window, Qt::Key_Down);
+        QCOMPARE(f.launcher.panelSelected(), 1);
+        QTest::keyClick(f.window, Qt::Key_N, Qt::ControlModifier);
+        QCOMPARE(f.launcher.panelSelected(), 2);
+        // Emacs's up, inside a panel.
+        QTest::keyClick(f.window, Qt::Key_P, Qt::ControlModifier);
+        QCOMPARE(f.launcher.panelSelected(), 1);
+        QCOMPARE(f.launcher.filter(), QString("all"));
+        QTest::keyClick(f.window, Qt::Key_Up);
+        QCOMPARE(f.launcher.panelSelected(), 0);
+        // The list behind stays where it was.
+        QCOMPARE(f.launcher.selectedId(), QString("app:folio"));
+        // Ctrl+K again closes it, even from its field.
+        QTest::keyClick(f.window, Qt::Key_K, Qt::ControlModifier);
+        QCOMPARE(f.launcher.panel(), QString());
+        QTRY_VERIFY(f.find("search")->hasActiveFocus());
+        QVERIFY2(f.warnings.isEmpty(), qPrintable(f.warnings.join('\n')));
+    }
+
+    void vimMotionsMoveWithCtrlJK() {
+        Fixture f;
+        Config config;
+        config.navigation = "vim";
+        f.launcher.setConfig(config, {});
+        QVERIFY(f.open());
+        QCOMPARE(f.launcher.selected(), 1);
+        QTest::keyClick(f.window, Qt::Key_J, Qt::ControlModifier);
+        QCOMPARE(f.launcher.selected(), 2);
+        QTest::keyClick(f.window, Qt::Key_K, Qt::ControlModifier);
+        QCOMPARE(f.launcher.selected(), 1);
+        QCOMPARE(f.launcher.panel(), QString());
+        // The actions move to Alt+K.
+        QTest::keyClick(f.window, Qt::Key_K, Qt::AltModifier);
+        QCOMPARE(f.launcher.panel(), QString("actions"));
+        QTest::keyClick(f.window, Qt::Key_J, Qt::ControlModifier);
+        QCOMPARE(f.launcher.panelSelected(), 1);
+        // Super+J/K, as they arrive inside Omago's submap.
+        QTest::keyClick(f.window, Qt::Key_Escape);
+        QTest::keyClick(f.window, Qt::Key_J, Qt::MetaModifier);
+        QCOMPARE(f.launcher.selected(), 2);
+        QVERIFY2(f.warnings.isEmpty(), qPrintable(f.warnings.join('\n')));
+    }
+
     void theAboutPanelAndTheShortcutsShow() {
         Fixture f;
         QVERIFY(f.open());
