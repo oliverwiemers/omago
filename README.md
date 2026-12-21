@@ -22,7 +22,7 @@ Phase 0, the foundation, is done; nothing to search yet beyond a made-up list of
 - **Settings** in `~/.config/omago/config.toml`, read again on save; a mistake is shown in the footer with its line.
 - **`--demo`**: a made-up desktop with its own daemon (`omago --demo show`), for screenshots and trying things without touching the real one.
 
-`ALT + SPACE` still reaches the installed earlier Omago until milestone M1 in the roadmap.
+To use it, install it for your user, start the daemon at login and bind a key to the client, for example in Hyprland's Lua config `o.launch_on_start("omago daemon")` and `o.bind("ALT + SPACE", "Omago", "omago toggle")`.
 
 ## Build and test
 
@@ -32,7 +32,12 @@ bin/test           # build, then run every test offscreen
 bin/measure-open   # on Hyprland: time 20 shows of a demo window, kept mapped and remapped
 ```
 
-The build makes two programs: `build/omago`, the client, and `build/omago-daemon`, the window, which installs to `lib/omago/`. `omago daemon` turns into the daemon, so autostart runs `omago daemon` as before.
+The build makes two programs: `build/omago`, the client, and `build/omago-daemon`, the window, which installs to `lib/omago/`. `omago daemon` turns into the daemon, so autostart runs `omago daemon`.
+
+```sh
+cmake --install build --prefix ~/.local   # install for this user
+omago quit                                # then start `omago daemon` again
+```
 
 ## Credits
 

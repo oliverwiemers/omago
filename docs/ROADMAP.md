@@ -40,7 +40,7 @@ Measured with `bin/measure-open` (20 shows each): kept mapped, 0.7 ms from the c
 - [ ] Currencies from the ECB as in the Tuna version (fetched only when needed, cached 12 h, `exchange_rates = false` turns it off).
 - [ ] Colours and their conversions with a swatch (from the Tuna version).
 - [ ] Calculator card with Copy Answer, Paste Answer, Copy Question and Answer; Calculator History view; continue calculating with an answer.
-- [ ] **M1** (ask first): install, restart the daemon through Hyprland, let the user try it on `ALT + SPACE`.
+- [ ] **M1** (ask first): install, restart the daemon through Hyprland, let the user try it on `ALT + SPACE`. (The Phase 0 build has been on `ALT + SPACE` since 2026-12-21, at the user's request; M1 is the first install that searches.)
 
 ## Phase 3: Windows and themes
 

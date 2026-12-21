@@ -2,8 +2,11 @@
 Type=Application
 Name=Omago
 Comment=Search apps, Omarchy actions and more from the keyboard
+Comment[da]=Søg efter apps, Omarchy-handlinger og mere fra tastaturet
+Comment[de]=Apps, Omarchy-Aktionen und mehr per Tastatur suchen
 Exec=omago show
 Icon=omago
 Terminal=false
 Categories=Utility;
+Keywords=launcher;search;run;command;
 StartupWMClass=omago
