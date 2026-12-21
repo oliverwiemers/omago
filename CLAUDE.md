@@ -1,0 +1,62 @@
+# Omago: instructions for coding agents
+
+Omago is a native launcher and command palette for Omarchy, written in C++17 and Qt 6 Quick. It is a native port of [omacast](https://github.com/typecraft-dev/oma-cast), a Raycast-style launcher that runs as a QML plugin inside omarchy-shell. It also brings over what worked in the earlier, Tuna-style Omago, and adds features from other launchers that make sense on Hyprland.
+
+The user writes in German. **Reply to the user in German.** Code, comments, commit messages, the README and the docs are written in English.
+
+## Read first
+
+| File | What it holds |
+|---|---|
+| `docs/SPEC.md` | What Omago is, its principles and architecture, and the feature catalog with a priority for each feature |
+| `docs/ROADMAP.md` | The phases in order, with acceptance criteria. Work on the first phase that is not done, and tick its boxes as they are finished |
+| `docs/research/omacast.md` | omacast in detail: every feature, key, config key and store; 32 lessons a port must keep; the algorithms to port, with line counts |
+| `docs/research/launchers.md` | What tinycast, Vicinae, Raycast, Alfred, Walker, Albert, PowerToys and Spotlight do, and candidate features A1–H4 with effort and recommendation |
+
+Building an Omarchy app follows the skill **omarchy-make-app** (`~/.claude/skills/omarchy-make-app/`, the same as `/usr/share/omarchy/default/agents/skills/omarchy-make-app/`). It is binding here: theme and language followed live, `qsTr`/`tr` everywhere with catalogs in `src/i18n/`, `theme.radius` corners, keyboard first, `QSaveFile` for writes, no polling, and the test and look loop. Read it before changing the window.
+
+## Reference code (read-only)
+
+- **omacast:** `~/.config/omarchy/plugins/typecraft.omacast`, a git checkout of the upstream repository, MIT. Port from it, and keep its tests' golden tables as test data. **Never run it**: not its `bin/omacast` CLI, not `omarchy-shell`, not its smoke test. It is the user's live launcher for the `CTRL + ALT` window commands and the clipboard.
+- **The Tuna-style Omago:** branch `tuna` (tag `v0.1.0-tuna`), checked out in `~/Work/omago-tuna`. Its modules are tested C++ that can be reused: `ipc` (daemon and client over a local socket), `platform` (a `Platform` interface with a `FakePlatform` in `tests/support.h`), `calc` (currencies from the ECB, time zones, colours), `windowlayout`, `theme` and `translator`, `config` (TOML through tomlplusplus), `demo` (the made-up desktop behind `--demo`) and `main.cpp`'s client commands, which answer without creating a `QGuiApplication`. Copy and adapt; never commit to that branch or edit that worktree.
+- **tinycast, Vicinae, Walker, Ulauncher, Anyrun, Sherlock, espanso and Albert are copyleft or source-available: ideas only, never their code.** Raycast's `raycast/extensions` and `raycast/script-commands` repositories and PowerToys are MIT and may be adapted with their notice. `docs/research/launchers.md` §4 has the table.
+
+## Ground rules
+
+1. **No user text in another process's arguments.** Queries, clipboard text, calculator questions and answers, and snippet text go to other processes on stdin or through files that only the user can read. `/proc/<pid>/cmdline` is readable by every local user. The only exception is a script command's own arguments.
+2. **Private files.** Omago's directories are `0700` and its stores `0600`, made so before the first write. Modes are only ever tightened.
+3. **No telemetry, and no network access the user didn't ask for.** Currency rates are fetched only when a conversion is typed, and can be turned off.
+4. **Never edit Omarchy's files.** Read `omarchy-menu.jsonc`, themes and emoji keywords in place. Omago never changes the user's Hyprland or Omarchy config by itself; a future `omago setup hyprland` writes only its own file, after showing the plan and asking.
+5. **Ranking is a port, not a replacement.** Port omacast's ranker (`core/Ranker.js`) and Flea's typed matcher with their golden tests. Don't substitute another fuzzy matcher.
+6. **Plain files for what the user writes.** Config, aliases, favourites, quicklinks, snippets and scripts live under `~/.config/omago` as files that can be versioned. What the app learns or records (frecency, history, the clipboard) lives under `~/.local/share/omago` and must never land in `~/.config`.
+7. **React to events, never poll.** Watch files with `QFileSystemWatcher` and Hyprland through its event socket.
+8. **Attribution.** Code translated from omacast keeps its MIT notice in `LICENSE`. Flea's notice is added when its matcher is ported, and Unicode's when emoji data is bundled.
+
+## The user's desktop
+
+- **Never look at the real desktop.** No screenshots of it, and no reading the user's clipboard, files or windows to check something. Every look goes through `--demo`, a made-up desktop.
+- **Never start the app's window from the shell**; it never returns. Look at it with `omarchy agent look app [--keys …] [--language …] [--theme …] --out <file> -- ./build/omago --demo`, and `mkdir -p` the output folder first.
+- **Never move, close or focus the user's real windows** to try something. Check dispatchers with a made-up address such as `address:0xdeadbeef00`.
+- **Never start the daemon from the agent's shell.** It would live as a child of that shell. Start it through Hyprland: `hyprctl dispatch 'hl.dsp.exec_cmd("uwsm-app -- omago daemon")'`.
+- **`ALT + SPACE` runs `omago toggle`, and autostart runs `omago daemon`** (both in the user's `~/.config/hypr`). Today they reach the installed Tuna-style Omago in `~/.local/bin/omago`. **Don't run `cmake --install` until the roadmap's milestone M1 is reached**, because it replaces that binary. From then on, keep `omago toggle`, `omago show`, `omago hide`, `omago daemon` and `omago quit` working, so the binding keeps working.
+- Editing anything under `~/.config/hypr` happens only when the user asks, through the omarchy skill: back up first, then `hyprctl reload` and `hyprctl configerrors`.
+- Don't mute crash notifications (`omarchy-crash-mute`) unless asked.
+
+## Working loop
+
+1. `bin/build`, then `bin/test` (offscreen; arguments go to `ctest`, so `bin/test -V` shows each test function). Keep the build free of warnings.
+2. `/usr/lib/qt6/bin/qmllint --unqualified disable src/*.qml` after every QML change. Its only accepted warning is `Member "layoutDirection" not found on type "QQmlApplication"`.
+3. Look at every window change with `omarchy agent look app … --demo`: the user's theme, `--theme catppuccin-latte`, `--language da` and `--language de`, and `--language ar` for right to left. Open every view and popup with `--keys`.
+4. Tests never touch the real desktop. They go through the `Platform` interface and its fake, a fake Hyprland socket, and temporary directories.
+5. Strings: `tr()` / `qsTr()`, with `en.json`, `de.json` and `da.json` kept in step. Edit the catalogs with a script: load the JSON, add the keys, sort them, write with `indent=2` and `ensure_ascii=False`.
+6. Commit with a short imperative message, and end every commit message with the trailer `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Push to `origin main` and check that CI turns green (`gh run list --limit 1`, `gh run watch`).
+7. After a phase: tick its boxes in `docs/ROADMAP.md` and update the README's feature list. Give the user a short report in German: what works, how to try it, and what is next.
+
+## Code conventions learned so far
+
+- `src/` stays flat, as a static library `omago_core`; CMake picks up new files and every `tests/*_tests.cpp` by itself.
+- Aggregate structs with new fields get default member initializers (`QString color = {};`), or `-Wmissing-field-initializers` fires.
+- No defaulted `operator==`.
+- Derive prefix lengths from the prefix (`prefix.size()`), never hard-code them.
+- In tests, take the last call with a helper that returns an empty value (`lastStarted()`), never `constLast()` on a list that may be empty; a test that expected a call should fail, not crash.
+- moc can't read raw string literals that contain a lone `"`. Write such strings as ordinary escaped literals.

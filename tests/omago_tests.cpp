@@ -11,15 +11,9 @@
 #include <QQuickWindow>
 #include <QRegularExpression>
 #include <QTemporaryDir>
-#include <QSignalSpy>
 #include <QtTest>
 
-#include "actions.h"
-#include "demo.h"
-#include "desk.h"
-#include "icons.h"
-#include "launcher.h"
-#include "learning.h"
+#include "backend.h"
 #include "theme.h"
 #include "translator.h"
 
@@ -46,13 +40,6 @@ QQuickItem *item(QQuickItem *from, const QString &name) {
             return found;
     }
     return nullptr;
-}
-
-// Types a text into the window a key at a time, the way a keyboard would.
-// QTest::keyClicks only takes a widget, and the window has none.
-void typeInto(QWindow *window, const QString &text) {
-    for (const QChar character : text)
-        QTest::keyClick(window, character.toLatin1());
 }
 
 // A hyprctl that answers with response.json beside it and counts its calls.
@@ -181,6 +168,12 @@ class OmagoTests : public QObject {
 
 private slots:
     void initTestCase() { QQuickStyle::setStyle("Material"); }
+
+    void primaryActionCounts() {
+        Backend backend;
+        backend.primaryAction();
+        QCOMPARE(backend.count(), 1);
+    }
 
     void themeFallsBack() {
         QTemporaryDir dir;
@@ -369,55 +362,13 @@ private slots:
         QVERIFY2(problems.isEmpty(), qPrintable(problems.join('\n')));
     }
 
-    void iconsTellPicturesFromWhatTheWindowDraws() {
-        QTemporaryDir dir;
-        QVERIFY(write(dir.path() + "/picture.png", "not really a picture"));
-        Icons icons;
-        // Line icons and characters are the window's own to draw.
-        QCOMPARE(icons.source("glyph:folder"), QString());
-        QCOMPARE(icons.source("text:🐟"), QString());
-        QCOMPARE(icons.source(QString()), QString());
-        // A picture is only asked for when it is there, so the window never
-        // logs a failed load for an app that names an icon it didn't install.
-        QCOMPARE(icons.source(dir.path() + "/picture.png"), QUrl::fromLocalFile(dir.path() + "/picture.png").toString());
-        QCOMPARE(icons.source(dir.path() + "/missing.png"), QString());
-        QCOMPARE(icons.source("no-such-icon-in-any-theme"), QString());
-        QVERIFY(!icons.glyphFont().isEmpty());
-    }
-
-    void demoIsAMadeUpDesktopThatStartsNothing() {
-        QTemporaryDir dir;
-        Demo::Stage stage;
-        Catalogs catalogs(&stage, Demo::populate(dir.path()));
-        catalogs.setConfig(Demo::config(dir.path()));
-        QTRY_VERIFY(!catalogs.items("files").isEmpty());
-
-        QVERIFY(catalogs.find("app:folio").isValid());
-        QCOMPARE(catalogs.items("windows").size(), 2);
-        QCOMPARE(catalogs.items("clipboard").size(), 4);
-        // Everything it lists is under its own folder and reads as a home.
-        for (const Item &file : catalogs.items("files")) {
-            QVERIFY2(file.value.startsWith(dir.path()), qPrintable(file.value));
-            QVERIFY2(file.subtitle.startsWith('~'), qPrintable(file.subtitle));
-        }
-        QVERIFY(stage.start("anything", {}));
-        Sources::setHome(QString());
-    }
-
-    void windowShowsTheLauncherAndPassesItTheKeys() {
+    void windowLoadsAndAnswersTheKeyboard() {
         // A temp language and theme, so the test never depends on the desktop's.
         QTemporaryDir dir;
         Translator translator(dir.path() + "/language");
         QCoreApplication::installTranslator(&translator);
         Theme theme(dir.path());
-        Icons icons;
-        Desk desk;
-        Catalogs catalogs(&desk.platform, desk.paths);
-        Learning learning;
-        Actions actions(&desk.platform, &catalogs, dir.path() + "/config.toml");
-        Launcher launcher(&catalogs, &actions, &learning);
-        launcher.setConfig(desk.config);
-        QTRY_VERIFY(!catalogs.items("files").isEmpty());
+        Backend backend;
 
         QQmlApplicationEngine engine;
         QStringList warnings;
@@ -425,133 +376,37 @@ private slots:
             for (const auto &error : errors)
                 warnings << error.toString();
         });
-        engine.addImageProvider("icon", new IconProvider);
         engine.rootContext()->setContextProperty("translator", &translator);
         engine.rootContext()->setContextProperty("theme", &theme);
-        engine.rootContext()->setContextProperty("icons", &icons);
-        engine.rootContext()->setContextProperty("launcher", &launcher);
-        engine.rootContext()->setContextProperty("overlay", false);
+        engine.rootContext()->setContextProperty("backend", &backend);
         engine.load(QUrl("qrc:/Main.qml"));
         QVERIFY(!engine.rootObjects().isEmpty());
         auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
         QVERIFY(window);
-        // Hidden until it is called for.
-        QVERIFY(!window->isVisible());
-        launcher.summon();
         QVERIFY(QTest::qWaitForWindowExposed(window));
         window->requestActivate();
         QVERIFY(QTest::qWaitForWindowActive(window));
 
-        // What is typed in the window is searched for, and shows in the list.
-        typeInto(window, "fire");
-        QCOMPARE(launcher.current(0).id, QString("app:firefox"));
-        auto *list = item(window->contentItem(), "results");
-        QVERIFY(list);
-        QVERIFY(list->isVisible());
-        QCOMPARE(list->property("count").toInt(), launcher.results()->rowCount());
-        QCOMPARE(list->property("currentIndex").toInt(), 0);
-        auto *title = item(window->contentItem(), "title0");
-        QVERIFY(title);
-        QVERIFY(title->property("text").toString().endsWith("fox"));
-        // The slot for a target is only there when the action takes one.
-        QVERIFY(!item(window->contentItem(), "slot2")->isVisible());
+        auto *count = item(window->contentItem(), "count");
+        QVERIFY(count);
+        QTest::keyClick(window, Qt::Key_Space);
+        QCOMPARE(count->property("text").toString(), QString("1 press"));
+        QTest::keyClick(window, Qt::Key_Space);
+        QCOMPARE(count->property("text").toString(), QString("2 presses"));
+        QCOMPARE(backend.count(), 2);
 
-        QTest::keyClick(window, Qt::Key_Down);
-        QCOMPARE(list->property("currentIndex").toInt(), 1);
-        QTest::keyClick(window, Qt::Key_Up);
-        QTest::keyClick(window, Qt::Key_Tab);
-        QCOMPARE(launcher.pane(), 1);
-        QTest::keyClick(window, Qt::Key_Tab, Qt::ShiftModifier);
-        QCOMPARE(launcher.pane(), 0);
+        // The caption reads on the accent: black on the fallback yellow.
+        auto *button = item(window->contentItem(), "countButton");
+        QVERIFY(button);
+        QCOMPARE(button->property("contentItem").value<QQuickItem *>()->property("color").value<QColor>(),
+                 theme.accentForeground());
 
-        // Text Mode hands the keyboard to the editor in the slot, and what
-        // is typed there reaches the launcher as text.
-        QTest::keyClick(window, Qt::Key_Backspace);
-        typeInto(window, ".");
-        QCOMPARE(launcher.mode(), QString("text"));
-        auto *editor = item(window->contentItem(), "editor0");
-        QVERIFY(editor);
-        QTRY_VERIFY(editor->hasActiveFocus());
-        typeInto(window, "6*7");
-        QCOMPARE(launcher.text(), QString("6*7"));
-        QCOMPARE(launcher.current(0).value, QString("42"));
-        QCOMPARE(item(window->contentItem(), "detail0")->property("text").toString(), QString("= 42"));
-        QCOMPARE(item(window->contentItem(), "mode")->property("text").toString(), QString("Text"));
-
-        // Escape leaves Text Mode, and the keys are the launcher's again.
-        QTest::keyClick(window, Qt::Key_Escape);
-        QCOMPARE(launcher.mode(), QString("fuzzy"));
-        QVERIFY(launcher.shown());
-        QTRY_VERIFY(item(window->contentItem(), "keys")->hasActiveFocus());
-        QCOMPARE(editor->property("text").toString(), QString());
-
-        // The shortcuts open over it, and Escape closes them, not the launcher.
         auto *help = window->findChild<QObject *>("help");
-        QTest::keyClick(window, Qt::Key_F1);
+        QTest::keyClick(window, '?');
         QTRY_VERIFY(help->property("opened").toBool());
         // A Material popup animates out: `opened` drops at once, `visible` after.
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!help->property("visible").toBool());
-        QVERIFY(launcher.shown());
-
-        // A target slot appears for an action that needs one.
-        typeInto(window, "notes");
-        QTest::keyClick(window, Qt::Key_Tab);
-        typeInto(window, "open w");
-        QVERIFY(item(window->contentItem(), "slot2")->isVisible());
-        QTest::keyClick(window, Qt::Key_Return);
-        QCOMPARE(launcher.pane(), 2);
-        typeInto(window, "edit");
-        QTest::keyClick(window, Qt::Key_Return);
-        QCOMPARE(desk.platform.last("uwsm-app").arguments, QStringList({"--", "editor.desktop", desk.path("Documents/notes.md")}));
-
-        // Having run, it goes, and comes back empty.
-        QVERIFY(!launcher.shown());
-        QTRY_VERIFY(!window->isVisible());
-        launcher.summon();
-        QVERIFY(QTest::qWaitForWindowExposed(window));
-        window->requestActivate();
-        QVERIFY(QTest::qWaitForWindowActive(window));
-        QCOMPARE(launcher.index(), -1);
-
-        // Something that fails is said in the window, which stays.
-        desk.platform.missing << "uwsm-app";
-        typeInto(window, "fire");
-        QTest::keyClick(window, Qt::Key_Return);
-        QVERIFY(window->isVisible());
-        QVERIFY(item(window->contentItem(), "status")->property("text").toString().contains("uwsm-app"));
-
-        // Large Type covers the window until a key is pressed.
-        QTest::keyClick(window, Qt::Key_Backspace);
-        typeInto(window, ".");
-        typeInto(window, "B14");
-        QTest::keyClick(window, Qt::Key_Tab);
-        typeInto(window, "large");
-        QTest::keyClick(window, Qt::Key_Return);
-        QVERIFY(item(window->contentItem(), "largeType")->isVisible());
-        QTest::keyClick(window, Qt::Key_Space);
-        QTRY_VERIFY(!window->isVisible());
-
-        // Ctrl+W puts it away, and closing the window does the same
-        // rather than ending Omago.
-        launcher.summon();
-        QVERIFY(QTest::qWaitForWindowExposed(window));
-        window->requestActivate();
-        QVERIFY(QTest::qWaitForWindowActive(window));
-        QTest::keyClick(window, Qt::Key_W, Qt::ControlModifier);
-        QVERIFY(!launcher.shown());
-        launcher.summon();
-        QVERIFY(QTest::qWaitForWindowExposed(window));
-        window->close();
-        QVERIFY(!launcher.shown());
-
-        QSignalSpy quit(&launcher, &Launcher::quitRequested);
-        launcher.summon();
-        QVERIFY(QTest::qWaitForWindowExposed(window));
-        window->requestActivate();
-        QVERIFY(QTest::qWaitForWindowActive(window));
-        QTest::keyClick(window, Qt::Key_Q, Qt::ControlModifier);
-        QCOMPARE(quit.count(), 1);
 
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
         QCoreApplication::removeTranslator(&translator);

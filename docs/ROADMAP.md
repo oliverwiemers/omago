@@ -1,0 +1,106 @@
+# Omago: roadmap
+
+Work through the phases in order. A phase is done when its boxes are ticked, `bin/test` is green locally and in CI, the looks in `CLAUDE.md` have been checked, and the user has had a short report in German. Feature details are in `docs/SPEC.md` §5; how omacast does each thing is in `docs/research/omacast.md`.
+
+Two milestones change the user's desktop. Each needs the user's go-ahead before anything under `~/.config/hypr` changes:
+
+- **M1, after Phase 2:** the new Omago replaces the Tuna-style one on `ALT + SPACE` (`cmake --install build --prefix ~/.local`, then `omago quit` and a restart through Hyprland). The binding and autostart stay as they are.
+- **M2, after Phase 4:** Omago covers everything omacast does. With the user's approval, the `CTRL + ALT` window bindings and the clipboard binding move from omacast to `omago run …` / `omago toggle clipboard`, and omacast's data is imported.
+
+## Phase 0: Foundation
+
+Turn the starter counter into the shell of the launcher.
+
+- [ ] Daemon and client from the Tuna version: `omago [toggle]`, `show`, `hide`, `daemon`, `quit`, `--version`, `--help`; the client never creates a `QGuiApplication` and starts the daemon when none answers.
+- [ ] Layer-shell window (namespace `omago`) kept mapped while hidden; content hidden until the scale has landed; shown on the focused monitor; measured from the client call to the first frame (target: under 50 ms, with the surface kept mapped).
+- [ ] Keys typed between the hotkey and the first frame land in the search field.
+- [ ] Card layout: header with the search field, list area, footer with the primary action and "Actions Ctrl K"; Omarchy theme, radius, text size and language followed live; catalogs `en`, `de`, `da`.
+- [ ] `Platform` interface with a fake for tests; Hyprland socket and event-socket client with a fake socket in tests.
+- [ ] Stores: versioned JSON with `QSaveFile`, `0700` / `0600` created before the first write (test under `umask 022`), read-only on an unreadable or newer file. `config.toml` reader that reports mistakes with their line.
+- [ ] `--demo`: a made-up desktop (apps, windows, monitors) for looks, never the user's.
+- [ ] CI green; README describes the plan honestly ("in development").
+
+## Phase 1: Root search, apps and the Omarchy menu
+
+- [ ] Port omacast's ranker and Flea's typed matcher with their golden tables as Qt Test data; frecency with learned search terms and search history (`frecency.json`).
+- [ ] Apps from desktop entries, minus hidden ones; launch through Omarchy's launcher; desktop actions as rows.
+- [ ] ↵ focuses the open window (desktop id, `StartupWMClass`, web-app URL; from `special:minimized`; raised with `alterzorder top`) after Omago's layer has released the keyboard; Shift+↵ opens a new one.
+- [ ] Omarchy menu: parse `omarchy-menu.jsonc` plus the user's overrides, breadcrumbs, guards run in parallel and published only when complete, live ✓, providers, submenus pushed in place, Open in Omarchy Menu; fixtures for Omarchy v4.0.0 and v4.5.0-rc2 from omacast.
+- [ ] Sections (Favorites, Suggestions, Commands, Applications; Results; fallbacks), root filter, Ctrl+1…9, ↑ history.
+- [ ] Action panel (Ctrl+K), About panel (Ctrl+Shift+K), toasts with Undo and Copy Error Message, HUD through Omarchy's OSD, confirmations for shutdown, restart and log out.
+- [ ] Aliases, favourites with order, Disable Command with Undo, Reset Ranking (`commands.json`).
+- [ ] Emacs and vim navigation, Super+J/K through the `omago` submap, zoom, Esc chain, pop-to-root timeout, compact mode.
+- [ ] Shortcut overlay on `?` / F1.
+
+## Phase 2: Calculator
+
+- [ ] Port `core/Calculator.js` (lexer, grammar, units with dimensions, percentages, dates and holidays, `ago` / `from now`, mixed units, work time, unix time, bases) with its tests as a table; time zones through `QTimeZone` and omacast's place list.
+- [ ] Currencies from the ECB as in the Tuna version (fetched only when needed, cached 12 h, `exchange_rates = false` turns it off).
+- [ ] Colours and their conversions with a swatch (from the Tuna version).
+- [ ] Calculator card with Copy Answer, Paste Answer, Copy Question and Answer; Calculator History view; continue calculating with an answer.
+- [ ] **M1** (ask first): install, restart the daemon through Hyprland, let the user try it on `ALT + SPACE`.
+
+## Phase 3: Windows and themes
+
+- [ ] Port the 52 window commands: geometry as pure functions with omacast's golden table; gaps; halves cycling; Restore per window (200 kept); float on, resize, move, sent twice on odd size changes; title bars and borders counted.
+- [ ] `omago run builtin:window-management.<name>` works without showing the window, and a failure shows a HUD.
+- [ ] Next and previous monitor, move to a workspace (from the Tuna version); Minimize, Toggle Fullscreen, Always on Top.
+- [ ] Switch Windows view: every window, with switch to, close, move to a workspace and the layouts as actions.
+- [ ] Switch Theme view with previews, opening on the current theme; replaces Omarchy's theme row.
+
+## Phase 4: Clipboard, emoji and pasting
+
+- [ ] Settle the clipboard source (`docs/SPEC.md` §7.1), then Clipboard History with categories, dedupe, retention, pins, type filter, detail pane, source app, exclusions and the password-manager hint.
+- [ ] Paste into the window behind (stdin to `wl-copy`, then Shift+Insert, or Ctrl+Shift+V for terminals); paste as plain text; paste sequentially.
+- [ ] OCR and QR actions on images (`tesseract`, `zbarimg`).
+- [ ] Emoji & Symbols grid with Pinned, Recently Used, skin tones and Omarchy's keywords; only visible rows decoded.
+- [ ] Colour picker through `hyprpicker`.
+- [ ] `omago toggle clipboard|emoji|themes|windows` for bindings.
+- [ ] `omago import omacast`: aliases, favourites, disabled commands, frecency, calculator and clipboard history.
+- [ ] **M2** (ask first): offer to move the `CTRL + ALT` window bindings and the clipboard binding from omacast to Omago.
+
+## Phase 5: Scripts and the shell
+
+- [ ] Script Commands (`@raycast.*` and `@omago.*` headers, three arguments, modes silent, compact, fullOutput with a streamed view, inline with a refresh time), run through a login shell with arguments as the only argv text.
+- [ ] Script filters: rows as JSON from a script for each query, debounced and cancelled when superseded.
+- [ ] `>` shell runner: in a terminal on ↵, in the background with its output shown on Ctrl+↵; `$PATH` completion.
+- [ ] `omago pick [--files] [--prompt] [--multi]`.
+
+## Phase 6: Snippets, quicklinks and the web
+
+- [ ] Placeholder engine shared by snippets and quicklinks, with Raycast's grammar and modifiers; tests per placeholder.
+- [ ] Snippets as Markdown files: search by name or keyword, paste with arguments asked in pills, create from the clipboard or selection.
+- [ ] Quicklinks: arguments, any scheme or path, Open With (browser, private window, Omarchy web app), favicons, usable as fallbacks; the Tuna version's links and the ChatGPT and Claude defaults carried over.
+- [ ] Browser bookmarks from Chromium-family profiles and Firefox/Zen (read-only copies), reloaded when they change.
+- [ ] Configurable fallbacks; a typed URL opens directly.
+- [ ] Import and export: Raycast snippets and quicklinks JSON, espanso YAML.
+
+## Phase 7: Files
+
+- [ ] Recent files (`recently-used.xbel` plus Omago's own).
+- [ ] Per-user `plocate` index under `~/.cache/omago` refreshed by a systemd user timer, `fd` for a folder, inotify on Downloads, Desktop and Documents.
+- [ ] File actions: open, open with, show in folder, copy path, copy file, share with LocalSend.
+- [ ] Preview pane on Space; kind filters; projects under configured roots.
+
+## Phase 8: Selection, text and the system
+
+- [ ] `omago selection` with the PRIMARY selection and the copy-shortcut fallback; fitting actions first.
+- [ ] Text transforms as actions on any text; Replace Selection.
+- [ ] Translate.
+- [ ] Audio, Bluetooth, Wi-Fi, media (MPRIS), timers and reminders, kill a process, packages, SSH hosts, uninstall an app, keyboard layouts.
+
+## Phase 9: AI and integration
+
+- [ ] Quick AI with streaming answers (Anthropic, OpenAI-compatible), keys in Secret Service.
+- [ ] AI commands on the selection with Replace, Preview or Copy.
+- [ ] `omago://` deeplinks and Copy Deeplink.
+- [ ] Daily note capture.
+- [ ] Password manager lookup.
+
+## Phase 10: Settings, setup and release
+
+- [ ] `omago doctor`.
+- [ ] `omago setup hyprland`.
+- [ ] Open Configuration File with every setting as a commented example; a settings view only if needed.
+- [ ] README with a screenshot from `--demo`, the full feature list, shortcuts and credits.
+- [ ] Tag `v1.0.0` and a GitHub release; the omarchy-pkgs recipe only when the user wants Omago published.

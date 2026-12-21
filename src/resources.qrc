@@ -1,12 +1,8 @@
 <RCC>
-  <qresource prefix="/">
-    <file>Main.qml</file>
-    <file>PaneSlot.qml</file>
-    <file>ItemIcon.qml</file>
-    <file>Glyph.qml</file>
-    <file alias="omago.svg">../share/omago.svg</file>
-    <file>i18n/en.json</file>
-    <file>i18n/da.json</file>
-    <file>i18n/de.json</file>
-  </qresource>
+    <qresource prefix="/">
+        <file alias="Main.qml">Main.qml</file>
+        <file alias="omago.svg">../share/omago.svg</file>
+        <file alias="i18n/en.json">i18n/en.json</file>
+        <file alias="i18n/da.json">i18n/da.json</file>
+    </qresource>
 </RCC>
