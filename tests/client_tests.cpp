@@ -58,7 +58,16 @@ class ClientTests : public QObject {
         return pids;
     }
 
-    static bool alive(qint64 pid) { return ::kill(pid_t(pid), 0) == 0; }
+    // A detached daemon belongs to PID 1 once its parent is gone, and in a
+    // container PID 1 may never reap it: a zombie has quit all the same.
+    static bool alive(qint64 pid) {
+        QFile stat(QStringLiteral("/proc/%1/stat").arg(pid));
+        if (!stat.open(QIODevice::ReadOnly))
+            return false;
+        const QByteArray line = stat.readAll();
+        const qsizetype name = line.lastIndexOf(')');
+        return name > 0 && line.size() > name + 2 && line.at(name + 2) != 'Z';
+    }
 
 private slots:
     void initTestCase() {
