@@ -2,7 +2,7 @@
 Type=Application
 Name=Omago
 Comment=Search apps, Omarchy actions and more from the keyboard
-Exec=omago %f
+Exec=omago show
 Icon=omago
 Terminal=false
 Categories=Utility;

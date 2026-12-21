@@ -1,0 +1,97 @@
+#pragma once
+
+#include <QByteArray>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QHash>
+#include <QList>
+#include <QString>
+#include <QStringList>
+#include <functional>
+
+#include "platform.h"
+
+// What the test programs share: files in temp directories, and a platform
+// that writes down what would have run instead of running it.
+namespace Support {
+
+inline bool write(const QString &path, const QByteArray &contents) {
+    QDir().mkpath(QFileInfo(path).absolutePath());
+    QFile file(path);
+    return file.open(QIODevice::WriteOnly) && file.write(contents) == contents.size();
+}
+
+inline QByteArray read(const QString &path) {
+    QFile file(path);
+    return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+}
+
+inline bool makeExecutable(const QString &path) {
+    return QFile::setPermissions(path, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+}
+
+class FakePlatform : public Platform {
+public:
+    struct Call {
+        QString program;
+        QStringList arguments;
+        QByteArray input;
+        QString directory;
+    };
+    // What a program run to its end answers with.
+    struct Answer {
+        int exitCode = 0;
+        QByteArray output;
+        QByteArray errors;
+    };
+
+    QList<Call> started; // programs let go with start()
+    QList<Call> ran;     // programs run to their end with run()
+    QHash<QString, Answer> answers; // by program name; anything else exits 0 with no output
+    QStringList missing;            // programs that aren't installed
+    QList<std::function<void()>> waiting; // what later() was asked to do
+
+    bool start(const QString &program, const QStringList &arguments, const QString &directory = QString()) override {
+        if (missing.contains(program))
+            return false;
+        started.append({program, arguments, QByteArray(), directory});
+        return true;
+    }
+
+    void run(const QString &program, const QStringList &arguments, const QByteArray &input, Done done) override {
+        ran.append({program, arguments, input, QString()});
+        if (missing.contains(program)) {
+            done(-1, QByteArray(), QByteArray());
+            return;
+        }
+        const Answer answer = answers.value(program);
+        done(answer.exitCode, answer.output, answer.errors);
+    }
+
+    void later(int, std::function<void()> then) override { waiting.append(std::move(then)); }
+
+    // Lets the pauses pass.
+    void flush() {
+        while (!waiting.isEmpty())
+            waiting.takeFirst()();
+    }
+
+    // The last call of a program among those started or run, or an empty one.
+    Call last(const QString &program) const {
+        for (auto list : {&ran, &started})
+            for (auto call = list->crbegin(); call != list->crend(); ++call)
+                if (call->program == program)
+                    return *call;
+        return {};
+    }
+
+    bool used(const QString &program) const { return !last(program).program.isEmpty(); }
+
+    // The last program started or run, or an empty call when there was none,
+    // so a test that expected one fails instead of crashing.
+    Call lastStarted() const { return started.value(started.size() - 1); }
+    Call lastRan() const { return ran.value(ran.size() - 1); }
+};
+
+} // namespace Support

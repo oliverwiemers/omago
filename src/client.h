@@ -1,0 +1,49 @@
+#pragma once
+
+#include <QString>
+#include <QStringList>
+#include <functional>
+
+// The command line. One Omago daemon stays running so the window is there
+// the moment its key is pressed; every later `omago …` only passes its words
+// to that one over a socket in the runtime directory and prints the answer.
+//
+// This half links QtCore and nothing else: a key binding runs it, and every
+// key typed before it reaches the daemon still goes to the window underneath.
+namespace Client {
+
+struct Reply {
+    bool ok = true;
+    QString message;
+};
+
+// $XDG_RUNTIME_DIR/omago.sock, or omago-demo.sock for the made-up desktop,
+// so a demo never answers for the real one.
+QString socketPath(bool demo);
+// Held by the running daemon for as long as it runs.
+QString lockPath(bool demo);
+
+// Nanoseconds on the wall clock, which the client stamps on what it sends so
+// the daemon can tell how long the hotkey took to reach it.
+qint64 now();
+
+// Passes the words to the running daemon. False when none is listening. It
+// uses the socket directly, with no event loop behind it. A negative timeout
+// waits as long as it takes.
+bool send(const QString &path, const QStringList &words, Reply *reply, int timeoutMs = 3000, qint64 clock = 0);
+
+// The daemon program: beside this one in a build, or where it is installed.
+QString daemonPath();
+
+struct Options {
+    QString socket;      // defaults to socketPath()
+    QString daemon;      // defaults to daemonPath()
+    // Starts the daemon in the background; tests swap it.
+    std::function<bool(const QString &daemon)> start;
+};
+
+// The whole command line, returning the exit status. May replace the process
+// with the daemon (`omago daemon`, `--demo`, an offscreen look).
+int main(int argc, char **argv, Options options = {});
+
+} // namespace Client

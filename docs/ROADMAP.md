@@ -11,14 +11,16 @@ Two milestones change the user's desktop. Each needs the user's go-ahead before 
 
 Turn the starter counter into the shell of the launcher.
 
-- [ ] Daemon and client from the Tuna version: `omago [toggle]`, `show`, `hide`, `daemon`, `quit`, `--version`, `--help`; the client never creates a `QGuiApplication` and starts the daemon when none answers.
-- [ ] Layer-shell window (namespace `omago`) kept mapped while hidden; content hidden until the scale has landed; shown on the focused monitor; measured from the client call to the first frame (target: under 50 ms, with the surface kept mapped).
-- [ ] Keys typed between the hotkey and the first frame land in the search field.
-- [ ] Card layout: header with the search field, list area, footer with the primary action and "Actions Ctrl K"; Omarchy theme, radius, text size and language followed live; catalogs `en`, `de`, `da`.
-- [ ] `Platform` interface with a fake for tests; Hyprland socket and event-socket client with a fake socket in tests.
-- [ ] Stores: versioned JSON with `QSaveFile`, `0700` / `0600` created before the first write (test under `umask 022`), read-only on an unreadable or newer file. `config.toml` reader that reports mistakes with their line.
-- [ ] `--demo`: a made-up desktop (apps, windows, monitors) for looks, never the user's.
-- [ ] CI green; README describes the plan honestly ("in development").
+- [x] Daemon and client from the Tuna version: `omago [toggle]`, `show`, `hide`, `daemon`, `quit`, `--version`, `--help`; the client never creates a `QGuiApplication` and starts the daemon when none answers.
+- [x] Layer-shell window (namespace `omago`) kept mapped while hidden; content hidden until the scale has landed; shown on the focused monitor; measured from the client call to the first frame (target: under 50 ms, with the surface kept mapped).
+- [x] Keys typed between the hotkey and the first frame land in the search field.
+- [x] Card layout: header with the search field, list area, footer with the primary action and "Actions Ctrl K"; Omarchy theme, radius, text size and language followed live; catalogs `en`, `de`, `da`.
+- [x] `Platform` interface with a fake for tests; Hyprland socket and event-socket client with a fake socket in tests.
+- [x] Stores: versioned JSON with `QSaveFile`, `0700` / `0600` created before the first write (test under `umask 022`), read-only on an unreadable or newer file. `config.toml` reader that reports mistakes with their line.
+- [x] `--demo`: a made-up desktop (apps, windows, monitors) for looks, never the user's.
+- [x] CI green; README describes the plan honestly ("in development").
+
+Measured with `bin/measure-open` (20 shows each): kept mapped, 0.7 ms from the client's `main()` to the first frame handed to Hyprland, 3.8 ms counting the client's process start; remapped on every show the same within 0.1 ms, but Hyprland then fades the new layer in over 140–320 ms on Omarchy's defaults. LayerShellQt does change keyboard interactivity on a mapped surface (SPEC §7, question 3), so the surface stays mapped.
 
 ## Phase 1: Root search, apps and the Omarchy menu
 

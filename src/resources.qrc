@@ -1,8 +1,11 @@
 <RCC>
     <qresource prefix="/">
         <file alias="Main.qml">Main.qml</file>
+        <file alias="KeyHint.qml">KeyHint.qml</file>
+        <file alias="ResultRow.qml">ResultRow.qml</file>
         <file alias="omago.svg">../share/omago.svg</file>
         <file alias="i18n/en.json">i18n/en.json</file>
         <file alias="i18n/da.json">i18n/da.json</file>
+        <file alias="i18n/de.json">i18n/de.json</file>
     </qresource>
 </RCC>

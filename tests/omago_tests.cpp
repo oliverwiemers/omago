@@ -13,7 +13,6 @@
 #include <QTemporaryDir>
 #include <QtTest>
 
-#include "backend.h"
 #include "theme.h"
 #include "translator.h"
 
@@ -169,12 +168,6 @@ class OmagoTests : public QObject {
 private slots:
     void initTestCase() { QQuickStyle::setStyle("Material"); }
 
-    void primaryActionCounts() {
-        Backend backend;
-        backend.primaryAction();
-        QCOMPARE(backend.count(), 1);
-    }
-
     void themeFallsBack() {
         QTemporaryDir dir;
         Theme theme(dir.path());
@@ -244,6 +237,29 @@ private slots:
         QVERIFY(events.listen(hypr.filePath("events.sock")));
         QTRY_VERIFY_WITH_TIMEOUT(events.hasPendingConnections(), 5000);
         QTRY_COMPARE(theme.radius(), 8);
+    }
+
+    void themeFollowsTheTextSize() {
+        QTemporaryDir dir, user;
+        const QString shell = user.filePath("omarchy/shell.toml");
+        Theme theme(dir.path(), nullptr, {}, {}, shell);
+        QCOMPARE(theme.textSize(), Theme::defaultTextSize);
+
+        // The theme's own size, then the user's over it, both read live; the
+        // user's folder doesn't exist yet when the Theme starts.
+        QVERIFY(QDir(dir.path()).mkpath("theme"));
+        QVERIFY(write(dir.path() + "/theme/shell.toml", "[font]\nbase-size = 14\n"));
+        QTRY_COMPARE(theme.textSize(), 14);
+        QVERIFY(QDir(user.path()).mkpath("omarchy"));
+        QVERIFY(write(shell, "[bar]\nposition = \"top\"\n\n[font]\nbase-size = 16.4\n"));
+        QTRY_COMPARE(theme.textSize(), 16);
+
+        // Nonsense falls back to the theme's size rather than to nothing.
+        QVERIFY(write(shell, "[font]\nbase-size = \"large\"\n"));
+        QTRY_COMPARE(theme.textSize(), 14);
+        QVERIFY(write(shell, "[font\n"));
+        QTest::qWait(200);
+        QCOMPARE(theme.textSize(), 14);
     }
 
     void translatorFallsBackToEnglish() {
@@ -360,56 +376,6 @@ private slots:
             }
         }
         QVERIFY2(problems.isEmpty(), qPrintable(problems.join('\n')));
-    }
-
-    void windowLoadsAndAnswersTheKeyboard() {
-        // A temp language and theme, so the test never depends on the desktop's.
-        QTemporaryDir dir;
-        Translator translator(dir.path() + "/language");
-        QCoreApplication::installTranslator(&translator);
-        Theme theme(dir.path());
-        Backend backend;
-
-        QQmlApplicationEngine engine;
-        QStringList warnings;
-        connect(&engine, &QQmlEngine::warnings, this, [&](const QList<QQmlError> &errors) {
-            for (const auto &error : errors)
-                warnings << error.toString();
-        });
-        engine.rootContext()->setContextProperty("translator", &translator);
-        engine.rootContext()->setContextProperty("theme", &theme);
-        engine.rootContext()->setContextProperty("backend", &backend);
-        engine.load(QUrl("qrc:/Main.qml"));
-        QVERIFY(!engine.rootObjects().isEmpty());
-        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
-        QVERIFY(window);
-        QVERIFY(QTest::qWaitForWindowExposed(window));
-        window->requestActivate();
-        QVERIFY(QTest::qWaitForWindowActive(window));
-
-        auto *count = item(window->contentItem(), "count");
-        QVERIFY(count);
-        QTest::keyClick(window, Qt::Key_Space);
-        QCOMPARE(count->property("text").toString(), QString("1 press"));
-        QTest::keyClick(window, Qt::Key_Space);
-        QCOMPARE(count->property("text").toString(), QString("2 presses"));
-        QCOMPARE(backend.count(), 2);
-
-        // The caption reads on the accent: black on the fallback yellow.
-        auto *button = item(window->contentItem(), "countButton");
-        QVERIFY(button);
-        QCOMPARE(button->property("contentItem").value<QQuickItem *>()->property("color").value<QColor>(),
-                 theme.accentForeground());
-
-        auto *help = window->findChild<QObject *>("help");
-        QTest::keyClick(window, '?');
-        QTRY_VERIFY(help->property("opened").toBool());
-        // A Material popup animates out: `opened` drops at once, `visible` after.
-        QTest::keyClick(window, Qt::Key_Escape);
-        QTRY_VERIFY(!help->property("visible").toBool());
-
-        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
-        QCoreApplication::removeTranslator(&translator);
     }
 };
 

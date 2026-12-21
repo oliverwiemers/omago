@@ -12,12 +12,27 @@
 - **Keep your clipboard**, find emoji, run Raycast-style script commands, place windows in 52 layouts, paste snippets and open quicklinks with arguments.
 - **Stay out of the way.** A resident daemon opens the window in a frame, the theme and language follow Omarchy live, and nothing you type ever leaves your machine unless you asked it to.
 
+## What works today
+
+Phase 0, the foundation, is done; nothing to search yet beyond a made-up list of apps.
+
+- **A resident daemon and a small client.** `omago` (or `omago toggle`), `show`, `hide`, `daemon`, `quit`, `call <method> [json]`, `--version` and `--help`. The client is linked against QtCore only and starts in about 3 ms; it hands the command to the daemon over `$XDG_RUNTIME_DIR/omago.sock`, and starts the daemon if none answers.
+- **A window that is already there.** The daemon keeps its layer-shell surface (namespace `omago`) mapped while hidden, so a show is one commit: the first frame reaches the compositor under a millisecond after the client starts, on the monitor Hyprland has focused. Keys typed right after the hotkey land in the search field.
+- **The card**: search field, list and a footer with the primary action and `Actions Ctrl K`, following Omarchy's theme, corner radius, text size and language live (English, German and Danish so far).
+- **Settings** in `~/.config/omago/config.toml`, read again on save; a mistake is shown in the footer with its line.
+- **`--demo`**: a made-up desktop with its own daemon (`omago --demo show`), for screenshots and trying things without touching the real one.
+
+`ALT + SPACE` still reaches the installed earlier Omago until milestone M1 in the roadmap.
+
 ## Build and test
 
 ```sh
-bin/build   # configure and build into build/
-bin/test    # build, then run every test offscreen
+bin/build          # configure and build into build/
+bin/test           # build, then run every test offscreen
+bin/measure-open   # on Hyprland: time 20 shows of a demo window, kept mapped and remapped
 ```
+
+The build makes two programs: `build/omago`, the client, and `build/omago-daemon`, the window, which installs to `lib/omago/`. `omago daemon` turns into the daemon, so autostart runs `omago daemon` as before.
 
 ## Credits
 

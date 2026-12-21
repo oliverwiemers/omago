@@ -1,0 +1,262 @@
+// omago-daemon: the launcher's window, kept running so the key binding finds
+// it there. `omago` (client.h) starts it and passes it its words.
+
+#include <QDir>
+#include <QGuiApplication>
+#include <QIcon>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QKeyEvent>
+#include <QKeySequence>
+#include <QLockFile>
+#include <QQmlApplicationEngine>
+#include <QQmlContext>
+#include <QQuickStyle>
+#include <QQuickWindow>
+#include <QScreen>
+#include <QTemporaryDir>
+#include <QThread>
+#include <QTimer>
+#include <QUrl>
+#include <cstdio>
+#include <memory>
+
+#include "client.h"
+#include "config.h"
+#include "demo.h"
+#include "hyprland.h"
+#include "icons.h"
+#include "ipc.h"
+#include "launcher.h"
+#include "paths.h"
+#include "surface.h"
+#include "theme.h"
+#include "translator.h"
+
+namespace {
+
+int answer(const Client::Reply &reply) {
+    if (!reply.message.isEmpty())
+        std::fprintf(reply.ok ? stdout : stderr, reply.ok ? "%s\n" : "omago: %s\n", qPrintable(reply.message));
+    return reply.ok ? 0 : 1;
+}
+
+// `omarchy agent look app` runs the app offscreen with these set, to see the
+// window without a display: size it to OMARCHY_LOOK_SIZE when given, press
+// the keys in OMARCHY_LOOK_KEYS, save it once it has settled, and quit. A key
+// that is one of the window's Shortcuts goes through it; any other is typed
+// into the window, as the keyboard would.
+void look(QGuiApplication &app, QQuickWindow *window, const QString &shot) {
+    const QStringList size = qEnvironmentVariable("OMARCHY_LOOK_SIZE").split('x');
+    if (size.size() == 2)
+        window->resize(size[0].toInt(), size[1].toInt());
+    const QStringList keys = qEnvironmentVariable("OMARCHY_LOOK_KEYS").split(' ', Qt::SkipEmptyParts);
+    for (int i = 0; i < keys.size(); ++i) {
+        QTimer::singleShot(800 + i * 300, &app, [window, name = keys[i]] {
+            const QKeySequence key(name);
+            for (QObject *shortcut : window->findChildren<QObject *>()) {
+                if (qstrcmp(shortcut->metaObject()->className(), "QQuickShortcut") == 0
+                    && shortcut->property("enabled").toBool()) {
+                    const QVariantList sequences = shortcut->property("sequences").toList();
+                    bool matches = QKeySequence(shortcut->property("sequence").toString()) == key;
+                    for (const QVariant &sequence : sequences)
+                        matches = matches || QKeySequence(sequence.toString()) == key;
+                    if (matches) {
+                        QMetaObject::invokeMethod(shortcut, "activated");
+                        return;
+                    }
+                }
+            }
+            if (key.isEmpty())
+                return;
+            const QKeyCombination combination = key[0];
+            const QString text = name.size() == 1 ? name : combination.key() == Qt::Key_Space ? QStringLiteral(" ") : QString();
+            QKeyEvent press(QEvent::KeyPress, combination.key(), combination.keyboardModifiers(), text);
+            QKeyEvent release(QEvent::KeyRelease, combination.key(), combination.keyboardModifiers(), text);
+            QCoreApplication::sendEvent(window, &press);
+            QCoreApplication::sendEvent(window, &release);
+        });
+    }
+    const int delay = qEnvironmentVariableIsSet("OMARCHY_LOOK_DELAY_MS") ? qEnvironmentVariableIntValue("OMARCHY_LOOK_DELAY_MS") : 1500;
+    QTimer::singleShot(800 + int(keys.size()) * 300 + delay, &app, [window, shot] {
+        window->grabWindow().save(shot);
+        QCoreApplication::exit(0);
+    });
+}
+
+} // namespace
+
+int main(int argc, char *argv[]) {
+    QStringList words;
+    bool demo = false;
+    for (int i = 1; i < argc; ++i) {
+        const QString word = QString::fromLocal8Bit(argv[i]);
+        if (word == "--demo")
+            demo = true;
+        else
+            words << word;
+    }
+    if (words.isEmpty())
+        words << "toggle";
+    const QString command = words.constFirst();
+    const bool looking = qEnvironmentVariableIsSet("OMARCHY_LOOK_SCREENSHOT");
+
+    // One daemon at a time: the lock is held for as long as it runs. Whoever
+    // finds it taken passes its words on to the one that has it.
+    std::unique_ptr<QLockFile> lock;
+    if (!looking) {
+        lock = std::make_unique<QLockFile>(Client::lockPath(demo));
+        lock->setStaleLockTime(0);
+        if (!lock->tryLock(0)) {
+            if (command == "daemon")
+                return 0;
+            Client::Reply reply;
+            for (int attempt = 0; attempt < 100; ++attempt) {
+                if (Client::send(Client::socketPath(demo), words, &reply))
+                    return answer(reply);
+                QThread::msleep(30);
+            }
+            std::fputs("omago: another Omago is starting but does not answer\n", stderr);
+            return 1;
+        }
+    }
+
+    // The window is a transparent surface with a card drawn in it.
+    QQuickWindow::setDefaultAlphaBuffer(true);
+    QGuiApplication app(argc, argv);
+    app.setApplicationName("omago");
+    app.setApplicationVersion(OMAGO_VERSION);
+    // Matches the window to omago.desktop, so the compositor (Wayland app_id)
+    // and the launcher pick up the installed icon. The compiled-in copy covers
+    // a run from build/, and needs qt6-svg's icon engine.
+    app.setDesktopFileName("omago");
+    app.setWindowIcon(QIcon::fromTheme("omago", QIcon(":/omago.svg")));
+    // Hidden is not gone: it stays for the next keypress.
+    app.setQuitOnLastWindowClosed(false);
+    QQuickStyle::setStyle("Material");
+
+    // Installed before anything is translated, and every qsTr() binding is
+    // re-evaluated when the Omarchy language changes.
+    Translator translator;
+    app.installTranslator(&translator);
+    Theme theme;
+    Icons icons;
+
+    // The demo swaps the machine for a made-up one: its own folders, its own
+    // Hyprland, nothing started, nothing read from the user's config.
+    QTemporaryDir demoDirectory;
+    const Paths paths = demo ? Paths::under(demoDirectory.path()) : Paths::standard();
+    std::unique_ptr<FakeHyprland> madeUp;
+    if (demo) {
+        QDir().mkpath(demoDirectory.path() + "/hypr");
+        madeUp = Demo::hyprland(demoDirectory.path() + "/hypr");
+    }
+    Hyprland hyprland(demo ? demoDirectory.path() + "/hypr" : Hyprland::defaultDirectory());
+
+    ConfigStore config(paths.configFile());
+    Launcher launcher;
+    auto configure = [&] {
+        launcher.setConfig(config.config(), config.problems());
+        for (const QString &problem : config.problems())
+            qWarning("omago: %s", qPrintable(problem));
+    };
+    configure();
+    QObject::connect(&config, &ConfigStore::changed, &app, configure);
+    if (demo)
+        launcher.setRows(Demo::rows());
+    QObject::connect(&translator, &Translator::changed, &launcher, &Launcher::retranslate);
+
+    // On Wayland the launcher is a layer over the whole screen, above the
+    // windows. Anywhere else, and for the offscreen look, it is an ordinary
+    // window with a made-up backdrop behind the card.
+    const bool overlay = !looking && QGuiApplication::platformName() == "wayland";
+
+    QQmlApplicationEngine engine;
+    QObject::connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);
+    engine.addImageProvider("icon", new IconProvider);
+    engine.rootContext()->setContextProperty("translator", &translator);
+    engine.rootContext()->setContextProperty("theme", &theme);
+    engine.rootContext()->setContextProperty("icons", &icons);
+    engine.rootContext()->setContextProperty("launcher", &launcher);
+    engine.rootContext()->setContextProperty("overlay", overlay);
+    engine.load(QUrl("qrc:/Main.qml"));
+    if (engine.rootObjects().isEmpty())
+        return 1;
+    auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst());
+    if (!window)
+        return 1;
+
+    std::unique_ptr<LayerRole> role;
+    if (overlay)
+        role = std::make_unique<LayerRole>(window);
+    // OMAGO_SURFACE=remap maps the surface on every show instead, to compare.
+    const Surface::Mode mode = qEnvironmentVariable("OMAGO_SURFACE") == "remap" ? Surface::Mode::Remap
+                                                                                : Surface::Mode::KeepMapped;
+    // The demo's made-up monitors have nothing to do with the real ones the
+    // window is on, so it stays on the one the compositor picks.
+    Surface surface(window, role.get(), demo ? nullptr : &hyprland, mode);
+    launcher.setSurface(&surface);
+
+    // exit() rather than quit(): quitting asks every window to close first,
+    // and this window answers a close by hiding, which would call it off.
+    auto leave = [] { QCoreApplication::exit(0); };
+    // A demo in front has no key binding to bring it back, so hiding ends it.
+    if (demo && command != "daemon" && !looking) {
+        QObject::connect(&launcher, &Launcher::shownChanged, &app, [&launcher, leave] {
+            if (!launcher.shown())
+                leave();
+        }, Qt::QueuedConnection);
+    }
+
+    auto handle = [&](const Ipc::Request &request) -> Ipc::Reply {
+        const QString what = request.words.value(0);
+        if (what == "toggle")
+            launcher.toggle(request.clock);
+        else if (what == "show")
+            launcher.show(request.clock);
+        else if (what == "hide")
+            launcher.hide();
+        else if (what == "quit")
+            QTimer::singleShot(0, &app, leave);
+        else if (what == "call") {
+            const QString method = request.words.value(1);
+            if (method == "ping")
+                return {true, QStringLiteral("pong %1").arg(QCoreApplication::applicationPid())};
+            if (method == "window.timings")
+                return {true, QString::fromUtf8(QJsonDocument(surface.timingsJson()).toJson(QJsonDocument::Compact))};
+            if (method == "window.state")
+                return {true, QString::fromUtf8(QJsonDocument(QJsonObject{
+                                                                  {"shown", surface.shown()},
+                                                                  {"contentVisible", surface.contentVisible()},
+                                                                  {"active", window->isActive()},
+                                                                  {"mode", mode == Surface::Mode::Remap ? "remap" : "keep-mapped"},
+                                                                  {"screen", window->screen() ? window->screen()->name() : QString()},
+                                                              })
+                                                  .toJson(QJsonDocument::Compact))};
+            return {false, QStringLiteral("there is no method '%1'").arg(method)};
+        } else if (what != "daemon")
+            return {false, QStringLiteral("there is no command '%1'").arg(what)};
+        return {};
+    };
+
+    Ipc ipc(Client::socketPath(demo));
+    if (!looking && !ipc.serve([&](const Ipc::Request &request, const Ipc::Respond &respond) { respond(handle(request)); })) {
+        std::fprintf(stderr, "omago: could not listen on %s\n", qPrintable(ipc.path()));
+        return 1;
+    }
+
+    // Mapped now, hidden, so the first show is as quick as every later one.
+    surface.prepare();
+    if (command != "daemon") {
+        Ipc::Request first;
+        first.words = words;
+        const Ipc::Reply reply = handle(first);
+        if (!reply.ok)
+            return answer(reply);
+    }
+
+    if (const QString shot = qEnvironmentVariable("OMARCHY_LOOK_SCREENSHOT"); !shot.isEmpty())
+        look(app, window, shot);
+
+    return app.exec();
+}

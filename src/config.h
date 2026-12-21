@@ -1,0 +1,86 @@
+#pragma once
+
+#include <QFileSystemWatcher>
+#include <QHash>
+#include <QList>
+#include <QObject>
+#include <QString>
+#include <QStringList>
+#include <QTimer>
+
+// What ~/.config/omago/config.toml can say: omacast's config.json and general
+// settings, in TOML. The file is sparse, holding only what differs from these
+// defaults, and Omago never writes to it.
+struct Config {
+    // A web search kept from the Tuna-style Omago; quicklinks take these
+    // over. `url` has {{input}} where the text goes.
+    struct Link {
+        QString name;
+        QString url;
+    };
+
+    // [window]
+    double zoom = 1.0;                   // 0.8–1.5, scales the card and its text
+    QString mode = "expanded";           // "expanded" or "compact" (only the search field until you type)
+    bool keepVisibleOnFocusLoss = false; // a click outside the card leaves it open
+    int popToRootTimeout = 90;           // seconds the query survives a hide; 0 starts over at once
+    QString escape = "pop-back-or-close"; // or "close-and-pop-to-root"
+
+    // [search]
+    QString sensitivity = "medium"; // "low", "medium" or "high"
+    bool rootFilter = true;         // the All / Applications / Commands filter on Ctrl+P
+    QString navigation = "emacs";   // "emacs" (Ctrl+N/P) or "vim" (Ctrl+J/K)
+
+    // [calculator]
+    bool exchangeRates = true; // fetch the ECB's rates when a conversion is typed
+    double remToPx = 16;
+    double workHoursPerDay = 8;
+    QString clock = "auto"; // "auto", "12h" or "24h"
+
+    // [clipboard]
+    bool clipboardHistory = true;
+    QString clipboardKeep = "P1W"; // P1D, P1W, P1M, P3M, P6M, P1Y or unlimited
+    QStringList clipboardIgnore{"org.keepassxc.KeePassXC", "Bitwarden", "1Password", "seahorse",
+                                "org.gnome.seahorse.Application"};
+
+    // [windows]
+    int screenGap = 0; // pixels between a placed window and the screen's edge
+    int windowGap = 0; // pixels between two placed windows
+
+    // [aliases]: what is typed -> a command's id
+    QHash<QString, QString> aliases;
+    // [[links]]
+    QList<Link> links;
+
+    // Reads a file. A mistake in one setting keeps that setting's default and
+    // is listed in `problems` with its line; a file that isn't TOML at all
+    // gives one problem and the defaults, and `readable` false.
+    static Config parse(const QByteArray &toml, QStringList *problems, bool *readable = nullptr);
+};
+
+// Follows config.toml live. A file that can't be read at all leaves the last
+// good settings in place, so a half-saved edit never resets everything.
+class ConfigStore : public QObject {
+    Q_OBJECT
+
+public:
+    explicit ConfigStore(const QString &path, QObject *parent = nullptr);
+
+    const Config &config() const { return m_config; }
+    // What is wrong with the file, each as "config.toml line 3: …".
+    QStringList problems() const { return m_problems; }
+    QString path() const { return m_path; }
+    void reload();
+
+signals:
+    void changed();
+
+private:
+    void watch();
+
+    QString m_path;
+    Config m_config;
+    QStringList m_problems;
+    QFileSystemWatcher m_watcher;
+    QTimer m_debounce;
+};

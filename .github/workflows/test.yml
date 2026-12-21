@@ -26,7 +26,7 @@ jobs:
       - name: Install the package's dependencies
         # A package in omarchy-pkgs has a PKGBUILD that is the one list of what the app needs, and CI reads it rather than keeping a copy. Omago isn't packaged there, so until it is the list below stands in: what it links, and a font, which the container has none of and the window test can't draw without. Add a new dependency here and to the recipe alike.
         run: |
-          deps=(qt6-base qt6-declarative qt6-svg qt6-wayland ttf-dejavu)
+          deps=(qt6-base qt6-declarative qt6-svg qt6-wayland layer-shell-qt tomlplusplus ttf-dejavu)
           if curl -fsSL "https://raw.githubusercontent.com/omacom/omarchy-pkgs/master/pkgbuilds/${{ github.event.repository.name }}/PKGBUILD" -o "$RUNNER_TEMP/PKGBUILD"; then
             source "$RUNNER_TEMP/PKGBUILD"
             deps=("${depends[@]}" "${makedepends[@]}" "${checkdepends[@]}")

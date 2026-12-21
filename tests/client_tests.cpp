@@ -1,0 +1,244 @@
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QProcess>
+#include <QTemporaryDir>
+#include <QtTest>
+
+#include <csignal>
+#include <sys/types.h>
+
+#include "support.h"
+
+// `omago` as a key binding runs it: the built client and daemon, each in a
+// made-up home with its own runtime directory, offscreen, and a stand-in for
+// uwsm-app that writes down what it was asked and then does it.
+class ClientTests : public QObject {
+    Q_OBJECT
+
+    struct Result {
+        int exitCode = -1;
+        QString output;
+        QString errors;
+    };
+
+    QTemporaryDir m_home;
+    QProcessEnvironment m_environment;
+
+    QString runtime() const { return m_home.path() + "/run"; }
+    QString uwsmLog() const { return m_home.path() + "/uwsm.log"; }
+
+    Result omago(const QStringList &arguments, int timeoutMs = 15000) {
+        QProcess process;
+        process.setProcessEnvironment(m_environment);
+        process.start(OMAGO_BINARY, arguments);
+        Result result;
+        if (!process.waitForFinished(timeoutMs)) {
+            process.kill();
+            process.waitForFinished();
+            return result;
+        }
+        result.exitCode = process.exitStatus() == QProcess::NormalExit ? process.exitCode() : -1;
+        result.output = QString::fromUtf8(process.readAllStandardOutput()).trimmed();
+        result.errors = QString::fromUtf8(process.readAllStandardError()).trimmed();
+        return result;
+    }
+
+    QJsonObject state() { return QJsonDocument::fromJson(omago({"call", "window.state"}).output.toUtf8()).object(); }
+
+    // The daemons the stand-in uwsm-app started, by process id.
+    QList<qint64> started() const {
+        QList<qint64> pids;
+        for (const QByteArray &line : Support::read(uwsmLog()).split('\n'))
+            if (!line.isEmpty())
+                pids << line.split(' ').constFirst().toLongLong();
+        return pids;
+    }
+
+    static bool alive(qint64 pid) { return ::kill(pid_t(pid), 0) == 0; }
+
+private slots:
+    void initTestCase() {
+        QVERIFY(m_home.isValid());
+        QVERIFY(QDir().mkpath(runtime()));
+        QFile::setPermissions(runtime(), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        // uwsm-app's stand-in: it notes its process id and arguments, then
+        // becomes what it was asked to run, as the real one does in a scope.
+        QVERIFY(Support::write(m_home.path() + "/bin/uwsm-app",
+                               "#!/bin/bash\necho \"$$ $*\" >> '" + uwsmLog().toUtf8() + "'\nshift\nexec \"$@\"\n"));
+        QVERIFY(Support::makeExecutable(m_home.path() + "/bin/uwsm-app"));
+
+        m_environment = QProcessEnvironment::systemEnvironment();
+        for (const char *name : {"HYPRLAND_INSTANCE_SIGNATURE", "WAYLAND_DISPLAY", "DISPLAY", "OMARCHY_LOOK_SCREENSHOT",
+                                 "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME"})
+            m_environment.remove(name);
+        m_environment.insert("HOME", m_home.path());
+        m_environment.insert("XDG_RUNTIME_DIR", runtime());
+        m_environment.insert("QT_QPA_PLATFORM", "offscreen");
+        m_environment.insert("PATH", m_home.path() + "/bin:" + m_environment.value("PATH"));
+    }
+
+    void cleanup() {
+        omago({"quit"});
+        for (qint64 pid : started()) {
+            if (!QTest::qWaitFor([pid] { return !alive(pid); }, 5000))
+                ::kill(pid_t(pid), SIGKILL);
+        }
+        QFile::remove(uwsmLog());
+    }
+
+    void sayItsVersionAndHelp() {
+        const Result version = omago({"--version"});
+        QCOMPARE(version.exitCode, 0);
+        QCOMPARE(version.output, QString("omago " OMAGO_VERSION));
+        const Result help = omago({"--help"});
+        QCOMPARE(help.exitCode, 0);
+        QVERIFY(help.output.contains("toggle"));
+        QVERIFY(help.output.contains("--demo"));
+    }
+
+    void refuseWhatIsNotACommand() {
+        const Result unknown = omago({"stage"});
+        QCOMPARE(unknown.exitCode, 2);
+        QVERIFY(unknown.errors.contains("there is no command 'stage'"));
+        QCOMPARE(omago({"call"}).exitCode, 2);
+        QCOMPARE(omago({"show", "extra"}).exitCode, 2);
+        QVERIFY(started().isEmpty());
+    }
+
+    void hideAndQuitStartNothing() {
+        QCOMPARE(omago({"hide"}).exitCode, 0);
+        QCOMPARE(omago({"quit"}).exitCode, 0);
+        QVERIFY(started().isEmpty());
+        QVERIFY(!QFileInfo::exists(runtime() + "/omago.sock"));
+        const Result call = omago({"call", "ping"});
+        QCOMPARE(call.exitCode, 1);
+        QVERIFY(call.errors.contains("not running"));
+    }
+
+    void showStartsTheDaemonThroughUwsmAndItAnswers() {
+        const Result show = omago({"show"});
+        QCOMPARE(show.exitCode, 0);
+        // Started once, as uwsm-app -- <daemon> daemon, then told to show.
+        const QByteArray log = Support::read(uwsmLog());
+        QCOMPARE(started().size(), 1);
+        QVERIFY2(log.contains(QByteArray("-- ") + OMAGO_DAEMON_BINARY + " daemon"), log.constData());
+
+        QVERIFY(state().value("shown").toBool());
+        QVERIFY(state().value("contentVisible").toBool());
+        QCOMPARE(state().value("mode").toString(), QString("keep-mapped"));
+        QCOMPARE(omago({"call", "ping"}).output, QString("pong %1").arg(started().constFirst()));
+
+        QCOMPARE(omago({"hide"}).exitCode, 0);
+        QVERIFY(!state().value("shown").toBool());
+        QVERIFY(!state().value("contentVisible").toBool());
+        QCOMPARE(omago({"toggle"}).exitCode, 0);
+        QVERIFY(state().value("shown").toBool());
+        QCOMPARE(omago({"toggle"}).exitCode, 0);
+        QVERIFY(!state().value("shown").toBool());
+
+        const Result unknown = omago({"call", "nothing"});
+        QCOMPARE(unknown.exitCode, 1);
+        QVERIFY(unknown.errors.contains("there is no method 'nothing'"));
+
+        // Quitting takes the socket with it.
+        const qint64 pid = started().constFirst();
+        QCOMPARE(omago({"quit"}).exitCode, 0);
+        QTRY_VERIFY_WITH_TIMEOUT(!alive(pid), 5000);
+        QVERIFY(!QFileInfo::exists(runtime() + "/omago.sock"));
+    }
+
+    void theClientsClockReachesTheTimings() {
+        QCOMPARE(omago({"show"}).exitCode, 0);
+        QCOMPARE(omago({"hide"}).exitCode, 0);
+        QCOMPARE(omago({"show"}).exitCode, 0);
+        const QJsonArray timings = QJsonDocument::fromJson(omago({"call", "window.timings"}).output.toUtf8()).array();
+        QCOMPARE(timings.size(), 2);
+        const QJsonObject last = timings.last().toObject();
+        QVERIFY(last.value("client").toString().toLongLong() > 0);
+        const double reached = last.value("clientToRequestMs").toDouble();
+        QVERIFY2(reached >= 0 && reached < 1000, qPrintable(QString::number(reached)));
+        // Kept mapped: only the first show of all maps the surface.
+        QVERIFY(!last.value("remapped").toBool());
+    }
+
+    void twoPressesAtOnceLeaveOneDaemon() {
+        QProcess first, second;
+        for (QProcess *press : {&first, &second}) {
+            press->setProcessEnvironment(m_environment);
+            press->start(OMAGO_BINARY, {"show"});
+        }
+        QVERIFY(first.waitForFinished(15000));
+        QVERIFY(second.waitForFinished(15000));
+        QCOMPARE(first.exitCode(), 0);
+        QCOMPARE(second.exitCode(), 0);
+        QVERIFY(!started().isEmpty());
+        // Each press may have started one; only the one with the lock stays.
+        auto running = [this] {
+            const QList<qint64> pids = started();
+            return int(std::count_if(pids.begin(), pids.end(), alive));
+        };
+        QTRY_COMPARE_WITH_TIMEOUT(running(), 1, 5000);
+        QVERIFY(state().value("shown").toBool());
+    }
+
+    void daemonBecomesTheDaemon() {
+        // As autostart runs it: the process itself stays, as the daemon.
+        QProcess daemon;
+        daemon.setProcessEnvironment(m_environment);
+        daemon.start(OMAGO_BINARY, {"daemon"});
+        QVERIFY(daemon.waitForStarted());
+        QTRY_COMPARE_WITH_TIMEOUT(omago({"call", "ping"}).output, QString("pong %1").arg(daemon.processId()), 10000);
+        QVERIFY(started().isEmpty());
+        // Started, it waits hidden for the key.
+        QVERIFY(!state().value("shown").toBool());
+
+        // A second one finds it and leaves.
+        const Result again = omago({"daemon"});
+        QCOMPARE(again.exitCode, 0);
+        QCOMPARE(daemon.state(), QProcess::Running);
+        QProcess direct;
+        direct.setProcessEnvironment(m_environment);
+        direct.start(OMAGO_DAEMON_BINARY, {"daemon"});
+        QVERIFY(direct.waitForFinished(5000));
+        QCOMPARE(direct.exitCode(), 0);
+
+        QCOMPARE(omago({"quit"}).exitCode, 0);
+        QVERIFY(daemon.waitForFinished(5000));
+        QCOMPARE(daemon.exitCode(), 0);
+    }
+
+    void theDemoRunsApartFromTheRealOne() {
+        QCOMPARE(omago({"show"}).exitCode, 0);
+        QProcess demo;
+        demo.setProcessEnvironment(m_environment);
+        demo.start(OMAGO_BINARY, {"--demo", "daemon"});
+        QVERIFY(demo.waitForStarted());
+        QTRY_VERIFY_WITH_TIMEOUT(omago({"--demo", "call", "ping"}).output == QString("pong %1").arg(demo.processId()), 10000);
+        // Each answers for itself.
+        QCOMPARE(omago({"--demo", "show"}).exitCode, 0);
+        QCOMPARE(omago({"hide"}).exitCode, 0);
+        QVERIFY(QJsonDocument::fromJson(omago({"--demo", "call", "window.state"}).output.toUtf8()).object().value("shown").toBool());
+        QVERIFY(!state().value("shown").toBool());
+        QCOMPARE(omago({"--demo", "quit"}).exitCode, 0);
+        QVERIFY(demo.waitForFinished(5000));
+    }
+
+    void theClientLoadsQtCoreAndNothingElseOfQt() {
+        // Each library is time before the daemon hears the key; QtGui and
+        // the rest cost about 10 ms.
+        QProcess readelf;
+        readelf.start("readelf", {"-d", OMAGO_BINARY});
+        QVERIFY(readelf.waitForFinished());
+        const QString needed = QString::fromUtf8(readelf.readAllStandardOutput());
+        QVERIFY(needed.contains("libQt6Core"));
+        QVERIFY2(!needed.contains("libQt6Gui") && !needed.contains("libQt6Network") && !needed.contains("libQt6Qml"),
+                 qPrintable(needed));
+    }
+};
+
+QTEST_GUILESS_MAIN(ClientTests)
+#include "client_tests.moc"

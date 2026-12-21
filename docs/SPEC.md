@@ -42,9 +42,12 @@ QGuiApplication, so a key binding costs a few milliseconds. It starts the daemon
 
 The Tuna version's `ipc`, `platform` and client code is the starting point (see `CLAUDE.md`).
 
+**Two binaries.** Loading Qt's GUI and Quick libraries costs a process 12–13 ms before `main()` runs, QtCore alone 2.7 ms, and no Qt 0.9 ms (measured on the development machine in Phase 0). So the client is its own binary, `bin/omago`, linked against QtCore only, and the daemon is `lib/omago/omago-daemon`. `omago daemon` (what autostart runs) replaces itself with the daemon through `execv`, so the process Hyprland started is the daemon. `omago show` or `toggle` with no daemon starts it through `uwsm-app` when that exists, then waits for it to answer.
+
 ### 3.2 The window
 
-- **Kept mapped.** After the first show the surface stays mapped; hidden means transparent, an empty input region and no keyboard interactivity. omacast measured 130 ms to first frame when it mapped a new surface on every show and 5–7 ms plus one frame when it kept it. Remap only to move to another monitor (the one Hyprland has focused). If LayerShellQt can't change keyboard interactivity on a mapped surface, measure the unmap/remap path and pick the faster one.
+- **Kept mapped.** The surface is mapped once, hidden, when the daemon starts, and stays mapped; hidden means transparent content, an empty input region (`Qt::WindowTransparentForInput`) and no keyboard interactivity, and a show flips all three in one commit. omacast measured 130 ms to first frame when it mapped a new surface on every show and 5–7 ms plus one frame when it kept it. Remap only to move to another monitor: while hidden, the surface follows the monitor Hyprland has focused (after 150 ms, so focus passing over a monitor doesn't move it), so a show on another monitor is as quick as one on the same.
+- **Measured (Phase 0, `bin/measure-open`, 20 shows each, Hyprland 0.57, LayerShellQt 6.8):** kept mapped, from the client's `main()` to the first frame handed to the compositor 0.7 ms (median; 1.2 ms max), 3.8 ms counted from before the client process is spawned; the keyboard arrives 1.4 ms after the request. Remapped on every show the numbers are within 0.1 ms of those, because a new layer surface's configure round trip is short; the difference is what the compositor does with a newly mapped layer: Omarchy animates it in (`layersIn` fade and `fadeLayersIn`, 140–320 ms), while a kept-mapped surface's change of content shows on the next refresh. The first show after the daemon starts takes 13 ms kept mapped and 27 ms remapped. Kept mapped is the way; `OMAGO_SURFACE=remap` keeps the other for measuring.
 - **First frame at the right scale.** Keep the content hidden until the surface has its final size and device pixel ratio (omacast lesson 13).
 - **Card:** 750 × 475 logical pixels scaled by `uiZoom` (0.8–1.5), header 66, footer 42, centred horizontally at a quarter of the height; list and detail split 40/60 in views that have a detail pane. Corners from `theme.radius`. Under Omarchy's Glassy Windows the card's alpha is capped at 0.65 and the user's Hyprland `layer_rule` for namespace `omago` blurs behind it.
 - **Keys typed right after the hotkey belong to Omago.** The daemon takes keyboard focus as it shows and keeps what arrives before the first frame (omacast couldn't; lesson 10).
@@ -83,7 +86,8 @@ Every candidate has a stable id. Ids follow omacast's schemes where omacast has 
 | `~/.local/share/omago/db/*.json` | `frecency.json` (scores, learned terms, search history), `calculator.json`, `clipboard.json`, `emoji.json`; versioned, atomic, `0600`, read-only when unreadable or from a newer build | Omago |
 | `~/.local/share/omago/clipboard/` | image blobs and long text | Omago |
 | `~/.cache/omago/` | exchange rates, thumbnails, the file index | Omago |
-| `$XDG_RUNTIME_DIR/omago.sock`, `.lock` | IPC | the daemon |
+| `$XDG_RUNTIME_DIR/omago.sock`, `omago.lock` | IPC | the daemon |
+| `$XDG_RUNTIME_DIR/omago-demo.sock`, `omago-demo.lock` | IPC of the `--demo` daemon, so a demo never reaches the real one | the demo daemon |
 
 The Tuna version left `~/.config/omago/config.toml` (keys `[settings]`, `[sources]`, `[aliases]`, `[[links]]`), `~/.local/state/omago/learning.json` and `~/.cache/omago/rates.xml`. The new config reader carries over `[aliases]` and the links, reports other unknown keys once, and ignores the learning file.
 
@@ -268,9 +272,10 @@ Global shortcuts are plain Hyprland bindings that run the client, for example `o
 
 1. **Clipboard source.** Omarchy keeps its own clipboard history (`~/.local/state/omarchy/clipboard-history.json`, read by the Tuna version). omacast runs its own `wl-paste --watch`. Decide in Phase 4 after reading how Omarchy records it: reuse Omarchy's if it has images, files, the source app and a way to honour exclusions; otherwise watch the clipboard as omacast does.
 2. **Theme tokens.** omacast draws with the shell's `menu` colours and font. Check which of them `colors.toml` and `shell.toml` expose, so Omago looks like Omarchy's own menu and not only like its apps.
-3. **Changing keyboard interactivity on a mapped layer surface** through LayerShellQt (Phase 0, see 3.2).
+3. ~~**Changing keyboard interactivity on a mapped layer surface** through LayerShellQt.~~ Settled in Phase 0: it works. `LayerShellQt::Window::setKeyboardInteractivity` on a mapped surface gives Omago the keyboard 1.4 ms after the request and takes it back on every hide (21 of 21 in `bin/measure-open`). The surface stays mapped; see 3.2 for both ways measured.
 4. **Name of Hyprland's submap dispatch in the Lua API**, and whether the user's existing `ALT + SPACE` binding in `bindings.lua` should move into a file written by `omago setup hyprland`.
 5. **Whether `omarchy models` serves an OpenAI-compatible endpoint** (Quick AI, translation).
+6. **The hidden surface over fullscreen windows.** Kept mapped, the hidden surface covers its monitor on the overlay layer, transparent and without input. Check whether that stops Hyprland's direct scanout or tearing for a fullscreen game or video; if it does, shrink the hidden surface to one pixel in a corner rather than unmapping it, so a show still skips the open animation.
 
 ## 8. Licensing and credits
 

@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""Time how fast the window opens on the running Hyprland, both ways.
+
+Starts a demo daemon (its own socket, made-up rows) through Hyprland, shows
+and hides it a number of times with the real client, and reports how long
+each show took to its first frame. The card flashes on the focused monitor
+and has the keyboard for a moment each time.
+
+    bin/measure-open [--count N] [--mode keep-mapped|remap|both]
+"""
+
+import argparse
+import json
+import os
+import statistics
+import subprocess
+import sys
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OMAGO = os.path.join(ROOT, "build", "omago")
+
+
+def omago(*words, check=True):
+    result = subprocess.run([OMAGO, "--demo", *words], capture_output=True, text=True)
+    if check and result.returncode != 0:
+        sys.exit(f"omago --demo {' '.join(words)}: {result.stderr.strip() or result.stdout.strip()}")
+    return result
+
+
+def running():
+    return omago("call", "ping", check=False).returncode == 0
+
+
+def start(mode):
+    command = f"env OMAGO_SURFACE={'remap' if mode == 'remap' else 'keep-mapped'} {OMAGO} --demo daemon"
+    # Through Hyprland, so the daemon isn't a child of this shell.
+    answer = subprocess.run(["hyprctl", "dispatch", f'hl.dsp.exec_cmd("{command}")'], capture_output=True, text=True)
+    if answer.stdout.strip() != "ok":
+        subprocess.run(["hyprctl", "dispatch", "exec", command], capture_output=True, check=True)
+    for _ in range(100):
+        if running():
+            return
+        time.sleep(0.05)
+    sys.exit("the demo daemon didn't start")
+
+
+def summary(values):
+    values = [v for v in values if v is not None and v >= 0]
+    if not values:
+        return "not reached"
+    values.sort()
+    p90 = values[min(len(values) - 1, int(round(0.9 * (len(values) - 1))))]
+    return f"median {statistics.median(values):6.1f}  p90 {p90:6.1f}  max {values[-1]:6.1f}  (n={len(values)})"
+
+
+def measure(mode, count):
+    start(mode)
+    spawned = []
+    released = 0
+    try:
+        for _ in range(count + 1):
+            spawned.append(time.time_ns())
+            omago("show")
+            time.sleep(0.35)
+            omago("hide")
+            time.sleep(0.25)
+            # Hidden, the surface must have given the keyboard back.
+            if not json.loads(omago("call", "window.state").stdout)["active"]:
+                released += 1
+        timings = json.loads(omago("call", "window.timings").stdout)
+        state = json.loads(omago("call", "window.state").stdout)
+    finally:
+        omago("quit", check=False)
+    for _ in range(100):
+        if not running():
+            break
+        time.sleep(0.05)
+
+    def ms(later, earlier):
+        later, earlier = int(later), int(earlier)
+        return (later - earlier) / 1e6 if later > 0 and earlier > 0 else None
+
+    # The first show of a fresh daemon pays for what is done once; the rest
+    # are what a press of the hotkey costs from then on.
+    first, rest = timings[0], timings[1:]
+    print(f"\n{mode} ({state['mode']}, {len(rest)} shows after the first)")
+    print(f"  first show, spawn to frame:      {ms(first['frame'], spawned[0])} ms")
+    print(f"  spawn to frame (process start):  {summary([ms(t['frame'], s) for t, s in zip(rest, spawned[1:])])}")
+    print(f"  client to frame:                 {summary([t['clientToFrameMs'] for t in rest])}")
+    print(f"  client to request:               {summary([t['clientToRequestMs'] for t in rest])}")
+    print(f"  request to keyboard:             {summary([t['requestToKeyboardMs'] for t in rest])}")
+    print(f"  request to frame:                {summary([t['requestToFrameMs'] for t in rest])}")
+    print(f"  remapped: {sum(1 for t in rest if t['remapped'])} of {len(rest)}")
+    print(f"  keyboard given back after hide: {released} of {len(timings)}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--count", type=int, default=20)
+    parser.add_argument("--mode", choices=["keep-mapped", "remap", "both"], default="both")
+    args = parser.parse_args()
+    if not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+        sys.exit("this measures on a running Hyprland")
+    if not os.access(OMAGO, os.X_OK):
+        sys.exit("build first: bin/build")
+    if running():
+        sys.exit("a demo daemon is running already; stop it with: build/omago --demo quit")
+    for mode in ["keep-mapped", "remap"] if args.mode == "both" else [args.mode]:
+        measure(mode, args.count)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,7 +1,8 @@
 {
-  "%Ln presses": { "one": "%Ln press", "other": "%Ln presses" },
-  "Count": "Count",
-  "Count one more": "Count one more",
-  "Quit": "Quit",
-  "Show or hide the shortcuts": "Show or hide the shortcuts"
+  "Actions": "Actions",
+  "Application": "Application",
+  "Applications": "Applications",
+  "No results": "No results",
+  "Open Application": "Open Application",
+  "Search for apps and commands…": "Search for apps and commands…"
 }

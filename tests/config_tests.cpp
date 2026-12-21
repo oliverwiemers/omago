@@ -1,0 +1,200 @@
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QtTest>
+
+#include "config.h"
+#include "support.h"
+
+// config.toml: what it can say, and what it says about its mistakes.
+class ConfigTests : public QObject {
+    Q_OBJECT
+
+private slots:
+    void anEmptyFileIsTheDefaults() {
+        QStringList problems;
+        bool readable = false;
+        const Config config = Config::parse("", &problems, &readable);
+        QVERIFY(readable);
+        QVERIFY(problems.isEmpty());
+        QCOMPARE(config.zoom, 1.0);
+        QCOMPARE(config.mode, QString("expanded"));
+        QCOMPARE(config.popToRootTimeout, 90);
+        QCOMPARE(config.navigation, QString("emacs"));
+        QCOMPARE(config.clipboardKeep, QString("P1W"));
+        QVERIFY(config.clipboardIgnore.contains("org.keepassxc.KeePassXC"));
+        QVERIFY(config.exchangeRates);
+    }
+
+    void everySettingIsRead() {
+        QStringList problems;
+        const Config config = Config::parse(
+                                            "[window]\n"
+                                            "zoom = 1.25\n"
+                                            "mode = \"compact\"\n"
+                                            "keep_visible_on_focus_loss = true\n"
+                                            "pop_to_root_timeout = 0\n"
+                                            "escape = \"close-and-pop-to-root\"\n"
+                                            "\n"
+                                            "[search]\n"
+                                            "sensitivity = \"high\"\n"
+                                            "root_filter = false\n"
+                                            "navigation = \"vim\"\n"
+                                            "\n"
+                                            "[calculator]\n"
+                                            "exchange_rates = false\n"
+                                            "rem_to_px = 10\n"
+                                            "work_hours_per_day = 7.5\n"
+                                            "clock = \"24h\"\n"
+                                            "\n"
+                                            "[clipboard]\n"
+                                            "history = false\n"
+                                            "keep = \"unlimited\"\n"
+                                            "ignore_applications = [\"Bitwarden\"]\n"
+                                            "\n"
+                                            "[windows]\n"
+                                            "screen_gap = 8\n"
+                                            "window_gap = 4\n"
+                                            "\n"
+                                            "[aliases]\n"
+                                            "FF = \"app:firefox\"\n"
+                                            "t = \"builtin:switch-theme\"\n"
+                                            "\n"
+                                            "[[links]]\n"
+                                            "name = \"Arch Wiki\"\n"
+                                            "url = \"https://wiki.archlinux.org/index.php?search={{input}}\"\n",
+                                            &problems);
+        QVERIFY2(problems.isEmpty(), qPrintable(problems.join('\n')));
+        QCOMPARE(config.zoom, 1.25);
+        QCOMPARE(config.mode, QString("compact"));
+        QVERIFY(config.keepVisibleOnFocusLoss);
+        QCOMPARE(config.popToRootTimeout, 0);
+        QCOMPARE(config.escape, QString("close-and-pop-to-root"));
+        QCOMPARE(config.sensitivity, QString("high"));
+        QVERIFY(!config.rootFilter);
+        QCOMPARE(config.navigation, QString("vim"));
+        QVERIFY(!config.exchangeRates);
+        QCOMPARE(config.remToPx, 10.0);
+        QCOMPARE(config.workHoursPerDay, 7.5);
+        QCOMPARE(config.clock, QString("24h"));
+        QVERIFY(!config.clipboardHistory);
+        QCOMPARE(config.clipboardKeep, QString("unlimited"));
+        QCOMPARE(config.clipboardIgnore, QStringList{"Bitwarden"});
+        QCOMPARE(config.screenGap, 8);
+        QCOMPARE(config.windowGap, 4);
+        // An alias is matched as typed, in any case.
+        QCOMPARE(config.aliases.value("ff"), QString("app:firefox"));
+        QCOMPARE(config.aliases.value("t"), QString("builtin:switch-theme"));
+        QCOMPARE(config.links.size(), 1);
+        QCOMPARE(config.links.constFirst().name, QString("Arch Wiki"));
+    }
+
+    void aMistakeKeepsTheDefaultAndSaysWhere() {
+        QStringList problems;
+        const Config config = Config::parse("[window]\n"
+                                            "zoom = 3\n"
+                                            "mode = \"tiny\"\n"
+                                            "keep_visible_on_focus_loss = \"yes\"\n"
+                                            "pop_to_root_timeout = 1.5\n"
+                                            "zom = 1.1\n"
+                                            "\n"
+                                            "[search]\n"
+                                            "navigation = \"vim\"\n",
+                                            &problems);
+        QCOMPARE(problems, QStringList({
+                               "line 2: window.zoom should be between 0.8 and 1.5",
+                               "line 3: window.mode should be one of expanded, compact",
+                               "line 4: window.keep_visible_on_focus_loss should be true or false",
+                               "line 5: window.pop_to_root_timeout should be a whole number",
+                               "line 6: window.zom is not a setting",
+                           }));
+        QCOMPARE(config.zoom, 1.0);
+        QCOMPARE(config.mode, QString("expanded"));
+        QVERIFY(!config.keepVisibleOnFocusLoss);
+        QCOMPARE(config.popToRootTimeout, 90);
+        // The rest of the file still counts.
+        QCOMPARE(config.navigation, QString("vim"));
+    }
+
+    void unknownSectionsAndBadShapesAreNamed() {
+        QStringList problems;
+        Config::parse("window = 3\n[themes]\nx = 1\n[aliases]\nff = 1\n\"two words\" = \"app:x\"\n[[links]]\nname = \"x\"\n",
+                      &problems);
+        QCOMPARE(problems, QStringList({
+                               "line 1: window should be a section, as [window]",
+                               "line 5: aliases.ff should be the id of a command in quotes, such as \"app:firefox\"",
+                               "line 6: aliases.two words should be one word",
+                               "line 7: links needs a name and a url",
+                               "line 2: themes is not a setting",
+                           }));
+    }
+
+    void theEarlierOmagosSectionsAreMentionedOnceEach() {
+        // The Tuna-style Omago's file: its aliases and links carry over.
+        QStringList problems;
+        const Config config = Config::parse("[settings]\n"
+                                            "navigation = \"arrows\"\n"
+                                            "results_delay = 0.2\n"
+                                            "[sources]\n"
+                                            "emoji = \"browse\"\n"
+                                            "[aliases]\n"
+                                            "ff = \"app:firefox\"\n"
+                                            "[[links]]\n"
+                                            "name = \"Claude\"\n"
+                                            "url = \"https://claude.ai/new?q={{input}}\"\n"
+                                            "[[combo]]\n"
+                                            "key = \"t\"\n"
+                                            "command = \"omarchy-launch-terminal\"\n",
+                                            &problems);
+        QCOMPARE(problems, QStringList({
+                               "line 1: settings belongs to the earlier Omago and is ignored",
+                               "line 4: sources belongs to the earlier Omago and is ignored",
+                               "line 11: combo belongs to the earlier Omago and is ignored",
+                           }));
+        QCOMPARE(config.aliases.value("ff"), QString("app:firefox"));
+        QCOMPARE(config.links.constFirst().url, QString("https://claude.ai/new?q={{input}}"));
+    }
+
+    void aFileThatIsNotTomlSaysSo() {
+        QStringList problems;
+        bool readable = true;
+        const Config config = Config::parse("[window]\nzoom = = 1.2\n", &problems, &readable);
+        QVERIFY(!readable);
+        QCOMPARE(problems.size(), 1);
+        QVERIFY2(problems.constFirst().startsWith("line 2: "), qPrintable(problems.constFirst()));
+        QCOMPARE(config.zoom, 1.0);
+    }
+
+    void theStoreFollowsTheFileAndKeepsTheLastGoodOne() {
+        QTemporaryDir dir;
+        // The folder doesn't exist yet: the user hasn't made one.
+        const QString path = dir.path() + "/omago/config.toml";
+        ConfigStore store(path);
+        QVERIFY(store.problems().isEmpty());
+        QCOMPARE(store.config().zoom, 1.0);
+        QSignalSpy changed(&store, &ConfigStore::changed);
+
+        QVERIFY(Support::write(path, "[window]\nzoom = 1.2\n"));
+        QTRY_COMPARE(store.config().zoom, 1.2);
+
+        // Half-saved: not TOML. The last good settings stay.
+        QVERIFY(Support::write(path, "[window\nzoom = 0.9\n"));
+        QTRY_VERIFY(!store.problems().isEmpty());
+        QVERIFY(store.problems().constFirst().startsWith("config.toml line 1: "));
+        QCOMPARE(store.config().zoom, 1.2);
+
+        // Saved again by replacing the file, as editors do.
+        QVERIFY(Support::write(path + ".new", "[window]\nzoom = 0.9\nmode = \"wide\"\n"));
+        QVERIFY(QFile::remove(path));
+        QVERIFY(QFile::rename(path + ".new", path));
+        QTRY_COMPARE(store.config().zoom, 0.9);
+        QCOMPARE(store.problems(), QStringList{"config.toml line 3: window.mode should be one of expanded, compact"});
+
+        QVERIFY(QFile::remove(path));
+        QTRY_VERIFY(store.problems().isEmpty());
+        QCOMPARE(store.config().zoom, 1.0);
+        QVERIFY(changed.count() >= 4);
+    }
+};
+
+QTEST_GUILESS_MAIN(ConfigTests)
+#include "config_tests.moc"

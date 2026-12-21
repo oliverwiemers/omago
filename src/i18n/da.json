@@ -1,7 +1,8 @@
 {
-  "%Ln presses": { "one": "%Ln tryk", "other": "%Ln tryk" },
-  "Count": "Tæl",
-  "Count one more": "Tæl en mere",
-  "Quit": "Afslut",
-  "Show or hide the shortcuts": "Vis eller skjul genvejene"
+  "Actions": "Handlinger",
+  "Application": "Program",
+  "Applications": "Programmer",
+  "No results": "Ingen resultater",
+  "Open Application": "Åbn program",
+  "Search for apps and commands…": "Søg efter apps og kommandoer…"
 }

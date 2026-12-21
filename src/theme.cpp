@@ -10,6 +10,8 @@
 #include <QStandardPaths>
 #include <cmath>
 
+#include <toml++/toml.hpp>
+
 namespace {
 
 // Without Omarchy: a dark surface and Omarchy's fallback yellow.
@@ -43,9 +45,13 @@ double luminance(const QColor &c) {
 
 } // namespace
 
-Theme::Theme(const QString &directory, QObject *parent, const QString &hyprctl, const QString &hyprlandEvents)
+Theme::Theme(const QString &directory, QObject *parent, const QString &hyprctl, const QString &hyprlandEvents,
+             const QString &userShell)
     : QObject(parent),
-      m_directory(directory.isEmpty() ? QDir::homePath() + "/.local/state/omarchy/current" : directory) {
+      m_directory(directory.isEmpty() ? QDir::homePath() + "/.local/state/omarchy/current" : directory),
+      m_userShell(!userShell.isEmpty()  ? userShell
+                  : directory.isEmpty() ? QDir::homePath() + "/.config/omarchy/shell.toml"
+                                        : QString()) {
     m_debounce.setSingleShot(true);
     m_debounce.setInterval(80);
     connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, [this] { m_debounce.start(); });
@@ -166,6 +172,21 @@ Theme::Palette Theme::readThemeColors(const QString &path) {
     return palette;
 }
 
+int Theme::readTextSize(const QString &path) {
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly))
+        return 0;
+    const QByteArray contents = file.readAll();
+    try {
+        const toml::table table = toml::parse(std::string_view(contents.constData(), size_t(contents.size())));
+        // The shell floors it at one pixel and takes any size above; so does this.
+        const double size = table["font"]["base-size"].value<double>().value_or(0);
+        return size >= 1 ? int(std::lround(size)) : 0;
+    } catch (const toml::parse_error &) {
+        return 0;
+    }
+}
+
 QColor Theme::color(const QString &key) const {
     if (const auto it = m_colors.constFind(key); it != m_colors.constEnd())
         return *it;
@@ -198,7 +219,15 @@ void Theme::reload() {
     while (!QFileInfo::exists(ancestor) && ancestor != "/")
         ancestor = QFileInfo(ancestor).absolutePath();
     QStringList candidates{ancestor, QFileInfo(ancestor).absolutePath(), m_directory,
-                           m_directory + "/theme", m_directory + "/theme/colors.toml"};
+                           m_directory + "/theme", m_directory + "/theme/colors.toml", m_directory + "/theme/shell.toml"};
+    // The user's text size lives beside Omarchy's other settings, and an
+    // edit there replaces the file.
+    if (!m_userShell.isEmpty()) {
+        QString folder = QFileInfo(m_userShell).absolutePath();
+        while (!QFileInfo::exists(folder) && folder != "/")
+            folder = QFileInfo(folder).absolutePath();
+        candidates << folder << m_userShell;
+    }
     candidates.removeDuplicates();
     for (const auto &path : candidates)
         if (QFileInfo::exists(path))
@@ -206,9 +235,15 @@ void Theme::reload() {
 
     const Palette palette = readThemeColors(m_directory + "/theme/colors.toml");
     const bool light = palette.colors.isEmpty() ? false : palette.light;
-    if (palette.colors != m_colors || light != m_light) {
+    int textSize = m_userShell.isEmpty() ? 0 : readTextSize(m_userShell);
+    if (textSize <= 0)
+        textSize = readTextSize(m_directory + "/theme/shell.toml");
+    if (textSize <= 0)
+        textSize = defaultTextSize;
+    if (palette.colors != m_colors || light != m_light || textSize != m_textSize) {
         m_colors = palette.colors;
         m_light = light;
+        m_textSize = textSize;
         emit changed();
     }
 }

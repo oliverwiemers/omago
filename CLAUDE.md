@@ -54,7 +54,10 @@ Building an Omarchy app follows the skill **omarchy-make-app** (`~/.claude/skill
 
 ## Code conventions learned so far
 
-- `src/` stays flat, as a static library `omago_core`; CMake picks up new files and every `tests/*_tests.cpp` by itself.
+- `src/` stays flat, as a static library `omago_core`; CMake picks up new files and every `tests/*_tests.cpp` by itself. Files named `*_main.cpp` are program entry points and stay out of it.
+- Two programs: `omago`, the client (`src/client.*`, built as `omago_client`), links QtCore and nothing else, so a key binding starts in about 3 ms; a test reads its `NEEDED` libraries. `omago-daemon` is the window. Anything that needs QtGui or more belongs in the daemon.
+- `--demo` runs its own daemon on `omago-demo.sock`, so it never reaches the real one. `bin/measure-open` times shows of that demo daemon on the running Hyprland (it starts it through Hyprland and quits it after); `OMAGO_SURFACE=remap` makes the daemon remap on every show, for comparison.
+- The window tests run offscreen with two named screens, `DP-1` and `HDMI-A-1` (an offscreen config file set in their `main`), and a fake Hyprland socket.
 - Aggregate structs with new fields get default member initializers (`QString color = {};`), or `-Wmissing-field-initializers` fires.
 - No defaulted `operator==`.
 - Derive prefix lengths from the prefix (`prefix.size()`), never hard-code them.

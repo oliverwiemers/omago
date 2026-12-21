@@ -1,0 +1,243 @@
+#include "client.h"
+
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QProcess>
+#include <QStandardPaths>
+#include <QThread>
+
+#include <cerrno>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <ctime>
+#include <poll.h>
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <unistd.h>
+#include <vector>
+
+namespace {
+
+const char *usage = "Usage: omago [command]\n"
+                    "\n"
+                    "  toggle                Show the launcher, or hide it (the default)\n"
+                    "  show, hide            Show it, or hide it\n"
+                    "  daemon                Start without showing it; the key binding finds it running\n"
+                    "  quit                  Stop the running Omago\n"
+                    "  call <method> [json]  Call a method of the running Omago and print its answer\n"
+                    "\n"
+                    "Options:\n"
+                    "  --demo         A made-up desktop instead of yours, for trying it out and\n"
+                    "                 for screenshots; it runs apart from your own Omago\n"
+                    "  -h, --help     Show this\n"
+                    "  -v, --version  Show the version\n";
+
+const QStringList commands{"toggle", "show", "hide", "daemon", "quit", "call"};
+
+QString runtimeDirectory() {
+    // An XDG directory counts only when it is absolute, as the spec says.
+    const QString runtime = qEnvironmentVariable("XDG_RUNTIME_DIR");
+    if (runtime.startsWith('/'))
+        return runtime;
+    const QString user = QStringLiteral("/run/user/%1").arg(getuid());
+    return QFileInfo(user).isDir() ? user : QDir::tempPath();
+}
+
+int answer(const Client::Reply &reply) {
+    if (!reply.message.isEmpty())
+        std::fprintf(reply.ok ? stdout : stderr, reply.ok ? "%s\n" : "omago: %s\n", qPrintable(reply.message));
+    return reply.ok ? 0 : 1;
+}
+
+// Becomes the daemon, keeping this process: started by autostart through
+// uwsm-app, it stays in the scope uwsm made for it.
+[[noreturn]] void becomeDaemon(const QString &daemon, int argc, char **argv) {
+    const QByteArray program = QFile::encodeName(daemon);
+    std::vector<char *> arguments{const_cast<char *>(program.constData())};
+    for (int i = 1; i < argc; ++i)
+        arguments.push_back(argv[i]);
+    arguments.push_back(nullptr);
+    ::execv(program.constData(), arguments.data());
+    std::fprintf(stderr, "omago: could not start %s: %s\n", program.constData(), std::strerror(errno));
+    std::exit(1);
+}
+
+// In the background, in an app scope of its own when uwsm runs the session,
+// as Omarchy starts everything, rather than as a child of whatever ran this.
+bool startDetached(const QString &daemon, bool viaUwsm) {
+    QProcess process;
+    if (viaUwsm) {
+        process.setProgram(QStringLiteral("uwsm-app"));
+        process.setArguments({"--", daemon, "daemon"});
+    } else {
+        process.setProgram(daemon);
+        process.setArguments({"daemon"});
+    }
+    process.setStandardInputFile(QProcess::nullDevice());
+    process.setStandardOutputFile(QProcess::nullDevice());
+    process.setStandardErrorFile(QProcess::nullDevice());
+    return process.startDetached();
+}
+
+} // namespace
+
+QString Client::socketPath(bool demo) { return runtimeDirectory() + (demo ? "/omago-demo.sock" : "/omago.sock"); }
+
+QString Client::lockPath(bool demo) { return runtimeDirectory() + (demo ? "/omago-demo.lock" : "/omago.lock"); }
+
+qint64 Client::now() {
+    timespec time{};
+    clock_gettime(CLOCK_REALTIME, &time);
+    return qint64(time.tv_sec) * 1000000000 + time.tv_nsec;
+}
+
+bool Client::send(const QString &path, const QStringList &words, Reply *reply, int timeoutMs, qint64 clock) {
+    const QByteArray name = QFile::encodeName(path);
+    sockaddr_un address{};
+    address.sun_family = AF_UNIX;
+    if (name.size() >= qsizetype(sizeof(address.sun_path)))
+        return false;
+    std::memcpy(address.sun_path, name.constData(), size_t(name.size()));
+
+    const int fd = ::socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    if (fd < 0)
+        return false;
+    if (::connect(fd, reinterpret_cast<sockaddr *>(&address), sizeof(address)) != 0) {
+        ::close(fd);
+        return false;
+    }
+    QJsonObject request{{"words", QJsonArray::fromStringList(words)}};
+    if (clock > 0)
+        request.insert("clock", QString::number(clock));
+    const QByteArray line = QJsonDocument(request).toJson(QJsonDocument::Compact) + '\n';
+    qsizetype written = 0;
+    while (written < line.size()) {
+        const ssize_t count = ::send(fd, line.constData() + written, size_t(line.size() - written), MSG_NOSIGNAL);
+        if (count <= 0) {
+            ::close(fd);
+            return false;
+        }
+        written += count;
+    }
+    QByteArray received;
+    pollfd waiting{fd, POLLIN, 0};
+    while (!received.contains('\n') && ::poll(&waiting, 1, timeoutMs) > 0) {
+        char buffer[4096];
+        const ssize_t count = ::read(fd, buffer, sizeof(buffer));
+        if (count <= 0)
+            break;
+        received.append(buffer, count);
+    }
+    ::close(fd);
+    // Connected, so one is running, whatever became of the answer.
+    const QJsonObject object = QJsonDocument::fromJson(received).object();
+    if (received.isEmpty() || object.isEmpty()) {
+        reply->ok = false;
+        reply->message = QStringLiteral("Omago did not answer");
+    } else {
+        reply->ok = object.value("ok").toBool();
+        reply->message = object.value("message").toString();
+    }
+    return true;
+}
+
+QString Client::daemonPath() {
+    const QString self = QFileInfo(QStringLiteral("/proc/self/exe")).canonicalFilePath();
+    const QString directory = QFileInfo(self).absolutePath();
+    const QString beside = directory + "/omago-daemon";
+    if (QFileInfo(beside).isExecutable())
+        return beside;
+    return QDir::cleanPath(directory + "/" + OMAGO_DAEMON_FROM_BIN + "/omago-daemon");
+}
+
+int Client::main(int argc, char **argv, Options options) {
+    // Taken first, so what it measures includes reading the arguments.
+    const qint64 started = now();
+    QStringList words;
+    bool demo = false;
+    for (int i = 1; i < argc; ++i) {
+        const QString word = QString::fromLocal8Bit(argv[i]);
+        if (word == "--demo")
+            demo = true;
+        else
+            words << word;
+    }
+    if (words.isEmpty())
+        words << "toggle";
+    const QString command = words.constFirst();
+    if (command == "-h" || command == "--help" || command == "help") {
+        std::fputs(usage, stdout);
+        return 0;
+    }
+    if (command == "-v" || command == "--version") {
+        std::puts("omago " OMAGO_VERSION);
+        return 0;
+    }
+    if (!commands.contains(command)) {
+        std::fprintf(stderr, "omago: there is no command '%s'\n\n%s", qPrintable(command), usage);
+        return 2;
+    }
+    if (command == "call" && words.size() < 2) {
+        std::fputs("omago: call needs a method, such as: omago call ping\n", stderr);
+        return 2;
+    }
+    if (command != "call" && words.size() > 1) {
+        std::fprintf(stderr, "omago: %s takes no arguments\n", qPrintable(command));
+        return 2;
+    }
+
+    const QString daemon = options.daemon.isEmpty() ? daemonPath() : options.daemon;
+    // `omarchy agent look app` runs its own offscreen instance, which leaves
+    // a running Omago alone.
+    if (qEnvironmentVariableIsSet("OMARCHY_LOOK_SCREENSHOT"))
+        becomeDaemon(daemon, argc, argv);
+
+    const QString socket = options.socket.isEmpty() ? socketPath(demo) : options.socket;
+    Reply reply;
+    if (send(socket, words, &reply, command == "call" ? 10000 : 3000, started))
+        return answer(reply);
+
+    // Nothing is running.
+    if (command == "hide" || command == "quit")
+        return 0;
+    if (command == "call") {
+        std::fputs("omago: Omago is not running\n", stderr);
+        return 1;
+    }
+    // The demo runs in front, and goes when it is hidden.
+    if (command == "daemon" || demo)
+        becomeDaemon(daemon, argc, argv);
+
+    // Two quick presses may both get here; the daemon's lock lets only one
+    // of the daemons stay, and both presses reach it.
+    auto reached = [&] {
+        for (int attempt = 0; attempt < 100; ++attempt) {
+            QThread::msleep(30);
+            if (send(socket, words, &reply, 3000, started))
+                return true;
+        }
+        return false;
+    };
+    if (options.start) {
+        if (!options.start(daemon)) {
+            std::fprintf(stderr, "omago: could not start %s\n", qPrintable(daemon));
+            return 1;
+        }
+        if (reached())
+            return answer(reply);
+    } else {
+        const bool uwsm = !QStandardPaths::findExecutable(QStringLiteral("uwsm-app")).isEmpty();
+        if (startDetached(daemon, uwsm) && reached())
+            return answer(reply);
+        // uwsm-app can fail after it has detached: a daemon of our own then.
+        if (uwsm && startDetached(daemon, false) && reached())
+            return answer(reply);
+    }
+    std::fputs("omago: Omago started but does not answer\n", stderr);
+    return 1;
+}
