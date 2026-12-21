@@ -6,6 +6,7 @@
 #include <QScreen>
 #include <QTimer>
 #include <cmath>
+#include <memory>
 
 #include <LayerShellQt/Window>
 
@@ -240,4 +241,35 @@ void LayerRole::setScreen(QScreen *screen) {
         layer->setScreen(screen);
     } else
         layer->setWantsToBeOnActiveScreen(true);
+}
+
+void Surface::whenKeyboardReleased(std::function<void()> then, int timeoutMs) {
+    if (!m_window || !m_window->isActive()) {
+        then();
+        return;
+    }
+    // Whichever comes first runs `then`; the other finds it gone.
+    auto pending = std::make_shared<std::function<void()>>(std::move(then));
+    auto *timer = new QTimer(this);
+    timer->setSingleShot(true);
+    auto finish = [pending, timer] {
+        timer->deleteLater();
+        if (*pending) {
+            auto run = std::move(*pending);
+            *pending = nullptr;
+            run();
+        }
+    };
+    auto connection = std::make_shared<QMetaObject::Connection>();
+    *connection = connect(m_window, &QWindow::activeChanged, this, [this, finish, connection] {
+        if (m_window && m_window->isActive())
+            return;
+        disconnect(*connection);
+        finish();
+    });
+    connect(timer, &QTimer::timeout, this, [finish, connection] {
+        QObject::disconnect(*connection);
+        finish();
+    });
+    timer->start(timeoutMs);
 }

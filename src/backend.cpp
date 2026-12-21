@@ -1,0 +1,509 @@
+#include "backend.h"
+
+#include <QDateTime>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QPointer>
+#include <QSaveFile>
+#include <QUrl>
+#include <QUuid>
+
+#include "apps.h"
+#include "hyprland.h"
+#include "omarchymenu.h"
+#include "paths.h"
+#include "platform.h"
+#include "stores.h"
+
+namespace {
+
+// A value inside a Lua string literal.
+QString luaString(const QString &value) {
+    return "\"" + QString(value).replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+}
+
+QString htmlEscaped(const QString &text) { return text.toHtmlEscaped(); }
+
+} // namespace
+
+Backend::Backend(const Sources &sources, Platform *platform, Hyprland *hyprland, const QString &runtimeDirectory,
+                 QObject *parent)
+    : QObject(parent), m_sources(sources), m_platform(platform), m_hyprland(hyprland), m_runtime(runtimeDirectory),
+      m_clock([] { return QDateTime::currentMSecsSinceEpoch(); }),
+      m_release([](std::function<void()> then) { then(); }) {
+    // Sources change in bursts (a package install, the menu's guards and
+    // providers answering one after another); the list is rebuilt once.
+    m_rebuild.setSingleShot(true);
+    m_rebuild.setInterval(30);
+    connect(&m_rebuild, &QTimer::timeout, this, &Backend::rebuild);
+    if (m_sources.apps)
+        connect(m_sources.apps, &AppSource::changed, &m_rebuild, qOverload<>(&QTimer::start));
+    if (m_sources.menu)
+        connect(m_sources.menu, &MenuSource::changed, &m_rebuild, qOverload<>(&QTimer::start));
+    if (m_sources.commands)
+        connect(m_sources.commands, &CommandStore::changed, this, &Backend::changed);
+    if (m_sources.frecency)
+        connect(m_sources.frecency, &FrecencyStore::changed, this, &Backend::changed);
+    rebuild();
+}
+
+void Backend::setConfig(const Config &config) {
+    m_config = config;
+    emit changed();
+}
+
+void Backend::rebuild() {
+    m_rebuild.stop();
+    QList<RootSearch::Candidate> next;
+    if (m_sources.apps) {
+        for (const Apps::Entry &entry : m_sources.apps->entries()) {
+            next << RootSearch::appCandidate(entry);
+            next += RootSearch::appActionCandidates(entry);
+        }
+    }
+    if (m_sources.menu)
+        next += RootSearch::menuCandidates(m_sources.menu->tree(), m_sources.menu->guards(), m_sources.menu->providerRows());
+    next += RootSearch::builtins();
+    m_candidates = next;
+    m_byId.clear();
+    for (int i = 0; i < m_candidates.size(); ++i)
+        m_byId.insert(m_candidates[i].id, i);
+    m_index.load(m_candidates);
+    emit changed();
+}
+
+void Backend::refresh() {
+    if (m_sources.menu)
+        m_sources.menu->refresh();
+}
+
+RootSearch::Context Backend::context() const {
+    RootSearch::Context context;
+    if (m_sources.commands)
+        context.commands = m_sources.commands->commands();
+    // config.toml's [aliases] count where commands.json sets none.
+    for (auto it = m_config.aliases.constBegin(); it != m_config.aliases.constEnd(); ++it) {
+        RootSearch::Settings &settings = context.commands[it.value()];
+        if (settings.alias.isEmpty())
+            settings.alias = it.key().toLower();
+    }
+    if (m_sources.frecency)
+        context.frecency = m_sources.frecency->items();
+    context.nowMs = m_clock();
+    context.sensitivity = m_config.sensitivity;
+    return context;
+}
+
+QList<RootSearch::Section> Backend::sections(const View &view, const QString &query, const QString &filter) const {
+    RootSearch::Context ctx = context();
+    ctx.filter = m_config.rootFilter ? filter : QStringLiteral("all");
+    if (view.kind == "menu")
+        return RootSearch::submenuSections(m_candidates, view.menuId, query, ctx);
+    if (view.kind != "root")
+        return {};
+    QHash<QString, Flea::Hit> hits;
+    if (RootSearch::Index::usable(query)) {
+        hits = m_index.hits(query, ctx.sensitivity);
+        ctx.fleaHits = &hits;
+    }
+    return RootSearch::rootSections(m_candidates, query, ctx);
+}
+
+std::optional<RootSearch::Candidate> Backend::candidate(const QString &id, const QString &query) const {
+    if (id.startsWith("fallback:")) {
+        for (const RootSearch::Candidate &fallback : RootSearch::fallbacks(query.trimmed()))
+            if (fallback.id == id)
+                return fallback;
+        return std::nullopt;
+    }
+    const auto at = m_byId.constFind(id);
+    if (at == m_byId.constEnd())
+        return std::nullopt;
+    return RootSearch::decorate(m_candidates.at(*at), context());
+}
+
+QList<RootSearch::Action> Backend::actions(const QString &id) const {
+    const auto c = candidate(id);
+    return c ? RootSearch::actionsFor(*c) : QList<RootSearch::Action>();
+}
+
+QList<QPair<QString, QString>> Backend::about(const QString &id) const {
+    const auto c = candidate(id);
+    return c ? RootSearch::aboutFor(*c, m_clock()) : QList<QPair<QString, QString>>();
+}
+
+QStringList Backend::searchHistory() const {
+    return m_sources.frecency ? m_sources.frecency->searchHistory() : QStringList();
+}
+
+Outcome Backend::failure(const QString &title, const QString &message) const {
+    Toast toast;
+    toast.failure = true;
+    toast.title = title;
+    toast.message = message;
+    // Every failure can be copied, to paste into a bug report.
+    toast.actions << Toast::Action{"copy-error", tr("Copy Error Message"), tr("Copied to Clipboard"), {},
+                                   message.isEmpty() ? title : title + ": " + message};
+    Outcome outcome;
+    outcome.toast = toast;
+    return outcome;
+}
+
+Outcome Backend::perform(const QString &id, const QString &action, const QString &query,
+                         const QHash<QString, QString> &arguments, bool confirmed) {
+    const QString q = query.trimmed();
+    const std::optional<RootSearch::Candidate> found = candidate(id, q);
+    if (!found)
+        return failure(tr("Unknown command %1").arg(id));
+    const RootSearch::Candidate &c = *found;
+    auto visit = [&] {
+        if (m_sources.frecency)
+            m_sources.frecency->recordVisit(id, q, m_clock());
+    };
+    Outcome done;
+    done.close = true;
+
+    if (!confirmed) {
+        if (const auto confirmation = RootSearch::confirmationFor(id, action)) {
+            Outcome ask;
+            ask.confirm = confirmation;
+            return ask;
+        }
+    }
+
+    if (action == "open") {
+        if (c.kind == "app") {
+            visit();
+            focusOrLaunch(c);
+            return done;
+        }
+        if (c.kind == "app-action") {
+            const Apps::Entry *entry = m_sources.apps ? m_sources.apps->entry(c.appId) : nullptr;
+            if (!entry)
+                return failure(tr("%1 is no longer installed").arg(c.subtitle));
+            for (const Apps::Action &desktopAction : entry->actions) {
+                if (desktopAction.id != c.appAction)
+                    continue;
+                if (!start(Apps::launch(*entry, desktopAction)))
+                    return failure(tr("%1 could not be started").arg(c.title));
+                visit();
+                return done;
+            }
+            return failure(tr("%1 is no longer installed").arg(c.title));
+        }
+        if (c.kind == "omarchy-action") {
+            if (c.disabled)
+                return failure(tr("%1 is already set up").arg(c.title));
+            visit();
+            runShell(c.action);
+            return done;
+        }
+        if (c.kind == "omarchy-menu") {
+            visit();
+            return openMenu(c.menuId);
+        }
+        if (c.kind == "omarchy-link") {
+            visit();
+            if (!m_sources.menu || !m_sources.menu->tree().items.contains(c.target))
+                return failure(tr("Menu %1 not found").arg(c.target));
+            return openMenu(c.target);
+        }
+        if (c.kind == "builtin") {
+            if (!c.url.isEmpty()) {
+                const int missing = RootSearch::missingArgument(c.arguments, arguments);
+                if (missing >= 0) {
+                    // Asked for in a field of its own, then run with it.
+                    View input;
+                    input.kind = "input";
+                    input.purpose = "argument";
+                    input.commandId = id;
+                    input.argument = c.arguments[missing].name;
+                    input.placeholder = c.arguments[missing].placeholder;
+                    input.title = c.title;
+                    Outcome ask;
+                    ask.push = input;
+                    return ask;
+                }
+                QString error;
+                if (!openPrivately(RootSearch::fillArguments(c.url, arguments), &error))
+                    return failure(tr("The browser could not be opened"), error);
+                visit();
+                return done;
+            }
+            visit();
+            if (!c.summon.isEmpty())
+                summon(c.summon, c.payload.isEmpty() ? QStringLiteral("{}") : c.payload);
+            return done;
+        }
+        if (c.kind == "fallback") {
+            QString error;
+            if (!openPrivately(RootSearch::fallbackUrl(c.url, q), &error))
+                return failure(tr("The browser could not be opened"), error);
+            return done;
+        }
+        return failure(tr("%1 can't be opened").arg(c.title));
+    }
+
+    if (action == "open-new") {
+        if (c.kind != "app")
+            return failure(tr("%1 can't open a new window").arg(c.title));
+        visit();
+        launch(c);
+        return done;
+    }
+    if (action == "open-in-omarchy-menu") {
+        QString route = c.menuId;
+        if (c.kind == "omarchy-action") {
+            const QString parent = m_sources.menu ? m_sources.menu->tree().items.value(c.menuId).parent : QString();
+            route = parent.isEmpty() ? QStringLiteral("root") : parent;
+        } else if (c.kind == "omarchy-link") {
+            route = c.target;
+        }
+        summon("omarchy.menu", QString::fromUtf8(QJsonDocument(QJsonObject{{"menu", route}}).toJson(QJsonDocument::Compact)));
+        return done;
+    }
+    if (action == "copy-id" || action == "copy-command") {
+        copy(action == "copy-id" ? c.appId + ".desktop" : c.action);
+        done.hud = tr("Copied to Clipboard");
+        return done;
+    }
+    if (action == "show-in-file-manager") {
+        const Apps::Entry *entry = m_sources.apps ? m_sources.apps->entry(c.appId) : nullptr;
+        if (!entry)
+            return failure(tr("%1 is no longer installed").arg(c.title));
+        // Through the file manager's D-Bus interface, which selects the file.
+        const QString uri = QUrl::fromLocalFile(entry->path).toString(QUrl::FullyEncoded).replace(",", "%2C");
+        if (!start({"dbus-send", "--session", "--type=method_call", "--dest=org.freedesktop.FileManager1",
+                    "/org/freedesktop/FileManager1", "org.freedesktop.FileManager1.ShowItems", "array:string:" + uri,
+                    "string:"}))
+            return failure(tr("The file manager could not be opened"));
+        return done;
+    }
+    if (action.startsWith("favorite-")) {
+        if (!m_sources.commands)
+            return failure(tr("Favorites can't be saved"));
+        m_sources.commands->setFavoriteOrders(RootSearch::reorderFavorites(m_sources.commands->commands(), id, action));
+        Outcome toast;
+        Toast message;
+        message.title = action == "favorite-add"      ? tr("Added to Favorites")
+                        : action == "favorite-remove" ? tr("Removed from Favorites")
+                        : action == "favorite-up"     ? tr("Moved Up")
+                                                      : tr("Moved Down");
+        toast.toast = message;
+        return toast;
+    }
+    if (action == "set-alias") {
+        View input;
+        input.kind = "input";
+        input.purpose = "alias";
+        input.commandId = id;
+        input.title = tr("Alias for %1").arg(c.title);
+        input.placeholder = tr("Alias");
+        input.value = c.alias;
+        Outcome push;
+        push.push = input;
+        return push;
+    }
+    if (action == "remove-alias") {
+        if (m_sources.commands)
+            m_sources.commands->update(id, [](RootSearch::Settings &s) { s.alias.clear(); });
+        Outcome toast;
+        toast.toast = Toast{false, tr("Alias removed"), {}, {}};
+        return toast;
+    }
+    if (action == "reset-ranking") {
+        if (m_sources.frecency)
+            m_sources.frecency->reset(id);
+        Outcome toast;
+        toast.toast = Toast{false, tr("Ranking reset"), {}, {}};
+        return toast;
+    }
+    if (action == "disable") {
+        if (!m_sources.commands)
+            return failure(tr("%1 can't be disabled").arg(c.title));
+        m_sources.commands->update(id, [](RootSearch::Settings &s) { s.enabled = false; });
+        QPointer<CommandStore> commands(m_sources.commands);
+        Toast message;
+        message.title = tr("%1 disabled").arg(c.title);
+        message.actions << Toast::Action{"undo", tr("Undo"), tr("%1 enabled").arg(c.title),
+                                         [commands, id] {
+                                             if (commands)
+                                                 commands->update(id, [](RootSearch::Settings &s) { s.enabled = true; });
+                                         },
+                                         {}};
+        Outcome toast;
+        toast.toast = message;
+        return toast;
+    }
+    return failure(tr("Unknown action %1").arg(action));
+}
+
+Outcome Backend::saveAlias(const QString &id, const QString &alias) {
+    const QString value = alias.trimmed().toLower();
+    if (!m_sources.commands)
+        return failure(tr("The alias can't be saved"));
+    m_sources.commands->update(id, [value](RootSearch::Settings &s) { s.alias = value; });
+    Outcome toast;
+    toast.toast = Toast{false, value.isEmpty() ? tr("Alias removed") : tr("Alias saved"), {}, {}};
+    return toast;
+}
+
+Outcome Backend::openMenu(const QString &menuId) {
+    const OmarchyMenu::Item item = m_sources.menu ? m_sources.menu->tree().items.value(menuId) : OmarchyMenu::Item{};
+    // A provider Omago doesn't fill (apps, themes…) is Omarchy's own to show.
+    if (!item.provider.isEmpty() && !OmarchyMenu::provider(item.provider)) {
+        summon("omarchy.menu", QString::fromUtf8(QJsonDocument(QJsonObject{{"menu", menuId}}).toJson(QJsonDocument::Compact)));
+        Outcome done;
+        done.close = true;
+        return done;
+    }
+    View view;
+    view.kind = "menu";
+    view.menuId = menuId;
+    view.title = item.label.isEmpty() ? menuId : item.label;
+    Outcome push;
+    push.push = view;
+    return push;
+}
+
+bool Backend::start(const QStringList &command) {
+    if (command.isEmpty() || !m_platform)
+        return false;
+    return m_platform->start(command.first(), command.mid(1));
+}
+
+void Backend::launch(const RootSearch::Candidate &candidate) {
+    const Apps::Entry *entry = m_sources.apps ? m_sources.apps->entry(candidate.appId) : nullptr;
+    const QStringList command = entry ? Apps::launch(*entry)
+                                      : QStringList{"uwsm-app", "--", "gtk-launch", "--", candidate.appId + ".desktop"};
+    if (!start(command))
+        emit failed(tr("%1 could not be started").arg(candidate.title));
+}
+
+void Backend::focusOrLaunch(const RootSearch::Candidate &candidate) {
+    if (!m_hyprland || !m_hyprland->available() || candidate.windowKeys.isEmpty()) {
+        launch(candidate);
+        return;
+    }
+    QPointer<Backend> self(this);
+    m_hyprland->request("j/clients", [self, candidate](bool ok, const QByteArray &reply) {
+        if (!self)
+            return;
+        const QJsonArray clients = ok ? QJsonDocument::fromJson(reply).array() : QJsonArray();
+        const QString address = Apps::findWindow(clients, candidate.windowKeys);
+        if (address.isEmpty()) {
+            self->launch(candidate);
+            return;
+        }
+        QString workspace;
+        for (const QJsonValue &client : clients)
+            if (client.toObject().value("address").toString() == address)
+                workspace = client.toObject().value("workspace").toObject().value("name").toString();
+        // Focus goes to the window only once Omago's layer has let go of the
+        // keyboard; before, Hyprland gives it straight back to the layer.
+        self->m_release([self, address, workspace] {
+            if (self)
+                self->focus(address, workspace);
+        });
+    });
+}
+
+void Backend::focus(const QString &address, const QString &workspace) {
+    const QString window = "address:" + address;
+    QPointer<Backend> self(this);
+    auto raise = [self, window] {
+        if (!self || !self->m_hyprland)
+            return;
+        self->m_hyprland->dispatch("hl.dsp.focus({ window = " + luaString(window) + " })", "focuswindow " + window,
+                                   [self, window](bool) {
+                                       if (self && self->m_hyprland)
+                                           self->m_hyprland->dispatch(
+                                               "hl.dsp.window.alter_zorder({ mode = \"top\", window = " + luaString(window) + " })",
+                                               "alterzorder top," + window);
+                                   });
+    };
+    // A minimized window waits on a special workspace; it comes to the one
+    // in front first.
+    if (!workspace.startsWith("special:minimized")) {
+        raise();
+        return;
+    }
+    m_hyprland->request("j/activeworkspace", [self, window, raise](bool ok, const QByteArray &reply) {
+        if (!self || !self->m_hyprland)
+            return;
+        const QJsonObject active = QJsonDocument::fromJson(reply).object();
+        const QString target = ok ? active.value("name").toString() : QString();
+        if (target.isEmpty()) {
+            raise();
+            return;
+        }
+        self->m_hyprland->dispatch("hl.dsp.window.move({ workspace = " + luaString(target) + ", window = " + luaString(window) + " })",
+                                   "movetoworkspacesilent " + target + "," + window, [raise](bool) { raise(); });
+    });
+}
+
+void Backend::runShell(const QString &command) {
+    if (const auto plugin = OmarchyMenu::summonAction(command)) {
+        summon(plugin->id, plugin->payload);
+        return;
+    }
+    // The menu's commands are shell, written by Omarchy or the user's own
+    // menu file, and run as Omarchy runs them.
+    if (!start({"bash", "-lc", command}))
+        emit failed(tr("bash could not be started"));
+}
+
+void Backend::summon(const QString &plugin, const QString &payload) {
+    if (!start({"omarchy-shell", "shell", "summon", plugin, payload}))
+        emit failed(tr("omarchy-shell could not be started"));
+}
+
+void Backend::copy(const QString &text) {
+    if (!m_platform)
+        return;
+    QPointer<Backend> self(this);
+    m_platform->run("wl-copy", {}, text.toUtf8(), [self](int code, const QByteArray &, const QByteArray &errors) {
+        if (self && code != 0)
+            emit self->failed(tr("Copying failed: %1").arg(QString::fromUtf8(errors).trimmed()));
+    });
+}
+
+void Backend::hud(const QString &message) {
+    const QJsonObject osd{{"icon", QStringLiteral(u"\uf00c")}, {"message", message}, {"duration", 1500}};
+    start({"omarchy-shell", "osd", "show", QString::fromUtf8(QJsonDocument(osd).toJson(QJsonDocument::Compact))});
+}
+
+bool Backend::openPrivately(const QString &url, QString *error) {
+    // The page lives where only the user can read it, and goes after a minute.
+    const QString folder = m_runtime + "/omago";
+    if (!Private::makeDirectory(m_runtime, folder, error))
+        return false;
+    const QString path = folder + "/open-" + QUuid::createUuid().toString(QUuid::WithoutBraces) + ".html";
+    if (!Private::makeFile(path, error))
+        return false;
+    QSaveFile file(path);
+    file.setDirectWriteFallback(false);
+    const QString script = QString::fromUtf8(QJsonDocument(QJsonArray{url}).toJson(QJsonDocument::Compact));
+    const QByteArray page = ("<!doctype html><meta charset=\"utf-8\"><meta name=\"referrer\" content=\"no-referrer\">"
+                             "<meta http-equiv=\"refresh\" content=\"0;url=" + htmlEscaped(url) + "\">"
+                             "<script>location.replace(" + script.mid(1, script.size() - 2) + ")</script>\n").toUtf8();
+    if (!file.open(QIODevice::WriteOnly) || file.write(page) != page.size() || !file.commit()) {
+        if (error)
+            *error = file.errorString();
+        return false;
+    }
+    Private::tighten(path);
+    if (m_platform)
+        m_platform->later(redirectLifetimeMs, [path] { QFile::remove(path); });
+    if (!start({"omarchy-launch-browser", QUrl::fromLocalFile(path).toString()})) {
+        if (error)
+            *error = tr("omarchy-launch-browser could not be started");
+        QFile::remove(path);
+        return false;
+    }
+    return true;
+}

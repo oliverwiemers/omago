@@ -12,6 +12,11 @@ Item {
     required property string subtitle
     required property string icon
     required property string typeLabel
+    required property string glyph
+    required property string glyphFont
+    required property string accessory
+    required property bool checked
+    required property bool disabled
 
     property bool selected: false
     property real unit: 1
@@ -29,10 +34,14 @@ Item {
         visible: row.isSection
         anchors.left: parent.left
         anchors.leftMargin: row.px(12)
+        anchors.right: parent.right
+        anchors.rightMargin: row.px(12)
         anchors.bottom: parent.bottom
         anchors.bottomMargin: row.px(6)
         textFormat: Text.PlainText
+        horizontalAlignment: Text.AlignLeft
         text: row.title
+        elide: Text.ElideRight
         color: theme.foreground
         opacity: 0.5
         font.pixelSize: row.px(11)
@@ -44,6 +53,7 @@ Item {
         anchors.fill: parent
         radius: theme.radius
         color: row.selected ? Qt.alpha(theme.foreground, 0.08) : "transparent"
+        opacity: row.disabled ? 0.5 : 1
 
         Item {
             id: iconBox
@@ -66,10 +76,21 @@ Item {
                 sourceSize.width: width * Screen.devicePixelRatio
                 sourceSize.height: height * Screen.devicePixelRatio
             }
-            // Without a picture, the first letter in the accent.
+            // A command's glyph from the icon font, as Omarchy's menu draws it.
+            Text {
+                anchors.centerIn: parent
+                visible: !picture.visible && row.glyph.length > 0
+                textFormat: Text.PlainText
+                text: row.glyph
+                color: theme.foreground
+                font.family: row.glyphFont || icons.glyphFont
+                font.pixelSize: row.glyphFont === "omarchy" ? row.px(14) : row.px(17)
+            }
+            // Without a picture or a glyph, the first letter in the accent.
             Rectangle {
                 anchors.fill: parent
-                visible: picture.source.toString() === "" || picture.status === Image.Error
+                visible: !picture.visible && row.glyph.length === 0
+                         && (picture.source.toString() === "" || picture.status === Image.Error)
                 radius: Math.min(4, theme.radius)
                 color: Qt.alpha(theme.accent, 0.15)
                 Text {
@@ -90,7 +111,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             // From the widths alone, never from x, which mirroring makes
             // depend on the width.
-            width: Math.min(implicitWidth, parent.width - row.px(58) - typeText.implicitWidth - row.px(24))
+            width: Math.min(implicitWidth, parent.width - row.px(58) - trailing.implicitWidth - row.px(24))
             textFormat: Text.PlainText
             text: row.title
             color: theme.foreground
@@ -101,7 +122,7 @@ Item {
         Text {
             anchors.left: titleText.right
             anchors.leftMargin: row.px(10)
-            anchors.right: typeText.left
+            anchors.right: trailing.left
             anchors.rightMargin: row.px(12)
             anchors.verticalCenter: parent.verticalCenter
             textFormat: Text.PlainText
@@ -112,16 +133,49 @@ Item {
             font.pixelSize: row.px(12)
         }
 
-        Text {
-            id: typeText
+        Row {
+            id: trailing
             anchors.right: parent.right
             anchors.rightMargin: row.px(12)
             anchors.verticalCenter: parent.verticalCenter
-            textFormat: Text.PlainText
-            text: row.typeLabel
-            color: theme.foreground
-            opacity: 0.45
-            font.pixelSize: row.px(12)
+            spacing: row.px(8)
+
+            // The alias, as a chip.
+            Rectangle {
+                objectName: "alias"
+                visible: row.accessory.length > 0
+                anchors.verticalCenter: parent.verticalCenter
+                height: aliasText.implicitHeight + row.px(4)
+                width: aliasText.implicitWidth + row.px(12)
+                radius: Math.min(4, theme.radius)
+                color: Qt.alpha(theme.accent, 0.15)
+                Text {
+                    id: aliasText
+                    anchors.centerIn: parent
+                    textFormat: Text.PlainText
+                    text: row.accessory
+                    color: theme.accent
+                    font.pixelSize: row.px(11)
+                }
+            }
+            // A menu item that is on now, as Omarchy's menu marks it.
+            Text {
+                objectName: "checked"
+                visible: row.checked
+                anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
+                text: "✓"
+                color: theme.accent
+                font.pixelSize: row.px(13)
+            }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
+                text: row.typeLabel
+                color: theme.foreground
+                opacity: 0.45
+                font.pixelSize: row.px(12)
+            }
         }
 
         MouseArea {

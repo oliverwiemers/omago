@@ -3,7 +3,8 @@ import QtQuick.Controls
 import QtQuick.Controls.Material
 
 // The launcher: a card over the whole screen. Where the window is and when
-// it shows is the Surface's (C++); this is the card and its keys.
+// it shows is the Surface's (C++), and so is what each key does; this is the
+// card, and the keys passed on to the launcher.
 ApplicationWindow {
     id: win
     width: 1280
@@ -22,7 +23,7 @@ ApplicationWindow {
     Material.foreground: theme.foreground
 
     readonly property bool rightToLeft: Qt.application.layoutDirection === Qt.RightToLeft
-    // Every size follows the shell's text size and the zoom setting.
+    // Every size follows the shell's text size and the zoom.
     readonly property real unit: theme.textSize / 12 * launcher.zoom
     function px(v) { return Math.round(v * win.unit) }
     readonly property int margin: win.px(16)
@@ -30,6 +31,9 @@ ApplicationWindow {
     readonly property int fullHeight: Math.min(win.px(475), win.height - 2 * win.margin)
     readonly property int headerHeight: win.px(66)
     readonly property int footerHeight: win.px(42)
+    readonly property bool vim: launcher.navigation === "vim"
+    // While a panel, a question or the overview is up, the list's own keys wait.
+    readonly property bool listKeys: launcher.panel === "" && !launcher.alertShown && !launcher.helpShown
 
     // Hidden is not closed: the daemon stays for the next keypress.
     onClosing: (close) => {
@@ -39,7 +43,7 @@ ApplicationWindow {
 
     Connections {
         target: launcher
-        // A query reset from C++ reaches the field; typing goes the other way.
+        // A query set from C++ reaches the field; typing goes the other way.
         function onQueryChanged() {
             if (search.text !== launcher.query)
                 search.text = launcher.query
@@ -48,18 +52,84 @@ ApplicationWindow {
             if (launcher.shown)
                 search.forceActiveFocus()
         }
+        // What is typed next replaces the query that stayed from before.
+        function onQuerySelected() {
+            search.forceActiveFocus()
+            search.selectAll()
+        }
         function onSelectedChanged() {
             if (launcher.selected >= 0)
                 list.positionViewAtIndex(launcher.selected, ListView.Contain)
         }
+        function onPanelChanged() {
+            if (launcher.panel === "actions")
+                actionPanel.takeFocus()
+            else if (launcher.panel === "")
+                search.forceActiveFocus()
+        }
     }
 
+    // The keys. Each says what it does to the launcher, which knows whether
+    // a panel or a question is up and what the key means there.
     Shortcut { sequence: "Escape"; onActivated: launcher.escape() }
-    Shortcut { sequence: "Up"; onActivated: launcher.move(-1) }
-    Shortcut { sequence: "Down"; onActivated: launcher.move(1) }
+    Shortcut { sequence: "Shift+Escape"; onActivated: launcher.popToRoot() }
+    Shortcut { sequence: "Ctrl+["; onActivated: launcher.popView() }
+    Shortcut { sequence: "Up"; onActivated: launcher.up() }
+    Shortcut { sequence: "Down"; onActivated: launcher.down() }
+    Shortcut { sequences: ["Meta+K"]; onActivated: launcher.move(-1) }
+    Shortcut { sequences: ["Meta+J"]; onActivated: launcher.move(1) }
+    Shortcut { sequence: "Ctrl+N"; enabled: !win.vim; onActivated: launcher.move(1) }
+    Shortcut { sequence: "Ctrl+J"; enabled: win.vim; onActivated: launcher.move(1) }
+    Shortcut { sequence: "Ctrl+K"; enabled: win.vim; onActivated: launcher.move(-1) }
+    Shortcut {
+        sequence: "Ctrl+P"
+        // Emacs's up inside a panel; the root filter everywhere else.
+        onActivated: launcher.panel !== "" && !win.vim ? launcher.move(-1) : launcher.cycleFilter()
+    }
     Shortcut { sequence: "PgUp"; onActivated: launcher.move(-8) }
     Shortcut { sequence: "PgDown"; onActivated: launcher.move(8) }
+    Shortcut { sequence: "Ctrl+Up"; onActivated: launcher.jumpSection(-1) }
+    Shortcut { sequence: "Ctrl+Down"; onActivated: launcher.jumpSection(1) }
     Shortcut { sequences: ["Return", "Enter"]; onActivated: launcher.activate() }
+    Shortcut { sequences: ["Ctrl+Return", "Ctrl+Enter"]; onActivated: launcher.runAction(1) }
+    Shortcut { sequences: ["Ctrl+Shift+Return", "Ctrl+Shift+Enter"]; onActivated: launcher.runAction(2) }
+    Shortcut { sequences: ["Shift+Return", "Shift+Enter"]; onActivated: launcher.runShortcut("open-new") }
+    Shortcut { sequence: "Ctrl+K"; enabled: !win.vim; onActivated: launcher.toggleActions() }
+    Shortcut { sequence: "Alt+K"; enabled: win.vim; onActivated: launcher.toggleActions() }
+    Shortcut { sequence: "Ctrl+Shift+K"; onActivated: launcher.toggleAbout() }
+    Shortcut { sequence: "Ctrl+T"; onActivated: launcher.openToastActions() }
+    Shortcut { sequence: "Ctrl+Shift+F"; onActivated: launcher.runShortcut("favorite-toggle") }
+    Shortcut { sequence: "Ctrl+Alt+Up"; onActivated: launcher.runShortcut("favorite-up") }
+    Shortcut { sequence: "Ctrl+Alt+Down"; onActivated: launcher.runShortcut("favorite-down") }
+    Shortcut { sequence: "Ctrl+Shift+C"; onActivated: launcher.runShortcut("copy") }
+    Shortcut { sequence: "Alt+Shift+D"; onActivated: launcher.runShortcut("disable") }
+    Shortcut { sequences: ["Ctrl+=", "Ctrl++", "Ctrl+Shift+="]; onActivated: launcher.zoomBy(1) }
+    Shortcut { sequence: "Ctrl+-"; onActivated: launcher.zoomBy(-1) }
+    Shortcut { sequence: "Ctrl+0"; onActivated: launcher.zoomReset() }
+    Shortcut { sequences: ["F1", "Ctrl+?", "Ctrl+Shift+/"]; onActivated: launcher.toggleHelp() }
+    Shortcut { sequence: "Ctrl+1"; enabled: win.listKeys; onActivated: launcher.openNth(1) }
+    Shortcut { sequence: "Ctrl+2"; enabled: win.listKeys; onActivated: launcher.openNth(2) }
+    Shortcut { sequence: "Ctrl+3"; enabled: win.listKeys; onActivated: launcher.openNth(3) }
+    Shortcut { sequence: "Ctrl+4"; enabled: win.listKeys; onActivated: launcher.openNth(4) }
+    Shortcut { sequence: "Ctrl+5"; enabled: win.listKeys; onActivated: launcher.openNth(5) }
+    Shortcut { sequence: "Ctrl+6"; enabled: win.listKeys; onActivated: launcher.openNth(6) }
+    Shortcut { sequence: "Ctrl+7"; enabled: win.listKeys; onActivated: launcher.openNth(7) }
+    Shortcut { sequence: "Ctrl+8"; enabled: win.listKeys; onActivated: launcher.openNth(8) }
+    Shortcut { sequence: "Ctrl+9"; enabled: win.listKeys; onActivated: launcher.openNth(9) }
+
+    // A text field claims some keys as its own (Ctrl+K deletes to the end of
+    // the line); here they keep the meaning they have everywhere else.
+    function fieldKey(event) {
+        const ctrl = event.modifiers & Qt.ControlModifier
+        const shift = event.modifiers & Qt.ShiftModifier
+        if (event.key === Qt.Key_K && ctrl && !shift && !(event.modifiers & Qt.AltModifier)) {
+            if (win.vim)
+                launcher.move(-1)
+            else
+                launcher.toggleActions()
+            event.accepted = true
+        }
+    }
 
     // The made-up desktop behind the card in the offscreen look.
     Rectangle {
@@ -99,7 +169,7 @@ ApplicationWindow {
 
             MouseArea {
                 anchors.fill: parent
-                onClicked: search.forceActiveFocus()
+                onClicked: launcher.panel === "" ? search.forceActiveFocus() : launcher.closePanel()
             }
 
             Item {
@@ -112,6 +182,7 @@ ApplicationWindow {
 
                 Image {
                     id: logo
+                    visible: launcher.viewTitle.length === 0
                     width: win.px(22)
                     height: win.px(22)
                     anchors.left: parent.left
@@ -122,6 +193,47 @@ ApplicationWindow {
                     sourceSize.height: height * Screen.devicePixelRatio
                 }
 
+                // The view in front, with the way back.
+                Rectangle {
+                    id: viewChip
+                    objectName: "viewChip"
+                    visible: launcher.viewTitle.length > 0
+                    anchors.left: parent.left
+                    anchors.leftMargin: win.px(14)
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: visible ? Math.min(chipRow.implicitWidth + win.px(16), win.px(220)) : 0
+                    height: win.px(28)
+                    radius: Math.min(6, theme.radius)
+                    color: Qt.alpha(theme.foreground, 0.08)
+
+                    Row {
+                        id: chipRow
+                        anchors.left: parent.left
+                        anchors.leftMargin: win.px(8)
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: win.px(6)
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            textFormat: Text.PlainText
+                            // Points back, whichever way the language reads.
+                            text: win.rightToLeft ? "›" : "‹"
+                            color: theme.foreground
+                            opacity: 0.6
+                            font.pixelSize: win.px(16)
+                        }
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Math.min(implicitWidth, win.px(180))
+                            textFormat: Text.PlainText
+                            text: launcher.viewTitle
+                            elide: Text.ElideRight
+                            color: theme.foreground
+                            font.pixelSize: win.px(13)
+                        }
+                    }
+                    MouseArea { anchors.fill: parent; onClicked: launcher.popView() }
+                }
+
                 // A TextInput, so input-method commits (fcitx5, dictation)
                 // reach the query as well as keys do. It keeps the focus while
                 // the card is still transparent, so keys typed right after
@@ -129,9 +241,9 @@ ApplicationWindow {
                 TextInput {
                     id: search
                     objectName: "search"
-                    anchors.left: logo.right
+                    anchors.left: viewChip.visible ? viewChip.right : logo.right
                     anchors.leftMargin: win.px(14)
-                    anchors.right: parent.right
+                    anchors.right: filterChip.visible ? filterChip.left : parent.right
                     anchors.rightMargin: win.px(20)
                     anchors.verticalCenter: parent.verticalCenter
                     focus: true
@@ -140,19 +252,64 @@ ApplicationWindow {
                     selectionColor: Qt.alpha(theme.accent, 0.35)
                     selectedTextColor: theme.foreground
                     font.pixelSize: win.px(18)
+                    // Starts where the language starts: on the right in Arabic.
+                    horizontalAlignment: TextInput.AlignLeft
                     onTextEdited: launcher.query = text
+                    Keys.onPressed: (event) => {
+                        win.fieldKey(event)
+                        // Backspace in an empty field goes back a view.
+                        if (!event.accepted && event.key === Qt.Key_Backspace && search.text.length === 0
+                                && launcher.viewKind !== "root") {
+                            launcher.popView()
+                            event.accepted = true
+                        }
+                    }
 
                     Text {
                         anchors.fill: parent
                         visible: search.text.length === 0
                         textFormat: Text.PlainText
-                        text: qsTr("Search for apps and commands…")
+                        horizontalAlignment: Text.AlignLeft
+                        text: launcher.placeholder
                         color: theme.foreground
                         opacity: 0.45
                         font: search.font
                         elide: Text.ElideRight
                         verticalAlignment: Text.AlignVCenter
                     }
+                }
+
+                // The root filter, when it narrows the list (Ctrl+P).
+                Rectangle {
+                    id: filterChip
+                    objectName: "filterChip"
+                    visible: launcher.filter !== "all" && launcher.viewKind === "root"
+                    anchors.right: parent.right
+                    anchors.rightMargin: win.px(16)
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: filterRow.implicitWidth + win.px(16)
+                    height: win.px(28)
+                    radius: Math.min(6, theme.radius)
+                    color: Qt.alpha(theme.accent, 0.15)
+                    Row {
+                        id: filterRow
+                        anchors.centerIn: parent
+                        spacing: win.px(6)
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            textFormat: Text.PlainText
+                            text: launcher.filterTitle
+                            color: theme.accent
+                            font.pixelSize: win.px(12)
+                        }
+                        KeyHint {
+                            anchors.verticalCenter: parent.verticalCenter
+                            keys: "Ctrl P"
+                            color: theme.accent
+                            unit: win.unit
+                        }
+                    }
+                    MouseArea { anchors.fill: parent; onClicked: launcher.cycleFilter() }
                 }
 
                 Rectangle {
@@ -177,12 +334,18 @@ ApplicationWindow {
                 clip: true
                 model: launcher.rows
                 reuseItems: true
+                // No rows made ahead in the background: a query that
+                // shortens the list would cancel them half made.
+                cacheBuffer: 0
                 boundsBehavior: Flickable.StopAtBounds
 
                 delegate: ResultRow {
                     unit: win.unit
                     selected: index === launcher.selected
-                    onHovered: (i) => launcher.select(i)
+                    onHovered: (i) => {
+                        if (launcher.panel === "")
+                            launcher.select(i)
+                    }
                     onClicked: (i) => {
                         launcher.select(i)
                         launcher.activate()
@@ -230,7 +393,7 @@ ApplicationWindow {
                     spacing: win.px(8)
 
                     Image {
-                        visible: !launcher.problem
+                        visible: !launcher.problem && !launcher.toastShown
                         anchors.verticalCenter: parent.verticalCenter
                         width: win.px(14)
                         height: win.px(14)
@@ -238,17 +401,37 @@ ApplicationWindow {
                         sourceSize.width: width * Screen.devicePixelRatio
                         sourceSize.height: height * Screen.devicePixelRatio
                     }
-                    // A mistake in config.toml, with its line, until it is fixed.
+                    // A toast: what an action did, or why it couldn't.
+                    Text {
+                        visible: launcher.toastShown
+                        anchors.verticalCenter: parent.verticalCenter
+                        textFormat: Text.PlainText
+                        text: launcher.toastFailure ? "✕" : "✓"
+                        color: launcher.toastFailure ? theme.colors.red : theme.colors.green
+                        font.pixelSize: win.px(13)
+                        font.weight: Font.DemiBold
+                    }
+                    // Otherwise a mistake in config.toml, with its line, until
+                    // it is fixed.
                     Text {
                         objectName: "status"
                         anchors.verticalCenter: parent.verticalCenter
-                        width: Math.min(implicitWidth, parent.width - (launcher.problem ? 0 : win.px(22)))
+                        width: Math.min(implicitWidth, parent.width - win.px(22) - (toastKeys.visible ? toastKeys.width + win.px(8) : 0))
                         textFormat: Text.PlainText
-                        text: launcher.problem || "Omago"
-                        color: launcher.problem ? theme.colors.red : theme.foreground
-                        opacity: launcher.problem ? 1 : 0.6
+                        text: launcher.toastShown ? launcher.toastTitle + (launcher.toastMessage ? ": " + launcher.toastMessage : "")
+                                                  : launcher.problem || "Omago"
+                        color: launcher.toastShown ? theme.foreground : launcher.problem ? theme.colors.red : theme.foreground
+                        opacity: launcher.toastShown || launcher.problem ? 1 : 0.6
                         elide: Text.ElideRight
                         font.pixelSize: win.px(12)
+                    }
+                    KeyHint {
+                        id: toastKeys
+                        visible: launcher.toastHasActions
+                        anchors.verticalCenter: parent.verticalCenter
+                        keys: "Ctrl T"
+                        color: theme.foreground
+                        unit: win.unit
                     }
                 }
 
@@ -289,14 +472,52 @@ ApplicationWindow {
                         color: theme.foreground
                         opacity: 0.7
                         font.pixelSize: win.px(12)
+                        MouseArea { anchors.fill: parent; onClicked: launcher.toggleActions() }
                     }
                     KeyHint {
                         anchors.verticalCenter: parent.verticalCenter
-                        keys: "Ctrl K"
+                        keys: win.vim ? "Alt K" : "Ctrl K"
                         color: theme.foreground
                         unit: win.unit
                     }
                 }
+            }
+
+            ActionPanel {
+                id: actionPanel
+                objectName: "actionPanel"
+                visible: launcher.panel === "actions" || launcher.panel === "toast"
+                unit: win.unit
+                anchors.right: parent.right
+                anchors.rightMargin: win.px(10)
+                anchors.bottom: cardFooter.top
+                anchors.bottomMargin: win.px(6)
+                maximumHeight: card.height - win.headerHeight - win.footerHeight - win.px(20)
+            }
+
+            AboutPanel {
+                objectName: "aboutPanel"
+                visible: launcher.panel === "about"
+                unit: win.unit
+                anchors.right: parent.right
+                anchors.rightMargin: win.px(10)
+                anchors.bottom: cardFooter.top
+                anchors.bottomMargin: win.px(6)
+                maximumHeight: card.height - win.headerHeight - win.footerHeight - win.px(20)
+            }
+
+            HelpOverlay {
+                objectName: "help"
+                visible: launcher.helpShown
+                anchors.fill: parent
+                anchors.margins: 1
+                unit: win.unit
+            }
+
+            AlertBox {
+                visible: launcher.alertShown
+                anchors.fill: parent
+                unit: win.unit
             }
         }
     }

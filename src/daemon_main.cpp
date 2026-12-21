@@ -14,6 +14,7 @@
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QScreen>
+#include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QThread>
 #include <QTimer>
@@ -21,14 +22,20 @@
 #include <cstdio>
 #include <memory>
 
+#include "apps.h"
+#include "backend.h"
 #include "client.h"
 #include "config.h"
 #include "demo.h"
 #include "hyprland.h"
 #include "icons.h"
 #include "ipc.h"
+#include "jsonstore.h"
 #include "launcher.h"
+#include "omarchymenu.h"
 #include "paths.h"
+#include "platform.h"
+#include "stores.h"
 #include "surface.h"
 #include "theme.h"
 #include "translator.h"
@@ -153,6 +160,33 @@ int main(int argc, char *argv[]) {
     }
     Hyprland hyprland(demo ? demoDirectory.path() + "/hypr" : Hyprland::defaultDirectory());
 
+    // What the root search lists: the apps, Omarchy's menu, and what the
+    // user set (commands.json) and Omago learned (frecency.json). The demo
+    // reads a made-up desktop written into its folder, and its stage starts
+    // nothing.
+    SystemPlatform system;
+    Demo::Stage stage;
+    Platform *platform = demo ? static_cast<Platform *>(&stage) : &system;
+    const Demo::Files made = demo ? Demo::populate(demoDirectory.path(), paths) : Demo::Files();
+    const QString omarchy = qEnvironmentVariable("OMARCHY_PATH", "/usr/share/omarchy");
+    AppSource apps(demo ? made.applications : Apps::directories(),
+                   demo ? made.hides : omarchy + "/default/omarchy/launcher.hides");
+    MenuSource menu(demo ? made.menu : MenuSource::standardFiles(), platform);
+    auto followLanguage = [&] {
+        apps.setLanguage(translator.language());
+        menu.setLanguage(translator.language());
+    };
+    followLanguage();
+    QObject::connect(&translator, &Translator::changed, &app, followLanguage);
+    CommandStore commands(paths.config);
+    FrecencyStore frecency(paths.data);
+    JsonStore state(paths.data, paths.database() + "/state.json", 1);
+    const QString runtime = demo ? demoDirectory.path() + "/runtime"
+                                 : QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
+    Backend backend({&apps, &menu, &commands, &frecency}, platform, &hyprland, runtime);
+    QObject::connect(&backend, &Backend::failed, &app,
+                     [](const QString &message) { qWarning("omago: %s", qPrintable(message)); });
+
     ConfigStore config(paths.configFile());
     Launcher launcher;
     auto configure = [&] {
@@ -162,8 +196,9 @@ int main(int argc, char *argv[]) {
     };
     configure();
     QObject::connect(&config, &ConfigStore::changed, &app, configure);
-    if (demo)
-        launcher.setRows(Demo::rows());
+    launcher.setStateStore(&state);
+    backend.rebuild();
+    launcher.setBackend(&backend);
     QObject::connect(&translator, &Translator::changed, &launcher, &Launcher::retranslate);
 
     // On Wayland the launcher is a layer over the whole screen, above the
@@ -196,6 +231,9 @@ int main(int argc, char *argv[]) {
     // window is on, so it stays on the one the compositor picks.
     Surface surface(window, role.get(), demo ? nullptr : &hyprland, mode);
     launcher.setSurface(&surface);
+    // A window focused from the launcher keeps the keyboard only once
+    // Omago's layer has let go of it.
+    backend.setKeyboardRelease([&surface](std::function<void()> then) { surface.whenKeyboardReleased(std::move(then)); });
 
     // exit() rather than quit(): quitting asks every window to close first,
     // and this window answers a close by hiding, which would call it off.

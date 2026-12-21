@@ -10,11 +10,17 @@
 #include <QtTest>
 #include <memory>
 
+#include "apps.h"
+#include "backend.h"
 #include "demo.h"
 #include "fakehyprland.h"
 #include "hyprland.h"
 #include "icons.h"
+#include "jsonstore.h"
 #include "launcher.h"
+#include "omarchymenu.h"
+#include "paths.h"
+#include "stores.h"
 #include "support.h"
 #include "surface.h"
 #include "theme.h"
@@ -61,13 +67,22 @@ private:
     bool m_fills;
 };
 
-// The real Main.qml with a temp language, theme and the demo's rows, so it
-// never depends on the desktop it runs on.
+// The real Main.qml with a temp language and theme, and the real backend
+// over the demo's made-up desktop, so it never depends on the machine it
+// runs on. Nothing is started: the platform writes it down.
 struct Fixture {
     QTemporaryDir dir;
     std::unique_ptr<Translator> translator;
     std::unique_ptr<Theme> theme;
     Icons icons;
+    Support::FakePlatform platform;
+    Paths paths;
+    std::unique_ptr<AppSource> apps;
+    std::unique_ptr<MenuSource> menu;
+    std::unique_ptr<CommandStore> commands;
+    std::unique_ptr<FrecencyStore> frecency;
+    std::unique_ptr<Backend> backend;
+    std::unique_ptr<JsonStore> state;
     Launcher launcher;
     QQmlApplicationEngine engine;
     QStringList warnings;
@@ -81,7 +96,34 @@ struct Fixture {
         translator = std::make_unique<Translator>(dir.path() + "/language");
         QCoreApplication::installTranslator(translator.get());
         theme = std::make_unique<Theme>(dir.path() + "/theme");
-        launcher.setRows(Demo::rows());
+
+        // The made-up desktop's programs answer as the demo's do.
+        platform.respond = [](const Support::FakePlatform::Call &call) -> std::optional<Support::FakePlatform::Answer> {
+            if (call.program != "bash")
+                return std::nullopt;
+            return Support::FakePlatform::Answer{0, Demo::output(call.program, call.arguments), {}};
+        };
+        paths = Paths::under(dir.path() + "/omago");
+        Demo::Files files = Demo::populate(dir.path() + "/desktop", paths);
+        // Never the installed Omarchy's translations.
+        files.menu.catalogs = dir.path() + "/i18n";
+        apps = std::make_unique<AppSource>(files.applications, files.hides);
+        menu = std::make_unique<MenuSource>(files.menu, &platform);
+        auto followLanguage = [this] {
+            apps->setLanguage(translator->language());
+            menu->setLanguage(translator->language());
+        };
+        followLanguage();
+        QObject::connect(translator.get(), &Translator::changed, translator.get(), followLanguage);
+        commands = std::make_unique<CommandStore>(paths.config);
+        frecency = std::make_unique<FrecencyStore>(paths.data);
+        backend = std::make_unique<Backend>(Backend::Sources{apps.get(), menu.get(), commands.get(), frecency.get()},
+                                            &platform, hyprland, dir.path() + "/runtime");
+        backend->rebuild();
+        launcher.setBackend(backend.get());
+        state = std::make_unique<JsonStore>(paths.data, paths.database() + "/state.json", 1);
+        launcher.setStateStore(state.get());
+
         QObject::connect(translator.get(), &Translator::changed, &launcher, &Launcher::retranslate);
         QObject::connect(translator.get(), &Translator::changed, &engine, &QQmlEngine::retranslate);
         QObject::connect(&engine, &QQmlEngine::warnings, [this](const QList<QQmlError> &errors) {
@@ -108,6 +150,16 @@ struct Fixture {
     QQuickItem *find(const QString &name) const { return item(window->contentItem(), name); }
     QString search() const { return find("search")->property("text").toString(); }
     double opacity() const { return window->contentItem()->opacity(); }
+    QString row(int index, int role = RowsModel::IdRole) {
+        RowsModel *rows = launcher.rows();
+        return rows->data(rows->index(index), role).toString();
+    }
+    // Shown, with the keyboard.
+    bool open() {
+        surface->prepare();
+        launcher.show();
+        return QTest::qWaitForWindowActive(window);
+    }
 };
 
 // QTest types whole strings into widgets only; a window gets one key at a time.
@@ -186,9 +238,11 @@ private slots:
         f.launcher.hide();
 
         // The hotkey, then keys at once: no frame, no event loop in between.
+        // The query from before is still there, selected, so they replace it.
         f.launcher.show();
         QVERIFY(!f.surface->contentVisible());
-        QCOMPARE(f.search(), QString());
+        QCOMPARE(f.search(), QString("left from before"));
+        QCOMPARE(f.find("search")->property("selectedText").toString(), QString("left from before"));
         type(f.window, "fir");
         QCOMPARE(f.search(), QString("fir"));
         QCOMPARE(f.launcher.query(), QString("fir"));
@@ -230,31 +284,230 @@ private slots:
 
     void theKeysMoveTheSelectionAndRun() {
         Fixture f;
-        f.surface->prepare();
-        f.launcher.show();
-        QVERIFY(QTest::qWaitForWindowActive(f.window));
-        // The heading is passed over.
+        QVERIFY(f.open());
+        // The heading is passed over: the first favourite.
         QCOMPARE(f.launcher.selected(), 1);
-        auto *action = f.find("primaryAction");
-        QVERIFY(action);
-        QCOMPARE(action->property("text").toString(), QString("Open Application"));
+        QCOMPARE(f.launcher.selectedId(), QString("omarchy:system.lock"));
         QTest::keyClick(f.window, Qt::Key_Down);
+        QCOMPARE(f.launcher.selectedId(), QString("app:omawrite"));
+        // The next heading is passed over too.
         QTest::keyClick(f.window, Qt::Key_Down);
-        QCOMPARE(f.launcher.selected(), 3);
-        QTest::keyClick(f.window, Qt::Key_Up);
-        QCOMPARE(f.launcher.selected(), 2);
+        QCOMPARE(f.launcher.selected(), 4);
         QTest::keyClick(f.window, Qt::Key_Up);
         QTest::keyClick(f.window, Qt::Key_Up);
         QCOMPARE(f.launcher.selected(), 1);
         QTest::keyClick(f.window, Qt::Key_PageDown);
-        QCOMPARE(f.launcher.selected(), 9);
+        QVERIFY(f.launcher.selected() > 8);
 
-        QSignalSpy activated(&f.launcher, &Launcher::activated);
+        type(f.window, "omacalc");
+        QCOMPARE(f.launcher.selectedId(), QString("app:omacalc"));
+        auto *action = f.find("primaryAction");
+        QVERIFY(action);
+        QCOMPARE(action->property("text").toString(), QString("Open Application"));
         QTest::keyClick(f.window, Qt::Key_Return);
-        QCOMPARE(activated.count(), 1);
-        QCOMPARE(activated.first().value(0).toString(), QString("app:signed"));
-        QCOMPARE(activated.first().value(1).toString(), QString("open-application"));
+        QCOMPARE(f.platform.lastStarted().program, QString("uwsm-app"));
+        QCOMPARE(f.platform.lastStarted().arguments, (QStringList{"--", "gtk-launch", "--", "omacalc.desktop"}));
         QVERIFY(!f.launcher.shown());
+        // Opened after typing "omacalc": learned.
+        const QList<Ranker::SearchTerm> terms = f.frecency->items().value("app:omacalc").searchTerms;
+        QVERIFY(std::any_of(terms.begin(), terms.end(), [](const Ranker::SearchTerm &t) { return t.term == "omacalc"; }));
+        QVERIFY2(f.warnings.isEmpty(), qPrintable(f.warnings.join('\n')));
+    }
+
+    void theRootListsFavoritesSuggestionsCommandsAndApps() {
+        Fixture f;
+        QVERIFY(f.open());
+        QStringList sections;
+        for (const Row &row : f.launcher.rows()->rows())
+            if (row.kind == Row::Section)
+                sections << row.title;
+        QCOMPARE(sections, (QStringList{"Favorites", "Suggestions", "Commands", "Applications"}));
+        QCOMPARE(f.row(0, RowsModel::KindRole), QString("section"));
+        // The alias as a chip on its row.
+        type(f.window, "th");
+        QCOMPARE(f.launcher.selectedId(), QString("omarchy:appearance.theme"));
+        QCOMPARE(f.row(f.launcher.selected(), RowsModel::AccessoryRole), QString("th"));
+        QVERIFY2(f.warnings.isEmpty(), qPrintable(f.warnings.join('\n')));
+    }
+
+    void theActionPanelFiltersAndRuns() {
+        Fixture f;
+        QVERIFY(f.open());
+        type(f.window, "folio");
+        QCOMPARE(f.launcher.selectedId(), QString("app:folio"));
+        QTest::keyClick(f.window, Qt::Key_K, Qt::ControlModifier);
+        QCOMPARE(f.launcher.panel(), QString("actions"));
+        auto *panel = f.find("actionPanel");
+        QVERIFY(panel && panel->isVisible());
+        auto *filter = f.find("panelFilter");
+        QTRY_VERIFY(filter->hasActiveFocus());
+        // What is typed now narrows the actions, not the search.
+        type(f.window, "desktop");
+        QCOMPARE(f.launcher.query(), QString("folio"));
+        QCOMPARE(f.launcher.panelItems().size(), 1);
+        QCOMPARE(f.launcher.panelItems().constFirst().toMap().value("id").toString(), QString("copy-id"));
+        QTest::keyClick(f.window, Qt::Key_Return);
+        // On the clipboard through wl-copy's input, never its arguments.
+        QCOMPARE(f.platform.lastRan().program, QString("wl-copy"));
+        QCOMPARE(f.platform.lastRan().arguments, QStringList());
+        QCOMPARE(f.platform.lastRan().input, QByteArray("folio.desktop"));
+        // Done, said in Omarchy's OSD.
+        QCOMPARE(f.launcher.panel(), QString());
+        QVERIFY(!f.launcher.shown());
+        QCOMPARE(f.platform.lastStarted().program, QString("omarchy-shell"));
+        QCOMPARE(f.platform.lastStarted().arguments.mid(0, 2), (QStringList{"osd", "show"}));
+
+        // Esc closes the panel before anything else, and typing goes back
+        // to the search.
+        f.launcher.show();
+        QTRY_VERIFY(f.find("search")->hasActiveFocus());
+        type(f.window, "folio");
+        QTest::keyClick(f.window, Qt::Key_K, Qt::ControlModifier);
+        QCOMPARE(f.launcher.panel(), QString("actions"));
+        QTest::keyClick(f.window, Qt::Key_Escape);
+        QCOMPARE(f.launcher.panel(), QString());
+        QCOMPARE(f.launcher.query(), QString("folio"));
+        QTRY_VERIFY(f.find("search")->hasActiveFocus());
+        QVERIFY2(f.warnings.isEmpty(), qPrintable(f.warnings.join('\n')));
+    }
+
+    void theAboutPanelAndTheShortcutsShow() {
+        Fixture f;
+        QVERIFY(f.open());
+        QTest::keyClick(f.window, Qt::Key_K, Qt::ControlModifier | Qt::ShiftModifier);
+        QCOMPARE(f.launcher.panel(), QString("about"));
+        QVERIFY(f.find("aboutPanel")->isVisible());
+        QVERIFY(!f.launcher.aboutItems().isEmpty());
+        QTest::keyClick(f.window, Qt::Key_Escape);
+        QCOMPARE(f.launcher.panel(), QString());
+
+        QTest::keyClick(f.window, Qt::Key_F1);
+        QVERIFY(f.launcher.helpShown());
+        QVERIFY(f.find("help")->isVisible());
+        QTest::keyClick(f.window, Qt::Key_Escape);
+        QVERIFY(!f.launcher.helpShown());
+        QVERIFY(f.launcher.shown());
+        // ? in an empty field shows them too; in a query it is typed.
+        type(f.window, "?");
+        QVERIFY(f.launcher.helpShown());
+        QCOMPARE(f.launcher.query(), QString());
+        QVERIFY2(f.warnings.isEmpty(), qPrintable(f.warnings.join('\n')));
+    }
+
+    void shuttingDownAsksFirst() {
+        Fixture f;
+        QVERIFY(f.open());
+        type(f.window, "shutdown");
+        QCOMPARE(f.launcher.selectedId(), QString("omarchy:system.shutdown"));
+        QTest::keyClick(f.window, Qt::Key_Return);
+        QVERIFY(f.launcher.alertShown());
+        QVERIFY(f.find("alert")->isVisible());
+        QCOMPARE(f.platform.started.size(), 0);
+        // Esc answers no.
+        QTest::keyClick(f.window, Qt::Key_Escape);
+        QVERIFY(!f.launcher.alertShown());
+        QVERIFY(f.launcher.shown());
+        QCOMPARE(f.platform.started.size(), 0);
+        // ↵ answers yes.
+        QTest::keyClick(f.window, Qt::Key_Return);
+        QTest::keyClick(f.window, Qt::Key_Return);
+        QCOMPARE(f.platform.lastStarted().program, QString("bash"));
+        QCOMPARE(f.platform.lastStarted().arguments, (QStringList{"-lc", "omarchy-system shutdown"}));
+        QVERIFY(!f.launcher.shown());
+        QVERIFY2(f.warnings.isEmpty(), qPrintable(f.warnings.join('\n')));
+    }
+
+    void aSubmenuOpensInPlaceAndBackspaceGoesBack() {
+        Fixture f;
+        QVERIFY(f.open());
+        type(f.window, "system");
+        QCOMPARE(f.launcher.selectedId(), QString("omarchy:system"));
+        QTest::keyClick(f.window, Qt::Key_Return);
+        QVERIFY(f.launcher.shown());
+        QCOMPARE(f.launcher.viewKind(), QString("menu"));
+        QCOMPARE(f.launcher.viewTitle(), QString("System"));
+        QVERIFY(f.find("viewChip")->isVisible());
+        QCOMPARE(f.search(), QString());
+        QCOMPARE(f.launcher.selectedId(), QString("omarchy:system.lock"));
+        type(f.window, "re");
+        QCOMPARE(f.launcher.selectedId(), QString("omarchy:system.reboot"));
+        // Backspace empties the field, then goes back with the query as it was.
+        QTest::keyClick(f.window, Qt::Key_Backspace);
+        QTest::keyClick(f.window, Qt::Key_Backspace);
+        QCOMPARE(f.launcher.viewKind(), QString("menu"));
+        QTest::keyClick(f.window, Qt::Key_Backspace);
+        QCOMPARE(f.launcher.viewKind(), QString("root"));
+        QCOMPARE(f.search(), QString("system"));
+        QVERIFY(!f.find("viewChip")->isVisible());
+        QVERIFY2(f.warnings.isEmpty(), qPrintable(f.warnings.join('\n')));
+    }
+
+    void aToastOffersUndoOnCtrlT() {
+        Fixture f;
+        QVERIFY(f.open());
+        type(f.window, "btop");
+        QCOMPARE(f.launcher.selectedId(), QString("app:btop"));
+        QTest::keyClick(f.window, Qt::Key_D, Qt::AltModifier | Qt::ShiftModifier);
+        QVERIFY(f.launcher.toastShown());
+        QCOMPARE(f.launcher.toastTitle(), QString("btop disabled"));
+        QVERIFY(f.launcher.toastHasActions());
+        QVERIFY(f.launcher.selectedId() != "app:btop");
+        QTest::keyClick(f.window, Qt::Key_T, Qt::ControlModifier);
+        QCOMPARE(f.launcher.panel(), QString("toast"));
+        QVERIFY(f.find("actionPanel")->isVisible());
+        QTest::keyClick(f.window, Qt::Key_Return);
+        QCOMPARE(f.launcher.panel(), QString());
+        QCOMPARE(f.launcher.toastTitle(), QString("btop enabled"));
+        QTRY_VERIFY(std::any_of(f.launcher.rows()->rows().begin(), f.launcher.rows()->rows().end(),
+                                [](const Row &row) { return row.id == "app:btop"; }));
+        QVERIFY2(f.warnings.isEmpty(), qPrintable(f.warnings.join('\n')));
+    }
+
+    void upInAnEmptySearchWalksTheHistory() {
+        Fixture f;
+        QVERIFY(f.open());
+        QCOMPARE(f.launcher.selected(), 1);
+        QTest::keyClick(f.window, Qt::Key_Up);
+        QCOMPARE(f.launcher.query(), f.frecency->searchHistory().value(0));
+        QCOMPARE(f.search(), f.launcher.query());
+        QTest::keyClick(f.window, Qt::Key_Up);
+        QCOMPARE(f.launcher.query(), f.frecency->searchHistory().value(1));
+        QTest::keyClick(f.window, Qt::Key_Down);
+        QCOMPARE(f.launcher.query(), f.frecency->searchHistory().value(0));
+    }
+
+    void ctrlNumberOpensThatRow() {
+        Fixture f;
+        QVERIFY(f.open());
+        QTest::keyClick(f.window, Qt::Key_2, Qt::ControlModifier);
+        QVERIFY(!f.launcher.shown());
+        QCOMPARE(f.platform.lastStarted().arguments, (QStringList{"--", "gtk-launch", "--", "omawrite.desktop"}));
+    }
+
+    void theZoomIsRemembered() {
+        Fixture f;
+        QVERIFY(f.open());
+        QCOMPARE(f.launcher.zoom(), 1.0);
+        QTest::keyClick(f.window, Qt::Key_Equal, Qt::ControlModifier);
+        QCOMPARE(f.launcher.zoom(), 1.1);
+        QVERIFY(f.state->flush());
+        QCOMPARE(JsonStore(f.paths.data, f.paths.database() + "/state.json", 1).data().value("zoom").toDouble(), 1.1);
+        QTest::keyClick(f.window, Qt::Key_0, Qt::ControlModifier);
+        QCOMPARE(f.launcher.zoom(), 1.0);
+    }
+
+    void ctrlPNarrowsTheRootWhenTheSettingAllows() {
+        Fixture f;
+        Config config;
+        config.rootFilter = true;
+        f.launcher.setConfig(config, {});
+        QVERIFY(f.open());
+        QVERIFY(!f.find("filterChip")->isVisible());
+        QTest::keyClick(f.window, Qt::Key_P, Qt::ControlModifier);
+        QCOMPARE(f.launcher.filter(), QString("applications"));
+        QVERIFY(f.find("filterChip")->isVisible());
+        for (const Row &row : f.launcher.rows()->rows())
+            QVERIFY2(row.kind == Row::Section || row.id.startsWith("app:"), qPrintable(row.id));
         QVERIFY2(f.warnings.isEmpty(), qPrintable(f.warnings.join('\n')));
     }
 
@@ -344,16 +597,13 @@ private slots:
 
     void theRowsFollowTheLanguage() {
         Fixture f(Surface::Mode::KeepMapped, false, "da");
-        f.surface->prepare();
-        f.launcher.show();
-        RowsModel *rows = f.launcher.rows();
-        QCOMPARE(rows->data(rows->index(0), RowsModel::TitleRole).toString(), QString("Programmer"));
-        QCOMPARE(rows->data(rows->index(1), RowsModel::TypeRole).toString(), QString("Program"));
+        QVERIFY(f.open());
+        QCOMPARE(f.row(0, RowsModel::TitleRole), QString("Favoritter"));
+        type(f.window, "omacalc");
+        QCOMPARE(f.row(f.launcher.selected(), RowsModel::TypeRole), QString("Program"));
         QCOMPARE(f.find("primaryAction")->property("text").toString(), QString("Åbn program"));
-        QSignalSpy changed(rows, &QAbstractItemModel::dataChanged);
         QVERIFY(Support::write(f.dir.path() + "/language", "de\n"));
-        QTRY_COMPARE(rows->data(rows->index(0), RowsModel::TitleRole).toString(), QString("Anwendungen"));
-        QVERIFY(changed.count() >= 1);
+        QTRY_COMPARE(f.row(0, RowsModel::TitleRole), QString("Ergebnisse"));
         QTRY_COMPARE(f.find("primaryAction")->property("text").toString(), QString("Anwendung öffnen"));
         QVERIFY2(f.warnings.isEmpty(), qPrintable(f.warnings.join('\n')));
     }

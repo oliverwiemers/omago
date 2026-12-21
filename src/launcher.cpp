@@ -1,7 +1,10 @@
 #include "launcher.h"
 
 #include <QCoreApplication>
+#include <QJsonObject>
+#include <cmath>
 
+#include "jsonstore.h"
 #include "surface.h"
 
 namespace {
@@ -28,15 +31,19 @@ QString actionTitle(const QString &action) {
 
 bool same(const Row &a, const Row &b) {
     return a.kind == b.kind && a.id == b.id && a.title == b.title && a.subtitle == b.subtitle && a.icon == b.icon
-           && a.type == b.type && a.action == b.action;
+           && a.type == b.type && a.action == b.action && a.glyph == b.glyph && a.glyphFont == b.glyphFont
+           && a.accessory == b.accessory && a.checked == b.checked && a.disabled == b.disabled;
 }
+
+const QString InputRow = QStringLiteral("input:submit");
 
 } // namespace
 
-Row Row::section(const QString &name) {
+Row Row::section(const QString &name, const QString &title) {
     Row row;
     row.kind = Section;
     row.id = name;
+    row.title = title;
     return row;
 }
 
@@ -50,21 +57,33 @@ QVariant RowsModel::data(const QModelIndex &index, int role) const {
     case IdRole:
         return row.id;
     case TitleRole:
-        return row.kind == Row::Section ? sectionTitle(row.id) : row.title;
+        return row.kind == Row::Section && row.title.isEmpty() ? sectionTitle(row.id) : row.title;
     case SubtitleRole:
         return row.subtitle;
     case IconRole:
         return row.icon;
     case TypeRole:
         return typeTitle(row.type);
+    case GlyphRole:
+        return row.glyph;
+    case GlyphFontRole:
+        return row.glyphFont;
+    case AccessoryRole:
+        return row.accessory;
+    case CheckedRole:
+        return row.checked;
+    case DisabledRole:
+        return row.disabled;
     default:
         return {};
     }
 }
 
 QHash<int, QByteArray> RowsModel::roleNames() const {
-    return {{KindRole, "kind"}, {IdRole, "itemId"},   {TitleRole, "title"},
-            {SubtitleRole, "subtitle"}, {IconRole, "icon"}, {TypeRole, "typeLabel"}};
+    return {{KindRole, "kind"},           {IdRole, "itemId"},       {TitleRole, "title"},
+            {SubtitleRole, "subtitle"},   {IconRole, "icon"},       {TypeRole, "typeLabel"},
+            {GlyphRole, "glyph"},         {GlyphFontRole, "glyphFont"}, {AccessoryRole, "accessory"},
+            {CheckedRole, "checked"},     {DisabledRole, "disabled"}};
 }
 
 void RowsModel::setRows(const QList<Row> &rows) {
@@ -93,22 +112,143 @@ void RowsModel::retranslate() {
         emit dataChanged(index(0), index(int(m_rows.size()) - 1), {TitleRole, TypeRole});
 }
 
-Launcher::Launcher(QObject *parent) : QObject(parent) {}
+Launcher::Launcher(QObject *parent) : QObject(parent) {
+    m_stack << Frame{};
+    m_toastTimer.setSingleShot(true);
+    connect(&m_toastTimer, &QTimer::timeout, this, &Launcher::clearToast);
+}
+
+void Launcher::setBackend(Backend *backend) {
+    m_backend = backend;
+    if (m_backend) {
+        connect(m_backend, &Backend::changed, this, &Launcher::refresh);
+        m_backend->setConfig(m_config);
+    }
+    refresh();
+}
+
+void Launcher::setStateStore(JsonStore *store) {
+    m_state = store;
+    const QJsonValue zoom = m_state ? m_state->data().value("zoom") : QJsonValue();
+    if (zoom.isDouble())
+        m_zoom = std::clamp(zoom.toDouble(), 0.8, 1.5);
+    else
+        m_zoom.reset();
+    emit zoomChanged();
+}
 
 void Launcher::setQuery(const QString &query) {
     if (query == m_query)
         return;
-    const bool wasCompact = compact();
+    // `?` on an empty root shows the shortcuts rather than searching for it.
+    if (m_query.isEmpty() && query == "?" && depth() == 0 && !m_settingQuery) {
+        toggleHelp();
+        emit queryChanged();
+        return;
+    }
+    if (!m_settingQuery)
+        m_historyIndex = -1;
     m_query = query;
     emit queryChanged();
-    if (compact() != wasCompact)
-        emit compactChanged();
+    refresh();
+    // A new query starts at the top.
+    if (!m_settingQuery || current().view.kind != "input")
+        setSelected(firstSelectable());
+    updateCompact();
+}
+
+void Launcher::setQueryInternally(const QString &query) {
+    m_settingQuery = true;
+    if (query != m_query) {
+        m_query = query;
+        emit queryChanged();
+    }
+    m_settingQuery = false;
+}
+
+QString Launcher::selectedId() const {
+    if (m_selected < 0 || m_selected >= m_rows.rows().size())
+        return {};
+    return m_rows.rows().at(m_selected).id;
 }
 
 QString Launcher::primaryAction() const {
     if (m_selected < 0 || m_selected >= m_rows.rows().size())
         return {};
-    return actionTitle(m_rows.rows().at(m_selected).action);
+    const Row &row = m_rows.rows().at(m_selected);
+    if (m_backend && row.id != InputRow) {
+        const QList<RootSearch::Action> actions = m_backend->actions(row.id);
+        return actions.isEmpty() ? QString() : actions.first().title;
+    }
+    return actionTitle(row.action);
+}
+
+double Launcher::zoom() const { return m_zoom.value_or(m_config.zoom); }
+
+QString Launcher::placeholder() const {
+    const View &view = current().view;
+    if (view.kind == "input")
+        return view.placeholder;
+    if (view.kind == "menu")
+        return tr("Search %1…").arg(view.title);
+    return tr("Search for apps and commands…");
+}
+
+QString Launcher::filterTitle() const {
+    if (m_filter == "applications")
+        return tr("Applications");
+    if (m_filter == "commands")
+        return tr("Commands");
+    return tr("All");
+}
+
+QString Launcher::panelTitle() const {
+    if (m_panel == "toast")
+        return m_toast ? m_toast->title : QString();
+    if (m_panelFor.isEmpty() || !m_backend)
+        return {};
+    const auto c = m_backend->candidate(m_panelFor, m_query);
+    return c ? c->title : QString();
+}
+
+QList<RootSearch::Action> Launcher::panelActions() const {
+    QList<RootSearch::Action> out;
+    if (m_panel == "toast" && m_toast) {
+        for (const Toast::Action &action : m_toast->actions)
+            out << RootSearch::Action{action.id, action.title, QString(), "primary", QString()};
+        return out;
+    }
+    if (m_panel != "actions" || !m_backend)
+        return out;
+    const QString filter = m_panelFilter.trimmed();
+    for (const RootSearch::Action &action : m_backend->actions(m_panelFor))
+        if (filter.isEmpty() || action.title.contains(filter, Qt::CaseInsensitive))
+            out << action;
+    return out;
+}
+
+QVariantList Launcher::panelItems() const {
+    QVariantList items;
+    QString section;
+    const QList<RootSearch::Action> actions = panelActions();
+    for (int i = 0; i < actions.size(); ++i) {
+        const RootSearch::Action &action = actions[i];
+        items << QVariantMap{{"id", action.id},
+                             {"title", action.title},
+                             {"shortcut", action.shortcut},
+                             {"icon", action.icon},
+                             {"separatorBefore", i > 0 && action.section != section}};
+        section = action.section;
+    }
+    return items;
+}
+
+void Launcher::setPanelFilter(const QString &filter) {
+    if (filter == m_panelFilter)
+        return;
+    m_panelFilter = filter;
+    m_panelSelected = 0;
+    emit panelChanged();
 }
 
 void Launcher::setRows(const QList<Row> &rows) {
@@ -119,36 +259,115 @@ void Launcher::setRows(const QList<Row> &rows) {
     emit selectedChanged();
 }
 
+void Launcher::setRowsKeepingSelection(const QList<Row> &rows) {
+    const QString id = selectedId();
+    m_rows.setRows(rows);
+    int keep = -1;
+    for (int i = 0; i < rows.size() && !id.isEmpty(); ++i)
+        if (rows[i].kind == Row::Item && rows[i].id == id)
+            keep = i;
+    m_selected = keep >= 0 ? keep : firstSelectable();
+    emit selectedChanged();
+}
+
 void Launcher::setConfig(const Config &config, const QStringList &problems) {
-    const bool wasCompact = compact();
     m_config = config;
+    if (m_backend)
+        m_backend->setConfig(m_config);
     emit settingsChanged();
-    if (compact() != wasCompact)
-        emit compactChanged();
+    emit zoomChanged();
+    if (!m_config.rootFilter && m_filter != "all") {
+        m_filter = "all";
+        emit filterChanged();
+    }
     if (problems != m_problems) {
         m_problems = problems;
         emit problemChanged();
     }
+    updateCompact();
+}
+
+Row Launcher::rowFor(const RootSearch::Candidate &c) const {
+    Row row;
+    row.id = c.id;
+    row.title = c.title;
+    row.subtitle = c.subtitle.isEmpty() ? c.detail : c.subtitle;
+    row.icon = c.icon;
+    row.glyph = c.glyph;
+    row.glyphFont = c.glyphFont;
+    row.type = c.typeLabel;
+    row.accessory = c.alias;
+    row.checked = c.checked;
+    row.disabled = c.disabled;
+    return row;
+}
+
+void Launcher::refresh() {
+    if (!m_backend)
+        return;
+    const View &view = current().view;
+    QList<Row> rows;
+    if (view.kind == "input") {
+        Row row;
+        row.id = InputRow;
+        if (view.purpose == "alias") {
+            row.title = tr("Save Alias");
+            row.subtitle = m_query.trimmed().isEmpty() ? tr("No alias") : m_query.trimmed().toLower();
+            row.glyph = QStringLiteral(u"\uf02b");
+            row.action = tr("Save Alias");
+        } else {
+            row.title = view.title;
+            row.subtitle = m_query.trimmed();
+            row.glyph = QStringLiteral(u"\uf002");
+            row.action = view.title;
+        }
+        rows << row;
+    } else {
+        for (const RootSearch::Section &section : m_backend->sections(view, m_query, m_filter)) {
+            if (!section.title.isEmpty())
+                rows << Row::section(section.id, section.title);
+            for (const RootSearch::Candidate &candidate : section.rows)
+                rows << rowFor(candidate);
+        }
+    }
+    setRowsKeepingSelection(rows);
+    if (!m_panel.isEmpty())
+        emit panelChanged();
 }
 
 void Launcher::show(qint64 clientClock) {
     if (m_shown)
         return;
     // Everything a show starts over happens now, before the window takes the
-    // keyboard: a key typed right after the hotkey must find the query empty
-    // and stay in it, never be wiped by work that comes later.
-    setQuery(QString());
-    setSelected(firstSelectable());
+    // keyboard: a key typed right after the hotkey must land in the query,
+    // never be wiped by work that comes later. Within the pop-to-root
+    // timeout the last query stays, selected, so typing replaces it.
+    const bool due = !m_hiddenFor.isValid() || m_config.popToRootTimeout <= 0
+                     || m_hiddenFor.elapsed() >= qint64(m_config.popToRootTimeout) * 1000;
+    if (due)
+        popToRoot();
+    else
+        setSelected(m_selected >= 0 ? m_selected : firstSelectable());
+    if (m_backend)
+        m_backend->refresh();
     m_shown = true;
     if (m_surface)
         m_surface->show(clientClock);
     emit shownChanged();
+    emit querySelected();
 }
 
 void Launcher::hide() {
     if (!m_shown)
         return;
     m_shown = false;
+    m_hiddenFor.start();
+    m_alert.reset();
+    emit alertChanged();
+    m_help = false;
+    emit helpChanged();
+    setPanel(QString());
+    clearToast();
     if (m_surface)
         m_surface->hide();
     emit shownChanged();
@@ -157,8 +376,18 @@ void Launcher::hide() {
 void Launcher::toggle(qint64 clientClock) { m_shown ? hide() : show(clientClock); }
 
 void Launcher::move(int delta) {
+    if (m_alert || delta == 0)
+        return;
+    if (m_panel == "actions" || m_panel == "toast") {
+        const int count = int(panelActions().size());
+        if (count == 0)
+            return;
+        m_panelSelected = std::clamp(m_panelSelected + delta, 0, count - 1);
+        emit panelChanged();
+        return;
+    }
     const QList<Row> &rows = m_rows.rows();
-    if (rows.isEmpty() || delta == 0)
+    if (rows.isEmpty())
         return;
     const int step = delta > 0 ? 1 : -1;
     int row = m_selected;
@@ -176,24 +405,402 @@ void Launcher::move(int delta) {
     setSelected(target);
 }
 
+void Launcher::up() {
+    // On the first row of an empty root, ↑ walks back through what was searched.
+    const bool walking = m_historyIndex >= 0;
+    if (m_backend && m_panel.isEmpty() && !m_alert && depth() == 0
+        && (walking || (m_query.isEmpty() && (m_selected <= firstSelectable())))) {
+        const QStringList history = m_backend->searchHistory();
+        if (m_historyIndex + 1 < history.size()) {
+            ++m_historyIndex;
+            m_settingQuery = true;
+            setQuery(history.at(m_historyIndex));
+            m_settingQuery = false;
+            emit querySelected();
+        }
+        return;
+    }
+    move(-1);
+}
+
+void Launcher::down() {
+    if (m_historyIndex >= 0 && m_panel.isEmpty() && !m_alert) {
+        --m_historyIndex;
+        const QStringList history = m_backend ? m_backend->searchHistory() : QStringList();
+        m_settingQuery = true;
+        setQuery(m_historyIndex >= 0 ? history.value(m_historyIndex) : QString());
+        m_settingQuery = false;
+        return;
+    }
+    move(1);
+}
+
+void Launcher::jumpSection(int direction) {
+    if (!m_panel.isEmpty() || m_alert)
+        return;
+    const QList<Row> &rows = m_rows.rows();
+    QList<int> starts; // the first item of each section
+    for (int i = 0; i < rows.size(); ++i)
+        if (rows[i].kind == Row::Item && (i == 0 || rows[i - 1].kind == Row::Section))
+            starts << i;
+    if (starts.isEmpty())
+        return;
+    int currentSection = 0;
+    for (int i = 0; i < starts.size(); ++i)
+        if (starts[i] <= m_selected)
+            currentSection = i;
+    const int target = std::clamp(currentSection + (direction > 0 ? 1 : -1), 0, int(starts.size()) - 1);
+    // Up from inside a section goes to its start first.
+    if (direction < 0 && m_selected > starts[currentSection])
+        setSelected(starts[currentSection]);
+    else
+        setSelected(starts[target]);
+}
+
 void Launcher::select(int row) {
     if (row >= 0 && row < m_rows.rows().size() && m_rows.rows().at(row).kind == Row::Item)
         setSelected(row);
 }
 
 void Launcher::activate() {
-    if (m_selected < 0 || m_selected >= m_rows.rows().size())
+    if (m_alert) {
+        confirmAlert();
         return;
-    const Row row = m_rows.rows().at(m_selected);
-    hide();
-    emit activated(row.id, row.action);
+    }
+    if (m_help) {
+        toggleHelp();
+        return;
+    }
+    if (m_panel == "actions" || m_panel == "toast") {
+        runPanelItem();
+        return;
+    }
+    if (m_panel == "about") {
+        closePanel();
+        return;
+    }
+    if (!m_backend) {
+        if (m_selected < 0 || m_selected >= m_rows.rows().size())
+            return;
+        const Row row = m_rows.rows().at(m_selected);
+        hide();
+        emit activated(row.id, row.action);
+        return;
+    }
+    runAction(0);
+}
+
+void Launcher::runAction(int index) {
+    if (!m_backend || m_alert || !m_panel.isEmpty())
+        return;
+    const QString id = selectedId();
+    if (id.isEmpty())
+        return;
+    if (id == InputRow) {
+        if (index == 0)
+            submitInput();
+        return;
+    }
+    const QList<RootSearch::Action> actions = m_backend->actions(id);
+    if (index >= 0 && index < actions.size())
+        perform(id, actions[index].id);
+}
+
+void Launcher::runShortcut(const QString &action) {
+    if (!m_backend || m_alert || !m_panel.isEmpty())
+        return;
+    const QString id = selectedId();
+    if (id.isEmpty() || id == InputRow)
+        return;
+    for (const RootSearch::Action &candidate : m_backend->actions(id)) {
+        const bool matches = action == "copy"              ? candidate.id.startsWith("copy-")
+                             : action == "favorite-toggle" ? candidate.id == "favorite-add" || candidate.id == "favorite-remove"
+                                                           : candidate.id == action;
+        if (matches) {
+            perform(id, candidate.id);
+            return;
+        }
+    }
+}
+
+void Launcher::openNth(int n) {
+    if (!m_panel.isEmpty() || m_alert)
+        return;
+    int seen = 0;
+    const QList<Row> &rows = m_rows.rows();
+    for (int i = 0; i < rows.size(); ++i) {
+        if (rows[i].kind != Row::Item)
+            continue;
+        if (++seen == n) {
+            setSelected(i);
+            activate();
+            return;
+        }
+    }
+}
+
+void Launcher::toggleActions() {
+    if (m_panel == "actions") {
+        closePanel();
+        return;
+    }
+    const QString id = selectedId();
+    if (!m_backend || m_alert || id.isEmpty() || id == InputRow)
+        return;
+    m_panelFor = id;
+    m_panelFilter.clear();
+    m_panelSelected = 0;
+    setPanel("actions");
+}
+
+void Launcher::toggleAbout() {
+    if (m_panel == "about") {
+        closePanel();
+        return;
+    }
+    const QString id = selectedId();
+    if (!m_backend || m_alert || id.isEmpty() || id == InputRow)
+        return;
+    m_panelFor = id;
+    m_about.clear();
+    for (const auto &line : m_backend->about(id))
+        m_about << QVariantMap{{"label", line.first}, {"value", line.second}};
+    setPanel("about");
+}
+
+void Launcher::openToastActions() {
+    if (!toastHasActions() || m_alert)
+        return;
+    m_toastTimer.stop();
+    m_panelSelected = 0;
+    m_panelFilter.clear();
+    setPanel("toast");
+}
+
+void Launcher::selectPanelItem(int index) {
+    if (index < 0 || index >= panelActions().size() || index == m_panelSelected)
+        return;
+    m_panelSelected = index;
+    emit panelChanged();
+}
+
+void Launcher::closePanel() {
+    const bool wasToast = m_panel == "toast";
+    setPanel(QString());
+    // The toast whose actions were open goes the usual way.
+    if (wasToast && m_toast)
+        m_toastTimer.start(toastMs);
+}
+
+void Launcher::setPanel(const QString &panel) {
+    if (panel == m_panel)
+        return;
+    m_panel = panel;
+    if (panel.isEmpty()) {
+        m_panelFor.clear();
+        m_panelFilter.clear();
+        m_about.clear();
+    }
+    emit panelChanged();
+    updateCompact();
+}
+
+void Launcher::runPanelItem() {
+    const QList<RootSearch::Action> actions = panelActions();
+    if (m_panelSelected < 0 || m_panelSelected >= actions.size())
+        return;
+    const RootSearch::Action chosen = actions[m_panelSelected];
+    if (m_panel == "toast") {
+        if (!m_toast)
+            return;
+        Toast::Action action;
+        for (const Toast::Action &candidate : m_toast->actions)
+            if (candidate.id == chosen.id)
+                action = candidate;
+        setPanel(QString());
+        if (action.run)
+            action.run();
+        if (!action.copy.isEmpty() && m_backend)
+            m_backend->copy(action.copy);
+        Toast done;
+        done.title = action.done.isEmpty() ? action.title : action.done;
+        showToast(done);
+        return;
+    }
+    const QString id = m_panelFor;
+    setPanel(QString());
+    perform(id, chosen.id);
+}
+
+void Launcher::perform(const QString &id, const QString &action) {
+    const Outcome outcome = m_backend->perform(id, action, m_query);
+    if (outcome.confirm) {
+        m_alert = Alert{*outcome.confirm, id, action, m_query};
+        emit alertChanged();
+        updateCompact();
+        return;
+    }
+    apply(outcome);
+}
+
+void Launcher::apply(const Outcome &outcome) {
+    if (outcome.push)
+        push(*outcome.push);
+    if (outcome.toast)
+        showToast(*outcome.toast);
+    if (outcome.close) {
+        hide();
+        // What ran is done with: the next show starts at the root.
+        popToRoot();
+        if (!outcome.hud.isEmpty() && m_backend)
+            m_backend->hud(outcome.hud);
+    }
+}
+
+void Launcher::confirmAlert() {
+    if (!m_alert || !m_backend)
+        return;
+    const Alert alert = *m_alert;
+    m_alert.reset();
+    emit alertChanged();
+    updateCompact();
+    apply(m_backend->perform(alert.id, alert.action, alert.query, {}, true));
+}
+
+void Launcher::cancelAlert() {
+    if (!m_alert)
+        return;
+    m_alert.reset();
+    emit alertChanged();
+    updateCompact();
+}
+
+void Launcher::push(const View &view) {
+    m_stack.last().query = m_query;
+    m_stack.last().selectedId = selectedId();
+    m_stack << Frame{view, view.value, {}};
+    setQueryInternally(view.value);
+    emit viewChanged();
+    refresh();
+    setSelected(firstSelectable());
+    updateCompact();
+    emit querySelected();
+}
+
+void Launcher::popView() {
+    if (depth() == 0 || !m_panel.isEmpty() || m_alert)
+        return;
+    m_stack.removeLast();
+    const Frame frame = current();
+    setQueryInternally(frame.query);
+    emit viewChanged();
+    refresh();
+    for (int i = 0; i < m_rows.rows().size(); ++i)
+        if (m_rows.rows()[i].kind == Row::Item && m_rows.rows()[i].id == frame.selectedId)
+            setSelected(i);
+    updateCompact();
+}
+
+void Launcher::popToRoot() {
+    const bool changedView = depth() > 0;
+    m_stack = {Frame{}};
+    m_historyIndex = -1;
+    setQueryInternally(QString());
+    if (m_filter != "all") {
+        m_filter = "all";
+        emit filterChanged();
+    }
+    setPanel(QString());
+    if (changedView)
+        emit viewChanged();
+    refresh();
+    setSelected(firstSelectable());
+    updateCompact();
+}
+
+void Launcher::submitInput() {
+    const View view = current().view;
+    if (view.purpose == "alias") {
+        const Outcome outcome = m_backend->saveAlias(view.commandId, m_query);
+        popView();
+        apply(outcome);
+        return;
+    }
+    const QString text = m_query.trimmed();
+    if (text.isEmpty()) {
+        Toast toast;
+        toast.failure = true;
+        toast.title = tr("Type something first");
+        showToast(toast);
+        return;
+    }
+    const QString rootQuery = m_stack.value(m_stack.size() - 2).query;
+    apply(m_backend->perform(view.commandId, "open", rootQuery, {{view.argument, text}}));
+}
+
+void Launcher::showToast(const Toast &toast) {
+    m_toast = toast;
+    m_toastTimer.start(toast.actions.isEmpty() ? toastMs : toastWithActionsMs);
+    emit toastChanged();
+    updateCompact();
+}
+
+void Launcher::clearToast() {
+    if (!m_toast)
+        return;
+    // A toast whose actions are open stays until they close.
+    if (m_panel == "toast" && m_shown)
+        return;
+    m_toastTimer.stop();
+    m_toast.reset();
+    emit toastChanged();
+    updateCompact();
+}
+
+void Launcher::cycleFilter() {
+    if (!m_config.rootFilter || depth() > 0 || !m_panel.isEmpty() || m_alert)
+        return;
+    m_filter = m_filter == "all" ? QStringLiteral("applications")
+               : m_filter == "applications" ? QStringLiteral("commands")
+                                            : QStringLiteral("all");
+    emit filterChanged();
+    refresh();
+    setSelected(firstSelectable());
+}
+
+void Launcher::toggleHelp() {
+    m_help = !m_help;
+    emit helpChanged();
+    updateCompact();
 }
 
 void Launcher::escape() {
-    if (!m_query.isEmpty())
-        setQuery(QString());
-    else
+    if (m_alert) {
+        cancelAlert();
+        return;
+    }
+    if (m_help) {
+        toggleHelp();
+        return;
+    }
+    if (!m_panel.isEmpty()) {
+        closePanel();
+        return;
+    }
+    if (m_config.escape == "close-and-pop-to-root") {
         hide();
+        popToRoot();
+        return;
+    }
+    if (!m_query.isEmpty() && current().view.kind != "input") {
+        setQuery(QString());
+        return;
+    }
+    if (depth() > 0) {
+        popView();
+        return;
+    }
+    hide();
 }
 
 void Launcher::clickedOutside() {
@@ -201,9 +808,36 @@ void Launcher::clickedOutside() {
         hide();
 }
 
+void Launcher::zoomBy(int steps) {
+    const double next = std::clamp(std::round((zoom() + 0.1 * steps) * 10) / 10, 0.8, 1.5);
+    if (m_zoom && qFuzzyCompare(*m_zoom, next))
+        return;
+    m_zoom = next;
+    if (m_state) {
+        QJsonObject data = m_state->data();
+        data.insert("zoom", next);
+        m_state->setData(data);
+    }
+    emit zoomChanged();
+}
+
+void Launcher::zoomReset() {
+    m_zoom.reset();
+    if (m_state) {
+        QJsonObject data = m_state->data();
+        data.remove("zoom");
+        m_state->setData(data);
+    }
+    emit zoomChanged();
+}
+
 void Launcher::retranslate() {
     m_rows.retranslate();
     emit selectedChanged();
+    emit filterChanged();
+    emit viewChanged();
+    if (!m_panel.isEmpty())
+        emit panelChanged();
 }
 
 int Launcher::firstSelectable() const {
@@ -219,4 +853,13 @@ void Launcher::setSelected(int row) {
         return;
     m_selected = row;
     emit selectedChanged();
+}
+
+void Launcher::updateCompact() {
+    const bool compact = m_config.mode == "compact" && m_query.isEmpty() && depth() == 0 && m_panel.isEmpty()
+                         && !m_alert && !m_help && !m_toast;
+    if (compact == m_compact)
+        return;
+    m_compact = compact;
+    emit compactChanged();
 }

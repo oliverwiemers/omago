@@ -2,6 +2,7 @@
 #include <QSignalSpy>
 #include <QtTest>
 
+#include "config.h"
 #include "launcher.h"
 
 namespace {
@@ -105,9 +106,33 @@ private slots:
         launcher.escape();
         QVERIFY(!launcher.shown());
 
+        // With no pop-to-root timeout a show starts over at once.
+        Config config;
+        config.popToRootTimeout = 0;
+        launcher.setConfig(config, {});
         launcher.setQuery("left over");
         launcher.toggle();
         QVERIFY(launcher.shown());
+        QCOMPARE(launcher.query(), QString());
+        QCOMPARE(launcher.selected(), 1);
+    }
+
+    void theQuerySurvivesAShortHideSelected() {
+        Launcher launcher;
+        launcher.setRows({Row::section("applications"), item("a"), item("b")});
+        launcher.show();
+        launcher.setQuery("fo");
+        launcher.move(1);
+        launcher.hide();
+        QSignalSpy selectAll(&launcher, &Launcher::querySelected);
+        launcher.show();
+        // Within the timeout (90 s by default): where it was, the text
+        // selected so typing replaces it.
+        QCOMPARE(launcher.query(), QString("fo"));
+        QCOMPARE(launcher.selected(), 2);
+        QCOMPARE(selectAll.size(), 1);
+        // Shift+Esc goes back to the root at once.
+        launcher.popToRoot();
         QCOMPARE(launcher.query(), QString());
         QCOMPARE(launcher.selected(), 1);
     }

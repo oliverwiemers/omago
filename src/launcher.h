@@ -1,27 +1,37 @@
 #pragma once
 
 #include <QAbstractListModel>
+#include <QElapsedTimer>
 #include <QList>
 #include <QObject>
 #include <QString>
 #include <QStringList>
+#include <QTimer>
+#include <QVariantList>
 
+#include "backend.h"
 #include "config.h"
 
+class JsonStore;
 class Surface;
 
 // One line of the list: a section heading or something to act on.
 struct Row {
     enum Kind { Section, Item };
     Kind kind = Item;
-    QString id;       // the candidate's id (app:firefox); a section's own name (applications)
-    QString title;    // as shown; a section's is translated from its id
+    QString id;        // the candidate's id (app:firefox); a section's own name (applications)
+    QString title;     // as shown; a section without one is named from its id
     QString subtitle;
-    QString icon;     // an icon theme name, a path, or "text:<characters>"
-    QString type;     // what it is (application, command, window), shown on the right
-    QString action;   // what ↵ does (open-application, switch-to-window)
+    QString icon;      // an icon theme name, a path, or "text:<characters>"
+    QString type;      // what it is (Application, Command), shown on the right
+    QString action;    // what ↵ does, as shown in the footer
+    QString glyph = {};     // Nerd Font characters standing in for an icon
+    QString glyphFont = {}; // their font when it isn't the usual one ("omarchy")
+    QString accessory = {}; // the alias, shown as a chip
+    bool checked = false;   // a menu item that is on now
+    bool disabled = false;  // a menu item that is already done
 
-    static Row section(const QString &name);
+    static Row section(const QString &name, const QString &title = QString());
 };
 
 // The rows as QML lists them. An update changes rows in place where it can,
@@ -30,7 +40,19 @@ class RowsModel : public QAbstractListModel {
     Q_OBJECT
 
 public:
-    enum Role { KindRole = Qt::UserRole + 1, IdRole, TitleRole, SubtitleRole, IconRole, TypeRole };
+    enum Role {
+        KindRole = Qt::UserRole + 1,
+        IdRole,
+        TitleRole,
+        SubtitleRole,
+        IconRole,
+        TypeRole,
+        GlyphRole,
+        GlyphFontRole,
+        AccessoryRole,
+        CheckedRole,
+        DisabledRole,
+    };
 
     explicit RowsModel(QObject *parent = nullptr) : QAbstractListModel(parent) {}
 
@@ -47,8 +69,10 @@ private:
     QList<Row> m_rows;
 };
 
-// What the window shows and the keys do to it. The window itself (where it
-// is, whether it has the keyboard) is the Surface's.
+// What the window shows and the keys do to it: the list for the view in
+// front, the action and About panels, toasts and confirmations. The window
+// itself (where it is, whether it has the keyboard) is the Surface's, and
+// what a row is and does is the Backend's.
 class Launcher : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool shown READ shown NOTIFY shownChanged)
@@ -56,25 +80,84 @@ class Launcher : public QObject {
     Q_PROPERTY(RowsModel *rows READ rows CONSTANT)
     Q_PROPERTY(int selected READ selected NOTIFY selectedChanged)
     Q_PROPERTY(QString primaryAction READ primaryAction NOTIFY selectedChanged)
-    Q_PROPERTY(double zoom READ zoom NOTIFY settingsChanged)
+    Q_PROPERTY(double zoom READ zoom NOTIFY zoomChanged)
     Q_PROPERTY(bool compact READ compact NOTIFY compactChanged)
     Q_PROPERTY(QString problem READ problem NOTIFY problemChanged)
+    Q_PROPERTY(QString navigation READ navigation NOTIFY settingsChanged)
+    // The view in front: its title (empty at the root), what the field asks.
+    Q_PROPERTY(QString viewTitle READ viewTitle NOTIFY viewChanged)
+    Q_PROPERTY(QString viewKind READ viewKind NOTIFY viewChanged)
+    Q_PROPERTY(QString placeholder READ placeholder NOTIFY viewChanged)
+    // The root filter (Ctrl+P): all, applications or commands.
+    Q_PROPERTY(QString filter READ filter NOTIFY filterChanged)
+    Q_PROPERTY(QString filterTitle READ filterTitle NOTIFY filterChanged)
+    // A panel over the list: actions, about, toast (the toast's actions) or none.
+    Q_PROPERTY(QString panel READ panel NOTIFY panelChanged)
+    Q_PROPERTY(QString panelTitle READ panelTitle NOTIFY panelChanged)
+    Q_PROPERTY(QVariantList panelItems READ panelItems NOTIFY panelChanged)
+    Q_PROPERTY(int panelSelected READ panelSelected NOTIFY panelChanged)
+    Q_PROPERTY(QString panelFilter READ panelFilter WRITE setPanelFilter NOTIFY panelChanged)
+    Q_PROPERTY(QVariantList aboutItems READ aboutItems NOTIFY panelChanged)
+    // The toast at the bottom.
+    Q_PROPERTY(bool toastShown READ toastShown NOTIFY toastChanged)
+    Q_PROPERTY(QString toastTitle READ toastTitle NOTIFY toastChanged)
+    Q_PROPERTY(QString toastMessage READ toastMessage NOTIFY toastChanged)
+    Q_PROPERTY(bool toastFailure READ toastFailure NOTIFY toastChanged)
+    Q_PROPERTY(bool toastHasActions READ toastHasActions NOTIFY toastChanged)
+    // A question before something that can't be taken back.
+    Q_PROPERTY(bool alertShown READ alertShown NOTIFY alertChanged)
+    Q_PROPERTY(QString alertTitle READ alertTitle NOTIFY alertChanged)
+    Q_PROPERTY(QString alertMessage READ alertMessage NOTIFY alertChanged)
+    Q_PROPERTY(QString alertPrimary READ alertPrimary NOTIFY alertChanged)
+    Q_PROPERTY(bool alertDestructive READ alertDestructive NOTIFY alertChanged)
+    // The keyboard shortcuts overlay (F1, ?).
+    Q_PROPERTY(bool helpShown READ helpShown NOTIFY helpChanged)
 
 public:
     explicit Launcher(QObject *parent = nullptr);
 
     // Without one (a test of this alone), shown is all there is.
     void setSurface(Surface *surface) { m_surface = surface; }
+    // Without one, the rows are what setRows() gives.
+    void setBackend(Backend *backend);
+    // Where the zoom set with the keyboard is kept.
+    void setStateStore(JsonStore *store);
 
     bool shown() const { return m_shown; }
     QString query() const { return m_query; }
     void setQuery(const QString &query);
     RowsModel *rows() { return &m_rows; }
     int selected() const { return m_selected; }
+    QString selectedId() const;
     QString primaryAction() const;
-    double zoom() const { return m_config.zoom; }
-    bool compact() const { return m_config.mode == "compact" && m_query.isEmpty(); }
+    double zoom() const;
+    bool compact() const { return m_compact; }
     QString problem() const { return m_problems.value(0); }
+    QString navigation() const { return m_config.navigation; }
+    QString viewTitle() const { return current().view.title; }
+    QString viewKind() const { return current().view.kind; }
+    QString placeholder() const;
+    int depth() const { return int(m_stack.size()) - 1; }
+    QString filter() const { return m_filter; }
+    QString filterTitle() const;
+    QString panel() const { return m_panel; }
+    QString panelTitle() const;
+    QVariantList panelItems() const;
+    int panelSelected() const { return m_panelSelected; }
+    QString panelFilter() const { return m_panelFilter; }
+    void setPanelFilter(const QString &filter);
+    QVariantList aboutItems() const { return m_about; }
+    bool toastShown() const { return m_toast.has_value(); }
+    QString toastTitle() const { return m_toast ? m_toast->title : QString(); }
+    QString toastMessage() const { return m_toast ? m_toast->message : QString(); }
+    bool toastFailure() const { return m_toast && m_toast->failure; }
+    bool toastHasActions() const { return m_toast && !m_toast->actions.isEmpty(); }
+    bool alertShown() const { return m_alert.has_value(); }
+    QString alertTitle() const { return m_alert ? m_alert->confirmation.title : QString(); }
+    QString alertMessage() const { return m_alert ? m_alert->confirmation.message : QString(); }
+    QString alertPrimary() const { return m_alert ? m_alert->confirmation.primary : QString(); }
+    bool alertDestructive() const { return m_alert && m_alert->confirmation.destructive; }
+    bool helpShown() const { return m_help; }
 
     void setRows(const QList<Row> &rows);
     void setConfig(const Config &config, const QStringList &problems);
@@ -85,38 +168,125 @@ public:
     Q_INVOKABLE void hide();
     Q_INVOKABLE void toggle(qint64 clientClock = 0);
     // Moves the selection by `delta` rows, past the headings, stopping at
-    // the ends.
+    // the ends; in a panel, its selection.
     Q_INVOKABLE void move(int delta);
+    // ↑ and ↓: on the first row of an empty root, ↑ walks the search history.
+    Q_INVOKABLE void up();
+    Q_INVOKABLE void down();
+    // Ctrl+↑ / Ctrl+↓: the first row of the section before or after.
+    Q_INVOKABLE void jumpSection(int direction);
     Q_INVOKABLE void select(int row);
-    // ↵ on the selected row.
+    // ↵: the selected row's first action, or what a panel or question offers.
     Q_INVOKABLE void activate();
-    // Esc: the query goes first, then the window.
+    // Ctrl+↵ and Ctrl+Shift+↵: the second and third action.
+    Q_INVOKABLE void runAction(int index);
+    // An action by its id, from its own shortcut: open-new, copy (the
+    // row's copy action), favorite-toggle, favorite-up, favorite-down, disable.
+    Q_INVOKABLE void runShortcut(const QString &action);
+    // Ctrl+1…9: the nth row.
+    Q_INVOKABLE void openNth(int n);
+    Q_INVOKABLE void toggleActions();
+    Q_INVOKABLE void toggleAbout();
+    // Ctrl+T: the toast's actions.
+    Q_INVOKABLE void openToastActions();
+    Q_INVOKABLE void selectPanelItem(int index);
+    Q_INVOKABLE void closePanel();
+    Q_INVOKABLE void confirmAlert();
+    Q_INVOKABLE void cancelAlert();
+    Q_INVOKABLE void cycleFilter();
+    Q_INVOKABLE void toggleHelp();
+    // Backspace on an empty query, Ctrl+[: one view back.
+    Q_INVOKABLE void popView();
+    // Shift+Esc: back to the root, query and all.
+    Q_INVOKABLE void popToRoot();
+    // Esc: alert, help, panel, query, view, window, in that order.
     Q_INVOKABLE void escape();
     // A click beside the card.
     Q_INVOKABLE void clickedOutside();
+    // Ctrl+= and Ctrl+- by a step of 0.1, Ctrl+0 back to the setting.
+    Q_INVOKABLE void zoomBy(int steps);
+    Q_INVOKABLE void zoomReset();
 
     // The language changed: translated texts are read again.
     void retranslate();
+
+    static constexpr int toastMs = 2500;
+    static constexpr int toastWithActionsMs = 6000;
 
 signals:
     void shownChanged();
     void queryChanged();
     void selectedChanged();
     void settingsChanged();
+    void zoomChanged();
     void compactChanged();
     void problemChanged();
-    // ↵ on a row; what it does is the row's action.
+    void viewChanged();
+    void filterChanged();
+    void panelChanged();
+    void toastChanged();
+    void alertChanged();
+    void helpChanged();
+    // The window should select the query, so what is typed next replaces it.
+    void querySelected();
+    // ↵ on a row while there is no backend; what it does is the row's action.
     void activated(const QString &id, const QString &action);
 
 private:
+    struct Frame {
+        View view;
+        QString query;
+        QString selectedId;
+    };
+    struct Alert {
+        RootSearch::Confirmation confirmation;
+        QString id;
+        QString action;
+        QString query;
+    };
+
+    const Frame &current() const { return m_stack.constLast(); }
+    void refresh();
+    void setRowsKeepingSelection(const QList<Row> &rows);
+    Row rowFor(const RootSearch::Candidate &candidate) const;
     int firstSelectable() const;
     void setSelected(int row);
+    void setQueryInternally(const QString &query);
+    void perform(const QString &id, const QString &action);
+    void apply(const Outcome &outcome);
+    void push(const View &view);
+    void submitInput();
+    void showToast(const Toast &toast);
+    void clearToast();
+    void setPanel(const QString &panel);
+    void runPanelItem();
+    QList<RootSearch::Action> panelActions() const;
+    void updateCompact();
 
     Surface *m_surface = nullptr;
+    Backend *m_backend = nullptr;
+    JsonStore *m_state = nullptr;
     bool m_shown = false;
     QString m_query;
     RowsModel m_rows;
     int m_selected = -1;
     Config m_config;
     QStringList m_problems;
+    QList<Frame> m_stack;
+    QString m_filter = QStringLiteral("all");
+    QString m_panel;
+    QString m_panelFilter;
+    int m_panelSelected = 0;
+    QString m_panelFor; // the row the panel is about
+    QVariantList m_about;
+    std::optional<Toast> m_toast;
+    QTimer m_toastTimer;
+    std::optional<Alert> m_alert;
+    bool m_help = false;
+    bool m_compact = false;
+    int m_historyIndex = -1;
+    bool m_settingQuery = false;
+    std::optional<double> m_zoom;
+    // Since the window was hidden, for the pop-to-root timeout.
+    QElapsedTimer m_hiddenFor;
 };

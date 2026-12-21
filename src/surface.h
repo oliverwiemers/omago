@@ -7,6 +7,7 @@
 #include <QQuickWindow>
 #include <QTimer>
 #include <atomic>
+#include <functional>
 
 class Hyprland;
 class QScreen;
@@ -73,6 +74,11 @@ public:
     // `clientClock` is when the client that asked started, if it said.
     void show(qint64 clientClock = 0);
     void hide();
+
+    // Calls `then` once the window has given the keyboard back after a hide,
+    // or after `timeoutMs` if the compositor never says so; at once when it
+    // doesn't have it.
+    void whenKeyboardReleased(std::function<void()> then, int timeoutMs = 500);
 
     QList<Timing> timings() const { return m_timings; }
     QJsonArray timingsJson() const;

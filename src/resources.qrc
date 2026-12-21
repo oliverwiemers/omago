@@ -3,6 +3,10 @@
         <file alias="Main.qml">Main.qml</file>
         <file alias="KeyHint.qml">KeyHint.qml</file>
         <file alias="ResultRow.qml">ResultRow.qml</file>
+        <file alias="ActionPanel.qml">ActionPanel.qml</file>
+        <file alias="AboutPanel.qml">AboutPanel.qml</file>
+        <file alias="AlertBox.qml">AlertBox.qml</file>
+        <file alias="HelpOverlay.qml">HelpOverlay.qml</file>
         <file alias="omago.svg">../share/omago.svg</file>
         <file alias="i18n/en.json">i18n/en.json</file>
         <file alias="i18n/da.json">i18n/da.json</file>

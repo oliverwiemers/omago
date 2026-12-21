@@ -1,11 +1,14 @@
 #pragma once
 
+#include <QByteArray>
 #include <QList>
 #include <QString>
+#include <QStringList>
 #include <memory>
 
 #include "fakehyprland.h"
-#include "launcher.h"
+#include "omarchymenu.h"
+#include "paths.h"
 #include "platform.h"
 
 // A made-up desktop for `omago --demo`: apps, windows and monitors that
@@ -14,11 +17,24 @@
 // files are ever shown, and nothing it does reaches the real desktop.
 namespace Demo {
 
-// The rows the demo's window lists.
-QList<Row> rows();
+// Where the made-up desktop's apps and menu are.
+struct Files {
+    QStringList applications;
+    QString hides;
+    MenuSource::Files menu;
+};
+
+// Writes the made-up desktop under `root`: a dozen apps as desktop entries,
+// a small Omarchy menu, and what use would have taught Omago (favourites,
+// an alias, frecency) into `paths`.
+Files populate(const QString &root, const Paths &paths);
 
 // The made-up Hyprland: two monitors, a few windows, listening in `directory`.
 std::unique_ptr<FakeHyprland> hyprland(const QString &directory);
+
+// What the made-up desktop's programs print: the menu's guards and the
+// font list.
+QByteArray output(const QString &program, const QStringList &arguments);
 
 // Starts nothing and runs nothing.
 class Stage : public Platform {
