@@ -65,3 +65,9 @@ Building an Omarchy app follows the skill **omarchy-make-app** (`~/.claude/skill
 - Derive prefix lengths from the prefix (`prefix.size()`), never hard-code them.
 - In tests, take the last call with a helper that returns an empty value (`lastStarted()`), never `constLast()` on a list that may be empty; a test that expected a call should fail, not crash.
 - moc can't read raw string literals that contain a lone `"`. Write such strings as ordinary escaped literals.
+- Nerd Font glyphs (private use, U+E000–U+F8FF) get lost when source is written through some tools: write them as `\uXXXX` escapes in C++ (`QStringLiteral(u"\uf023")`) and check the bytes when a glyph shows as a letter.
+- C++ outside a `QObject` translates through a `struct Text { Q_DECLARE_TR_FUNCTIONS(Name) };` and `Text::tr("…")` literals; the catalog test only sees literals, so never `tr(variable)`.
+- Right to left: a `Text` or `TextInput` that should start where the language starts sets `horizontalAlignment: Text.AlignLeft` explicitly (unset, it follows its own text's script). `LayoutMirroring.enabled: false` also unmirrors the item's own anchors, so put it on an inner item, as `KeyHint` does.
+- The result list keeps `cacheBuffer: 0`: delegates made ahead in the background are cancelled half made when a query shortens the list, and Qt warns.
+- Anything a row does goes through `Backend::perform`, which answers with an `Outcome` (close with a HUD, push a view, toast, confirm); the launcher applies it. Text the user typed reaches a browser only through a 0600 redirect page in `$XDG_RUNTIME_DIR/omago`.
+- The window tests run the real backend over `Demo::populate` in a temp folder, with the menu's catalogs pointed at an empty folder and `Demo::output` answering the menu's guards; `FakeHyprland` needs its folder to exist.

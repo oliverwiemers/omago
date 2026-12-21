@@ -24,15 +24,15 @@ Measured with `bin/measure-open` (20 shows each): kept mapped, 0.7 ms from the c
 
 ## Phase 1: Root search, apps and the Omarchy menu
 
-- [ ] Port omacast's ranker and Flea's typed matcher with their golden tables as Qt Test data; frecency with learned search terms and search history (`frecency.json`).
-- [ ] Apps from desktop entries, minus hidden ones; launch through Omarchy's launcher; desktop actions as rows.
-- [ ] ↵ focuses the open window (desktop id, `StartupWMClass`, web-app URL; from `special:minimized`; raised with `alterzorder top`) after Omago's layer has released the keyboard; Shift+↵ opens a new one.
-- [ ] Omarchy menu: parse `omarchy-menu.jsonc` plus the user's overrides, breadcrumbs, guards run in parallel and published only when complete, live ✓, providers, submenus pushed in place, Open in Omarchy Menu; fixtures for Omarchy v4.0.0 and v4.5.0-rc2 from omacast.
-- [ ] Sections (Favorites, Suggestions, Commands, Applications; Results; fallbacks), root filter, Ctrl+1…9, ↑ history.
-- [ ] Action panel (Ctrl+K), About panel (Ctrl+Shift+K), toasts with Undo and Copy Error Message, HUD through Omarchy's OSD, confirmations for shutdown, restart and log out.
-- [ ] Aliases, favourites with order, Disable Command with Undo, Reset Ranking (`commands.json`).
-- [ ] Emacs and vim navigation, Super+J/K through the `omago` submap, zoom, Esc chain, pop-to-root timeout, compact mode.
-- [ ] Shortcut overlay on `?` / F1.
+- [x] Port omacast's ranker and Flea's typed matcher with their golden tables as Qt Test data; frecency with learned search terms and search history (`frecency.json`).
+- [x] Apps from desktop entries, minus hidden ones; launch through Omarchy's launcher; desktop actions as rows.
+- [x] ↵ focuses the open window (desktop id, `StartupWMClass`, web-app URL; from `special:minimized`; raised with `alterzorder top`) after Omago's layer has released the keyboard; Shift+↵ opens a new one.
+- [x] Omarchy menu: parse `omarchy-menu.jsonc` plus the user's overrides, breadcrumbs, guards run in parallel and published only when complete, live ✓, providers, submenus pushed in place, Open in Omarchy Menu; fixtures for Omarchy v4.0.0 and v4.5.0-rc2 from omacast.
+- [x] Sections (Favorites, Suggestions, Commands, Applications; Results; fallbacks), root filter, Ctrl+1…9, ↑ history.
+- [x] Action panel (Ctrl+K), About panel (Ctrl+Shift+K), toasts with Undo and Copy Error Message, HUD through Omarchy's OSD, confirmations for shutdown, restart and log out.
+- [x] Aliases, favourites with order, Disable Command with Undo, Reset Ranking (`commands.json`).
+- [x] Emacs and vim navigation, Super+J/K through the `omago` submap, zoom, Esc chain, pop-to-root timeout, compact mode.
+- [x] Shortcut overlay on `?` / F1.
 
 ## Phase 2: Calculator
 
