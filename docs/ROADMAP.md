@@ -40,7 +40,7 @@ Measured with `bin/measure-open` (20 shows each): kept mapped, 0.7 ms from the c
 - [x] Currencies from the ECB as in the Tuna version (fetched only when needed, cached 12 h, `exchange_rates = false` turns it off).
 - [x] Colours and their conversions with a swatch (from the Tuna version).
 - [x] Calculator card with Copy Answer, Paste Answer, Copy Question and Answer; Calculator History view; continue calculating with an answer.
-- [ ] **M1** (ask first): install, restart the daemon through Hyprland, let the user try it on `ALT + SPACE`. (The Phase 0 build has been on `ALT + SPACE` since 2026-12-21, at the user's request; M1 is the first install that searches.)
+- [x] **M1** (ask first): install, restart the daemon through Hyprland, let the user try it on `ALT + SPACE`. Installed on 2026-12-22. (The Phase 0 build has been on `ALT + SPACE` since 2026-12-21, at the user's request; M1 is the first install that searches.)
 
 Beyond omacast: the display follows the Omarchy language (group separators, decimal point, dates, unit and currency names, and number words in English, German and Danish), while the grammar stays English and what is copied stays in its words, so Keep Calculating (Tab) can read it again. omacast's unit table had a few slips that the port fixes with tests: hertz's plural, "millimeters of mercury", and `cubic yd` losing its scale.
 
