@@ -83,6 +83,7 @@ struct Candidate : Ranker::Candidate {
     QString workspace = {};     // the name of its workspace
     QString image = {};         // a theme's preview
     QString scriptMode = {};    // a script command's: silent, compact, fullOutput, inline or filter
+    bool fallback = false;      // a quicklink offered below the results
     // Rows of Omarchy's menu this one stands in for, left out of the list.
     QStringList supersedes = {};
 };
@@ -104,6 +105,11 @@ struct Context {
     const QHash<QString, Flea::Hit> *fleaHits = nullptr;
     // What the query calculates to, shown above the results.
     const Calculator::Result *calculation = nullptr;
+    // The quicklinks offered with the query below the results; Google and
+    // DuckDuckGo when there are none to ask.
+    const QList<Candidate> *fallbacks = nullptr;
+    // A URL typed in, opened as it is: listed first.
+    const Candidate *link = nullptr;
 };
 
 struct Section {

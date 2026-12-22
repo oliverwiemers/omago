@@ -22,6 +22,7 @@
   "%1 is already set up": "%1 is already set up",
   "%1 is no longer installed": "%1 is no longer installed",
   "%1 is not an image": "%1 is not an image",
+  "%1 is set in config.toml": "%1 is set in config.toml",
   "%1 no longer exists": "%1 no longer exists",
   "%1 takes %n arguments": {
     "one": "%1 takes %n argument",
@@ -155,6 +156,7 @@
     "other": "British Thermal Units"
   },
   "British Time": "British Time",
+  "Browser": "Browser",
   "Brussels": "Brussels",
   "Buenos Aires": "Buenos Aires",
   "Bytes": {
@@ -233,6 +235,7 @@
   "Copy Command": "Copy Command",
   "Copy Desktop ID": "Copy Desktop ID",
   "Copy Error Message": "Copy Error Message",
+  "Copy Link": "Copy Link",
   "Copy Name": "Copy Name",
   "Copy Output": "Copy Output",
   "Copy Question and Answer": "Copy Question and Answer",
@@ -246,6 +249,7 @@
   "Copy to Clipboard": "Copy to Clipboard",
   "Copying failed: %1": "Copying failed: %1",
   "Could not be started": "Could not be started",
+  "Create Quicklink": "Create Quicklink",
   "Create Snippet": "Create Snippet",
   "Cubic Centimeters": {
     "one": "Cubic Centimeter",
@@ -302,6 +306,8 @@
   "Delete All Entries": "Delete All Entries",
   "Delete All Entries?": "Delete All Entries?",
   "Delete Entry": "Delete Entry",
+  "Delete Quicklink": "Delete Quicklink",
+  "Delete Quicklink?": "Delete Quicklink?",
   "Delete Snippet": "Delete Snippet",
   "Delete Snippet?": "Delete Snippet?",
   "Delete a history entry": "Delete a history entry",
@@ -317,6 +323,7 @@
   "Earlier": "Earlier",
   "Earlier searches, in an empty search": "Earlier searches, in an empty search",
   "Eastern Time": "Eastern Time",
+  "Edit Quicklinks": "Edit Quicklinks",
   "Edit Script": "Edit Script",
   "Edit Snippet": "Edit Snippet",
   "Electronvolts": {
@@ -785,9 +792,12 @@
   "Open File": "Open File",
   "Open Menu": "Open Menu",
   "Open New Window": "Open New Window",
+  "Open With": "Open With",
   "Open a new window": "Open a new window",
+  "Open as Web App": "Open as Web App",
   "Open in Browser": "Open in Browser",
   "Open in Omarchy Menu": "Open in Omarchy Menu",
+  "Open in Private Window": "Open in Private Window",
   "Open the link or file": "Open the link or file",
   "Open the nth row": "Open the nth row",
   "Open the original Omarchy menu": "Open the original Omarchy menu",
@@ -874,6 +884,7 @@
   "Prague": "Prague",
   "Preview": "Preview",
   "Previous Monitor": "Previous Monitor",
+  "Private Window": "Private Window",
   "Program": "Program",
   "Psi": {
     "one": "Psi",
@@ -886,6 +897,9 @@
   "Query": "Query",
   "Question": "Question",
   "Quicklink": "Quicklink",
+  "Quicklink deleted": "Quicklink deleted",
+  "Quicklink saved": "Quicklink saved",
+  "Quicklinks": "Quicklinks",
   "Radians": {
     "one": "Radian",
     "other": "Radians"
@@ -897,8 +911,10 @@
   "Recently Used cleared": "Recently Used cleared",
   "Recording is off: history = false under [clipboard] in config.toml.": "Recording is off: history = false under [clipboard] in config.toml.",
   "Remove Alias": "Remove Alias",
+  "Remove from Fallbacks": "Remove from Fallbacks",
   "Remove from Favorites": "Remove from Favorites",
   "Remove from Recently Used": "Remove from Recently Used",
+  "Removed from Fallbacks": "Removed from Fallbacks",
   "Removed from Favorites": "Removed from Favorites",
   "Removed from Recently Used": "Removed from Recently Used",
   "Rems": {
@@ -1071,6 +1087,9 @@
   "The exchange rates could not be kept: %1": "The exchange rates could not be kept: %1",
   "The file manager could not be opened": "The file manager could not be opened",
   "The image is missing": "The image is missing",
+  "The link could not be opened": "The link could not be opened",
+  "The quicklink %1 is gone": "The quicklink %1 is gone",
+  "The quicklinks could not be saved": "The quicklinks could not be saved",
   "The script %1 is gone": "The script %1 is gone",
   "The script failed": "The script failed",
   "The script finished": "The script finished",
@@ -1098,6 +1117,7 @@
   "This overview": "This overview",
   "This removes every calculation from Calculator History.": "This removes every calculation from Calculator History.",
   "This removes every unpinned entry from Clipboard History. Pinned entries are kept.": "This removes every unpinned entry from Clipboard History. Pinned entries are kept.",
+  "This removes the quicklink from quicklinks.json.": "This removes the quicklink from quicklinks.json.",
   "Times copied": "Times copied",
   "Title": "Title",
   "Today": "Today",
@@ -1157,7 +1177,9 @@
   "Unpin Emoji": "Unpin Emoji",
   "Unpin Entry": "Unpin Entry",
   "Unpinned": "Unpinned",
+  "Use as Fallback": "Use as Fallback",
   "Use “%1” with…": "Use “%1” with…",
+  "Used as Fallback": "Used as Fallback",
   "Vancouver": "Vancouver",
   "Vienna": "Vienna",
   "Volts": {
@@ -1176,6 +1198,7 @@
     "one": "Watt",
     "other": "Watts"
   },
+  "Web App": "Web App",
   "Weeks": {
     "one": "Week",
     "other": "Weeks"

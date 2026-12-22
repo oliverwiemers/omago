@@ -22,6 +22,7 @@
   "%1 is already set up": "%1 er allerede sat op",
   "%1 is no longer installed": "%1 er ikke længere installeret",
   "%1 is not an image": "%1 er ikke et billede",
+  "%1 is set in config.toml": "%1 er angivet i config.toml",
   "%1 no longer exists": "%1 findes ikke længere",
   "%1 takes %n arguments": {
     "one": "%1 tager %n argument",
@@ -139,6 +140,7 @@
     "other": "British thermal units"
   },
   "British Time": "Britisk tid",
+  "Browser": "Browser",
   "Brussels": "Bruxelles",
   "Bytes": {
     "one": "Byte",
@@ -214,6 +216,7 @@
   "Copy Command": "Kopiér kommando",
   "Copy Desktop ID": "Kopiér desktop-id",
   "Copy Error Message": "Kopiér fejlmeddelelse",
+  "Copy Link": "Kopiér link",
   "Copy Name": "Kopiér navn",
   "Copy Output": "Kopiér output",
   "Copy Question and Answer": "Kopiér spørgsmål og svar",
@@ -227,6 +230,7 @@
   "Copy to Clipboard": "Kopiér til udklipsholder",
   "Copying failed: %1": "Kopiering mislykkedes: %1",
   "Could not be started": "Kunne ikke startes",
+  "Create Quicklink": "Opret quicklink",
   "Create Snippet": "Opret snippet",
   "Cubic Centimeters": {
     "one": "Kubikcentimeter",
@@ -282,6 +286,8 @@
   "Delete All Entries": "Slet alle poster",
   "Delete All Entries?": "Slet alle poster?",
   "Delete Entry": "Slet post",
+  "Delete Quicklink": "Slet quicklink",
+  "Delete Quicklink?": "Slet quicklink?",
   "Delete Snippet": "Slet snippet",
   "Delete Snippet?": "Slet snippet?",
   "Delete a history entry": "Slet en post i historikken",
@@ -292,6 +298,7 @@
   "Earlier": "Tidligere",
   "Earlier searches, in an empty search": "Tidligere søgninger, i en tom søgning",
   "Eastern Time": "Østamerikansk tid",
+  "Edit Quicklinks": "Rediger quicklinks",
   "Edit Script": "Redigér script",
   "Edit Snippet": "Rediger snippet",
   "Electronvolts": {
@@ -730,9 +737,12 @@
   "Open File": "Åbn fil",
   "Open Menu": "Åbn menu",
   "Open New Window": "Åbn nyt vindue",
+  "Open With": "Åbn med",
   "Open a new window": "Åbn et nyt vindue",
+  "Open as Web App": "Åbn som webapp",
   "Open in Browser": "Åbn i browser",
   "Open in Omarchy Menu": "Åbn i Omarchy-menuen",
+  "Open in Private Window": "Åbn i privat vindue",
   "Open the link or file": "Åbn linket eller filen",
   "Open the nth row": "Åbn den n'te række",
   "Open the original Omarchy menu": "Åbn den oprindelige Omarchy-menu",
@@ -813,6 +823,7 @@
   "Prague": "Prag",
   "Preview": "Forhåndsvisning",
   "Previous Monitor": "Forrige skærm",
+  "Private Window": "Privat vindue",
   "Program": "Program",
   "Psi": {
     "one": "Psi",
@@ -825,6 +836,9 @@
   "Query": "Søgning",
   "Question": "Spørgsmål",
   "Quicklink": "Quicklink",
+  "Quicklink deleted": "Quicklink slettet",
+  "Quicklink saved": "Quicklink gemt",
+  "Quicklinks": "Quicklinks",
   "Radians": {
     "one": "Radian",
     "other": "Radianer"
@@ -836,8 +850,10 @@
   "Recently Used cleared": "Senest brugte er ryddet",
   "Recording is off: history = false under [clipboard] in config.toml.": "Optagelse er slået fra: history = false under [clipboard] i config.toml.",
   "Remove Alias": "Fjern alias",
+  "Remove from Fallbacks": "Fjern fra reservesøgninger",
   "Remove from Favorites": "Fjern fra favoritter",
   "Remove from Recently Used": "Fjern fra senest brugte",
+  "Removed from Fallbacks": "Fjernet fra reservesøgninger",
   "Removed from Favorites": "Fjernet fra favoritter",
   "Removed from Recently Used": "Fjernet fra senest brugte",
   "Rems": {
@@ -996,6 +1012,9 @@
   "The exchange rates could not be kept: %1": "Valutakurserne kunne ikke gemmes: %1",
   "The file manager could not be opened": "Filhåndteringen kunne ikke åbnes",
   "The image is missing": "Billedet mangler",
+  "The link could not be opened": "Linket kunne ikke åbnes",
+  "The quicklink %1 is gone": "Quicklinket %1 findes ikke længere",
+  "The quicklinks could not be saved": "Quicklinks kunne ikke gemmes",
   "The script %1 is gone": "Scriptet %1 findes ikke længere",
   "The script failed": "Scriptet mislykkedes",
   "The script finished": "Scriptet er færdigt",
@@ -1023,6 +1042,7 @@
   "This overview": "Denne oversigt",
   "This removes every calculation from Calculator History.": "Dette fjerner alle beregninger fra lommeregnerhistorikken.",
   "This removes every unpinned entry from Clipboard History. Pinned entries are kept.": "Det fjerner alle poster i udklipshistorikken, der ikke er fastgjort. Fastgjorte poster bliver.",
+  "This removes the quicklink from quicklinks.json.": "Det fjerner quicklinket fra quicklinks.json.",
   "Times copied": "Antal kopieringer",
   "Title": "Titel",
   "Today": "I dag",
@@ -1079,7 +1099,9 @@
   "Unpin Emoji": "Frigør emoji",
   "Unpin Entry": "Frigør post",
   "Unpinned": "Frigjort",
+  "Use as Fallback": "Brug som reservesøgning",
   "Use “%1” with…": "Brug “%1” med…",
+  "Used as Fallback": "Bruges som reservesøgning",
   "Vienna": "Wien",
   "Volts": {
     "one": "Volt",
@@ -1096,6 +1118,7 @@
     "one": "Watt",
     "other": "Watt"
   },
+  "Web App": "Webapp",
   "Weeks": {
     "one": "Uge",
     "other": "Uger"

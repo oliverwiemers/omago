@@ -43,6 +43,7 @@
 #include "exchangerates.h"
 #include "paths.h"
 #include "scriptsource.h"
+#include "quicklinks.h"
 #include "snippets.h"
 #include "platform.h"
 #include "stores.h"
@@ -227,8 +228,9 @@ int main(int argc, char *argv[]) {
     // Snippets hold the user's own text: their folder is private too.
     Private::makeDirectory(paths.config, paths.snippets());
     SnippetSource snippets(paths.snippets());
+    QuicklinkStore quicklinks(paths.config);
     Backend backend({&apps, &menu, &commands, &frecency, &calculator, &rates, &windows, &themes, &clipboard, &emoji, &scripts,
-                     &snippets},
+                     &snippets, &quicklinks},
                     platform, &hyprland, runtime);
     if (demo)
         backend.setProgramPath(made.programs);

@@ -25,6 +25,7 @@
 #include "omarchymenu.h"
 #include "paths.h"
 #include "platform.h"
+#include "quicklinks.h"
 #include "scriptsource.h"
 #include "snippets.h"
 #include "stores.h"
@@ -104,6 +105,8 @@ Backend::Backend(const Sources &sources, Platform *platform, Hyprland *hyprland,
         connect(m_sources.scripts, &ScriptSource::changed, &m_rebuild, qOverload<>(&QTimer::start));
     if (m_sources.snippets)
         connect(m_sources.snippets, &SnippetSource::changed, &m_rebuild, qOverload<>(&QTimer::start));
+    if (m_sources.quicklinks)
+        connect(m_sources.quicklinks, &QuicklinkStore::changed, &m_rebuild, qOverload<>(&QTimer::start));
     m_programPath = qEnvironmentVariable("PATH");
     // Inline scripts are asked again while the window is up, never behind it.
     m_inlineTimer.setInterval(inlineCheckMs);
@@ -125,6 +128,8 @@ void Backend::setConfig(const Config &config) {
         m_sources.windows->setGaps(m_config.screenGap, m_config.windowGap);
     if (m_sources.clipboard)
         m_sources.clipboard->setRetention(m_config.clipboardKeep);
+    if (m_sources.quicklinks)
+        m_sources.quicklinks->setConfigLinks(m_config.links);
     ++m_calculatorRevision;
     emit changed();
 }
@@ -151,6 +156,9 @@ void Backend::rebuild() {
         for (const Snippets::Snippet &snippet : m_sources.snippets->snippets())
             next << Snippets::candidate(snippet, lookup);
     }
+    if (m_sources.quicklinks)
+        for (const Quicklinks::Link &link : m_sources.quicklinks->links())
+            next << Quicklinks::candidate(link);
     // Omago's own picker stands in for the menu row it replaces.
     QSet<QString> superseded;
     for (const RootSearch::Candidate &builtin : builtins)
@@ -331,6 +339,14 @@ QList<RootSearch::Section> Backend::sections(const View &view, const QString &qu
         calculation = calculate(query);
     if (calculation)
         ctx.calculation = &*calculation;
+    const QList<RootSearch::Candidate> offered = fallbackRows(query.trimmed());
+    if (m_sources.quicklinks)
+        ctx.fallbacks = &offered;
+    std::optional<RootSearch::Candidate> link;
+    if (const auto url = Quicklinks::typedUrl(query))
+        link = Quicklinks::urlCandidate(*url, query);
+    if (link)
+        ctx.link = &*link;
     return RootSearch::rootSections(m_candidates, query, ctx);
 }
 
@@ -384,8 +400,14 @@ std::optional<RootSearch::Candidate> Backend::candidate(const QString &id, const
         return itemCandidate(id);
     if (id.startsWith(Pick::Prefix))
         return m_pick ? m_pick->candidate(id) : std::nullopt;
-    if (id.startsWith("fallback:")) {
-        for (const RootSearch::Candidate &fallback : RootSearch::fallbacks(query.trimmed()))
+    if (id == Quicklinks::UrlId) {
+        const auto url = Quicklinks::typedUrl(query);
+        return url ? std::optional(Quicklinks::urlCandidate(*url, query)) : std::nullopt;
+    }
+    if (id.startsWith(Quicklinks::FallbackPrefix)) {
+        const QList<RootSearch::Candidate> rows =
+            m_sources.quicklinks ? fallbackRows(query.trimmed()) : RootSearch::fallbacks(query.trimmed());
+        for (const RootSearch::Candidate &fallback : rows)
             if (fallback.id == id)
                 return fallback;
         return std::nullopt;
@@ -519,6 +541,14 @@ Outcome Backend::perform(const QString &id, const QString &action, const QString
         return calculatorAction(c, action);
     if (c.kind == "snippet")
         return snippetAction(c, action, q, arguments);
+    if (c.kind == "quicklink" || c.kind == "url" || (c.kind == "fallback" && !c.target.isEmpty()))
+        return quicklinkAction(c, action, q, arguments);
+    if (id == "builtin:create-quicklink") {
+        if (action != "open")
+            return failure(tr("Unknown action %1").arg(action));
+        visit();
+        return createQuicklink(arguments);
+    }
     if (c.kind == "clipboard" && action == "save-as-snippet")
         return saveAsSnippet(c, arguments.value(QStringLiteral("snippet-name")));
     if (id == "builtin:create-snippet" || id == "builtin:save-selection-as-snippet") {
@@ -1376,13 +1406,26 @@ void Backend::hud(const QString &message, bool failure, bool printed) {
 }
 
 bool Backend::openPrivately(const QString &url, QString *error) {
+    const QString page = redirectPage(url, error);
+    if (page.isEmpty())
+        return false;
+    if (!start({"omarchy-launch-browser", page})) {
+        if (error)
+            *error = tr("omarchy-launch-browser could not be started");
+        QFile::remove(QUrl(page).toLocalFile());
+        return false;
+    }
+    return true;
+}
+
+QString Backend::redirectPage(const QString &url, QString *error) {
     // The page lives where only the user can read it, and goes after a minute.
     const QString folder = m_runtime + "/omago";
     if (!Private::makeDirectory(m_runtime, folder, error))
-        return false;
+        return QString();
     const QString path = folder + "/open-" + QUuid::createUuid().toString(QUuid::WithoutBraces) + ".html";
     if (!Private::makeFile(path, error))
-        return false;
+        return QString();
     QSaveFile file(path);
     file.setDirectWriteFallback(false);
     const QString script = QString::fromUtf8(QJsonDocument(QJsonArray{url}).toJson(QJsonDocument::Compact));
@@ -1392,18 +1435,12 @@ bool Backend::openPrivately(const QString &url, QString *error) {
     if (!file.open(QIODevice::WriteOnly) || file.write(page) != page.size() || !file.commit()) {
         if (error)
             *error = file.errorString();
-        return false;
+        return QString();
     }
     Private::tighten(path);
     if (m_platform)
         m_platform->later(redirectLifetimeMs, [path] { QFile::remove(path); });
-    if (!start({"omarchy-launch-browser", QUrl::fromLocalFile(path).toString()})) {
-        if (error)
-            *error = tr("omarchy-launch-browser could not be started");
-        QFile::remove(path);
-        return false;
-    }
-    return true;
+    return QUrl::fromLocalFile(path).toString();
 }
 
 bool Backend::showInFileManager(const QString &path) {
@@ -2108,5 +2145,197 @@ Outcome Backend::saveAsSnippet(const RootSearch::Candidate &c, const QString &na
     Outcome done;
     done.close = true;
     done.hud = tr("Snippet saved");
+    return done;
+}
+
+QList<RootSearch::Candidate> Backend::fallbackRows(const QString &query) const {
+    QList<RootSearch::Candidate> rows;
+    if (!m_sources.quicklinks)
+        return rows;
+    const RootSearch::Context ctx = context();
+    for (const Quicklinks::Link &link : m_sources.quicklinks->links()) {
+        RootSearch::Candidate row = Quicklinks::fallbackCandidate(link, query);
+        // A link turned off is no fallback either.
+        if (link.fallback && RootSearch::isEnabled(Quicklinks::candidate(link), ctx))
+            rows << row;
+    }
+    return rows;
+}
+
+bool Backend::openTarget(const QString &target, const QString &how, bool userText, QString *error) {
+    const QUrl url(target);
+    const QString scheme = url.scheme().toLower();
+    const bool web = scheme == "http" || scheme == "https";
+    QString path = target.startsWith(QStringLiteral("~/")) ? QDir::homePath() + target.mid(1) : target;
+    if (scheme == "file")
+        path = url.toLocalFile();
+    if (path.startsWith('/')) {
+        // A file's path reaches its app's arguments whatever Omago does,
+        // as a copied file's does; it has to be there first.
+        if (!QFileInfo::exists(path)) {
+            if (error)
+                *error = tr("%1 no longer exists").arg(path);
+            return false;
+        }
+        if (!start({"xdg-open", path})) {
+            if (error)
+                *error = tr("%1 could not be started").arg("xdg-open");
+            return false;
+        }
+        return true;
+    }
+    if (!web) {
+        // Another app's link (obsidian://, mailto:): handed over as it is,
+        // or through the browser when it holds the user's text.
+        if (userText)
+            return openPrivately(target, error);
+        if (!start({"xdg-open", target})) {
+            if (error)
+                *error = tr("%1 could not be started").arg("xdg-open");
+            return false;
+        }
+        return true;
+    }
+    QString page = target;
+    if (userText) {
+        page = redirectPage(target, error);
+        if (page.isEmpty())
+            return false;
+    }
+    QStringList command;
+    if (how == "private")
+        command = {"omarchy-launch-browser", "--private", page};
+    else if (how == "webapp")
+        command = {"omarchy-launch-webapp", page};
+    else if (how.isEmpty() || how == "browser")
+        command = {"omarchy-launch-browser", page};
+    else
+        command = {"uwsm-app", "--", "gtk-launch", QString(how).remove(QRegularExpression(QStringLiteral("\\.desktop$"))), page};
+    if (!start(command)) {
+        if (error)
+            *error = tr("%1 could not be started").arg(command.first());
+        return false;
+    }
+    return true;
+}
+
+Outcome Backend::quicklinkAction(const RootSearch::Candidate &c, const QString &action, const QString &query,
+                                 const QHash<QString, QString> &arguments) {
+    Outcome done;
+    done.close = true;
+    auto howFor = [](const QString &action, const QString &own) {
+        if (action == "open")
+            return own;
+        if (action == "open-private")
+            return QStringLiteral("private");
+        if (action == "open-webapp")
+            return QStringLiteral("webapp");
+        return QStringLiteral("browser");
+    };
+    const bool opening = action == "open" || action == "open-browser" || action == "open-private" || action == "open-webapp";
+
+    // A URL typed into the search: the user's own text.
+    if (c.kind == "url") {
+        if (action == "copy") {
+            copy(c.url);
+            done.hud = tr("Copied to Clipboard");
+            return done;
+        }
+        if (!opening)
+            return failure(tr("Unknown action %1").arg(action));
+        QString error;
+        if (!openTarget(c.url, howFor(action, QString()), true, &error))
+            return failure(tr("The link could not be opened"), error);
+        return done;
+    }
+
+    QuicklinkStore *store = m_sources.quicklinks;
+    const auto found = store ? store->link(c.target) : std::nullopt;
+    if (!found)
+        return failure(tr("The quicklink %1 is gone").arg(c.title));
+    const Quicklinks::Link link = *found;
+    const QString quicklinkId = Quicklinks::Prefix + link.id;
+    if (action == "edit-quicklinks") {
+        if (link.fromConfig) {
+            if (!start({"omarchy-launch-editor", m_sources.quicklinks->path().section('/', 0, -2) + "/config.toml"}))
+                return failure(tr("%1 could not be started").arg("omarchy-launch-editor"));
+            return done;
+        }
+        if (!store->materialize())
+            return failure(tr("The quicklinks could not be saved"), store->problem());
+        if (!start({"omarchy-launch-editor", store->path()}))
+            return failure(tr("%1 could not be started").arg("omarchy-launch-editor"));
+        return done;
+    }
+    if (action == "delete-quicklink" || action == "use-as-fallback" || action == "remove-fallback") {
+        if (link.fromConfig)
+            return failure(tr("%1 is set in config.toml").arg(link.name));
+        const bool ok = action == "delete-quicklink" ? store->remove(link.id) : store->setFallback(link.id, action == "use-as-fallback");
+        if (!ok)
+            return failure(tr("The quicklinks could not be saved"), store->problem());
+        Outcome toast;
+        toast.toast = Toast{false,
+                            action == "delete-quicklink"  ? tr("Quicklink deleted")
+                            : action == "use-as-fallback" ? tr("Used as Fallback")
+                                                          : tr("Removed from Fallbacks"),
+                            {},
+                            {}};
+        return toast;
+    }
+    if (!opening && action != "copy")
+        return failure(tr("Unknown action %1").arg(action));
+
+    // A fallback fills the link's first argument with what was typed.
+    QHash<QString, QString> values = arguments;
+    if (c.kind == "fallback") {
+        const QList<RootSearch::Argument> asked = Placeholders::arguments(link.link);
+        if (!asked.isEmpty())
+            values.insert(asked.first().name, query);
+    }
+    const Placeholders::Expansion check = Placeholders::expand(link.link, values, placeholderEnv(), Placeholders::Use::Link);
+    if (!check.error.isEmpty())
+        return failure(check.error);
+    if (m_sources.frecency)
+        m_sources.frecency->recordVisit(quicklinkId, c.kind == "fallback" ? QString() : query, m_clock());
+    const QString how = howFor(action, link.openWith);
+    const bool copying = action == "copy";
+    QPointer<Backend> self(this);
+    withSelection(link.link, [self, link, values, how, copying](const QString &selection) {
+        if (!self)
+            return;
+        const Placeholders::Expansion e = Placeholders::expand(link.link, values, self->placeholderEnv(selection), Placeholders::Use::Link);
+        if (copying) {
+            self->copy(e.text);
+            return;
+        }
+        QString error;
+        if (!self->openTarget(e.text, how, e.userText, &error))
+            self->hud(tr("The link could not be opened"), true);
+    });
+    if (copying)
+        done.hud = tr("Copied to Clipboard");
+    return done;
+}
+
+Outcome Backend::createQuicklink(const QHash<QString, QString> &arguments) {
+    if (!m_sources.quicklinks)
+        return failure(tr("The quicklinks could not be saved"));
+    Quicklinks::Link link;
+    link.name = arguments.value(QStringLiteral("name")).simplified();
+    link.link = arguments.value(QStringLiteral("link")).trimmed();
+    const QString how = arguments.value(QStringLiteral("openWith"));
+    link.openWith = how == "browser" ? QString() : how;
+    if (link.name.isEmpty())
+        return failure(tr("Fill in “%1” first").arg(tr("Name")));
+    if (link.link.isEmpty())
+        return failure(tr("Fill in “%1” first").arg(tr("Link")));
+    // A bare host is a web link.
+    if (!link.link.contains(QStringLiteral(":")) && !link.link.startsWith('/') && !link.link.startsWith('~'))
+        link.link.prepend(QStringLiteral("https://"));
+    if (!m_sources.quicklinks->add(link))
+        return failure(tr("The quicklinks could not be saved"), m_sources.quicklinks->problem());
+    Outcome done;
+    done.close = true;
+    done.hud = tr("Quicklink saved");
     return done;
 }

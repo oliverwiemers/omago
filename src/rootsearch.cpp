@@ -1,5 +1,7 @@
 #include "rootsearch.h"
 
+#include "quicklinks.h"
+
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QJsonObject>
@@ -278,6 +280,18 @@ QList<RootSearch::Candidate> RootSearch::builtins() {
     // It is Omarchy's colour picker, with the colour handed back as a row.
     color.supersedes = {"omarchy:trigger.capture.color"};
 
+    // A new quicklink's name, link and how it opens, in pills.
+    QList<Argument> linking;
+    linking << Argument{"name", Text::tr("Name"), true};
+    linking << Argument{"link", Text::tr("Link"), true};
+    Argument opening{"openWith", Text::tr("Open With"), false, "dropdown"};
+    opening.options = {{Text::tr("Browser"), "browser"}, {Text::tr("Private Window"), "private"}, {Text::tr("Web App"), "webapp"}};
+    opening.defaultValue = QStringLiteral("browser");
+    linking << opening;
+    command("create-quicklink", Text::tr("Create Quicklink"), "Create Quicklink", Text::tr("Quicklinks"), QStringLiteral(u"\uf0c1"),
+            {"quicklink", "link", "bookmark", "new", "add", "create", "url"})
+        .arguments = linking;
+
     command("search-snippets", Text::tr("Search Snippets"), "Search Snippets", Text::tr("Snippets"), QStringLiteral(u"\uf036"),
             {"snippets", "snippet", "text", "templates", "paste"})
         .view = "snippets";
@@ -546,12 +560,15 @@ QList<RootSearch::Section> RootSearch::rootSections(const QList<Candidate> &cand
             if (c.when != When::Empty)
                 searchable << c;
         const QList<Candidate> results = ranked(searchable, q, options);
+        if (context.link && !filtered)
+            sections << Section{"link", Text::tr("Link"), {*context.link}};
         if (context.calculation && !filtered)
             sections << Section{"calculator", Text::tr("Calculator"), {calculatorCandidate(*context.calculation)}};
         if (!results.isEmpty())
             sections << Section{"results", Text::tr("Results"), results};
-        if (!filtered)
-            sections << Section{"fallback-commands", Text::tr("Use “%1” with…").arg(q), fallbacks(q)};
+        const QList<Candidate> offered = context.fallbacks ? *context.fallbacks : fallbacks(q);
+        if (!filtered && !offered.isEmpty())
+            sections << Section{"fallback-commands", Text::tr("Use “%1” with…").arg(q), offered};
         return sections;
     }
 
@@ -674,8 +691,13 @@ QList<RootSearch::Action> RootSearch::actionsFor(const Candidate &candidate) {
         list << action("open", Text::tr("Run"), "↵", "primary", QStringLiteral(u"\uf04b"));
     else if (kind == "omarchy-menu" || kind == "omarchy-link")
         list << action("open", Text::tr("Open Menu"), "↵", "primary", QStringLiteral(u"\uf054"));
+    else if (kind == "fallback" && !candidate.target.isEmpty())
+        list << Quicklinks::openActions(candidate.provider);
     else if (kind == "fallback")
         list << action("open", candidate.title, "↵", "primary", QStringLiteral(u"\uf002"));
+    else if (kind == "quicklink" || kind == "url")
+        list << Quicklinks::openActions(candidate.provider)
+             << action("copy", Text::tr("Copy Link"), "Ctrl Shift C", "copy", QStringLiteral(u"\uf0c5"));
     else if (kind == "script")
         list << action("open", candidate.scriptMode == "filter" ? Text::tr("Open Command") : Text::tr("Run Script"), "↵",
                        "primary", QStringLiteral(u"\uf04b"));
@@ -687,7 +709,7 @@ QList<RootSearch::Action> RootSearch::actionsFor(const Candidate &candidate) {
 
     if (kind.startsWith("omarchy-"))
         list << action("open-in-omarchy-menu", Text::tr("Open in Omarchy Menu"), "Ctrl ↵", "primary", QStringLiteral(u"\ue900"));
-    if (kind == "fallback")
+    if (kind == "fallback" || kind == "url")
         return list;
 
     if (kind == "app")
@@ -700,6 +722,11 @@ QList<RootSearch::Action> RootSearch::actionsFor(const Candidate &candidate) {
         list << action("show-in-file-manager", Text::tr("Show in File Manager"), "", "copy", QStringLiteral(u"\uf07c"));
     if (kind == "script")
         list << action("edit-script", Text::tr("Edit Script"), "", "copy", QStringLiteral(u"\uf044"));
+    if (kind == "quicklink") {
+        list << action("edit-quicklinks", Text::tr("Edit Quicklinks"), "", "copy", QStringLiteral(u"\uf044"));
+        list << (candidate.fallback ? action("remove-fallback", Text::tr("Remove from Fallbacks"), "", "configure", QStringLiteral(u"\uf00d"))
+                                   : action("use-as-fallback", Text::tr("Use as Fallback"), "", "configure", QStringLiteral(u"\uf002")));
+    }
     if (kind == "snippet") {
         list << action("edit-snippet", Text::tr("Edit Snippet"), "", "copy", QStringLiteral(u"\uf044"));
         list << action("show-in-file-manager", Text::tr("Show in File Manager"), "", "copy", QStringLiteral(u"\uf07c"));
@@ -720,6 +747,8 @@ QList<RootSearch::Action> RootSearch::actionsFor(const Candidate &candidate) {
         list << action("reset-ranking", Text::tr("Reset Ranking"), "", "configure", QStringLiteral(u"\uf0e2"));
     if (kind == "snippet")
         list << action("delete-snippet", Text::tr("Delete Snippet"), "Ctrl D", "delete", QStringLiteral(u"\uf1f8"));
+    if (kind == "quicklink")
+        list << action("delete-quicklink", Text::tr("Delete Quicklink"), "Ctrl D", "delete", QStringLiteral(u"\uf1f8"));
     list << action("disable", Text::tr("Disable Command"), "Alt Shift D", "delete", QStringLiteral(u"\uf05e"));
     return list;
 }
@@ -791,6 +820,9 @@ std::optional<RootSearch::Confirmation> RootSearch::confirmationFor(const QStrin
         return Confirmation{Text::tr("Delete All Entries?"),
                             Text::tr("This removes every unpinned entry from Clipboard History. Pinned entries are kept."),
                             Text::tr("Delete All")};
+    if (action == "delete-quicklink" && id.startsWith(QStringLiteral("quicklink:")))
+        return Confirmation{Text::tr("Delete Quicklink?"), Text::tr("This removes the quicklink from quicklinks.json."),
+                            Text::tr("Delete")};
     if (action == "delete-snippet" && id.startsWith(QStringLiteral("snippet:")))
         return Confirmation{Text::tr("Delete Snippet?"), Text::tr("This deletes the snippet's file."), Text::tr("Delete")};
     // Raycast's System commands ask before they act; Omarchy's scripts don't.

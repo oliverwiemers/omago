@@ -21,6 +21,7 @@
 #include "omarchymenu.h"
 #include "paths.h"
 #include "scriptsource.h"
+#include "quicklinks.h"
 #include "snippets.h"
 #include "terminal.h"
 #include "stores.h"
@@ -63,6 +64,7 @@ struct Desk {
     std::unique_ptr<EmojiStore> emoji;
     std::unique_ptr<ScriptSource> scripts;
     std::unique_ptr<SnippetSource> snippets;
+    std::unique_ptr<QuicklinkStore> quicklinks;
     std::unique_ptr<Backend> backend;
     // Until a test lets go, the keyboard stays with Omago.
     QList<std::function<void()>> released;
@@ -102,9 +104,10 @@ struct Desk {
         emoji = std::make_unique<EmojiStore>(paths.data, Support::emojiKeywords(dir.path()));
         scripts = std::make_unique<ScriptSource>(paths.scripts());
         snippets = std::make_unique<SnippetSource>(paths.snippets());
+        quicklinks = std::make_unique<QuicklinkStore>(paths.config);
         backend = std::make_unique<Backend>(Backend::Sources{apps.get(), menuSource.get(), commands.get(), frecency.get(),
                                                              calculator.get(), rates.get(), windows.get(), themes.get(),
-                                                             clipboard.get(), emoji.get(), scripts.get(), snippets.get()},
+                                                             clipboard.get(), emoji.get(), scripts.get(), snippets.get(), quicklinks.get()},
                                             &platform, hyprland.get(), dir.path() + "/runtime");
         backend->setKeyboardRelease([this](std::function<void()> then) {
             if (holdKeyboard)
@@ -282,6 +285,81 @@ private slots:
         QCOMPARE(call.program, QString("omarchy-launch-browser"));
         QVERIFY(!call.arguments.join(' ').contains("secret"));
         QVERIFY(Support::read(QUrl(call.arguments.value(0)).toLocalFile()).contains("duckduckgo.com/?q=secret%20words"));
+    }
+
+    void quicklinksOpenTheirWayWithWhatWasTypedKeptOutOfArguments() {
+        Desk desk;
+        Quicklinks::Link notes;
+        notes.name = "Docs";
+        notes.link = "https://doc.example/{argument name=\"Topic\"}?lang={argument name=\"Lang\" default=\"en\"}";
+        notes.openWith = "webapp";
+        QVERIFY(desk.quicklinks->add(notes));
+        Quicklinks::Link hey;
+        hey.name = "HEY";
+        hey.link = "https://app.hey.com";
+        desk.quicklinks->add(hey);
+        Quicklinks::Link vault;
+        vault.name = "Vault";
+        vault.link = "obsidian://open?vault=notes";
+        desk.quicklinks->add(vault);
+        QTRY_VERIFY(desk.backend->candidate("quicklink:docs"));
+        QCOMPARE(desk.backend->candidate("quicklink:docs")->arguments.size(), 2);
+        QCOMPARE(desk.backend->actions("quicklink:docs").value(0).title, QString("Open as Web App"));
+
+        // Typed arguments go through a private page, never into arguments.
+        QVERIFY(desk.backend->perform("quicklink:docs", "open", "docs", {{"Topic", "secret topic"}}).close);
+        Support::FakePlatform::Call call = desk.platform.lastStarted();
+        QCOMPARE(call.program, QString("omarchy-launch-webapp"));
+        QVERIFY(!call.arguments.join(' ').contains("secret"));
+        QVERIFY(Support::read(QUrl(call.arguments.value(0)).toLocalFile()).contains("https://doc.example/secret%20topic?lang=en"));
+        // Another way from the panel.
+        desk.backend->perform("quicklink:docs", "open-private", "docs", {{"Topic", "x"}});
+        QCOMPARE(desk.platform.lastStarted().arguments.value(0), QString("--private"));
+
+        // A link with nothing of the user's opens as it is.
+        desk.backend->perform("quicklink:hey", "open", QString());
+        QCOMPARE(desk.platform.lastStarted().arguments, (QStringList{"https://app.hey.com"}));
+        desk.backend->perform("quicklink:vault", "open", QString());
+        QCOMPARE(desk.platform.lastStarted().program, QString("xdg-open"));
+        QCOMPARE(desk.backend->perform("quicklink:hey", "copy", QString()).hud, QString("Copied to Clipboard"));
+        QCOMPARE(runsOf(desk.platform, "wl-copy").value(0), QString("|https://app.hey.com"));
+
+        // Google and DuckDuckGo are the fallbacks until another is chosen.
+        View root;
+        QCOMPARE(desk.backend->sections(root, "tide", "all").constLast().rows.size(), 2);
+        QVERIFY(desk.backend->perform("quicklink:hey", "use-as-fallback", QString()).toast);
+        QTRY_COMPARE(desk.backend->sections(root, "tide", "all").constLast().rows.size(), 3);
+        QVERIFY(desk.backend->perform("quicklink:google", "remove-fallback", QString()).toast);
+        QTRY_COMPARE(desk.backend->sections(root, "tide", "all").constLast().rows.value(0).id, QString("fallback:duckduckgo"));
+
+        // Deleting asks first.
+        QVERIFY(desk.backend->perform("quicklink:vault", "delete-quicklink", QString()).confirm);
+        desk.backend->perform("quicklink:vault", "delete-quicklink", QString(), {}, true);
+        QTRY_VERIFY(!desk.backend->candidate("quicklink:vault"));
+
+        // Create Quicklink: name, link and how it opens, in pills.
+        QCOMPARE(desk.backend->candidate("builtin:create-quicklink")->arguments.value(2).type, QString("dropdown"));
+        QCOMPARE(desk.backend->perform("builtin:create-quicklink", "open", QString(),
+                                       {{"name", "Omarchy"}, {"link", "omarchy.org"}, {"openWith", "private"}})
+                     .hud,
+                 QString("Quicklink saved"));
+        QTRY_VERIFY(desk.backend->candidate("quicklink:omarchy"));
+        QCOMPARE(desk.quicklinks->link("omarchy")->link, QString("https://omarchy.org"));
+        QCOMPARE(desk.quicklinks->link("omarchy")->openWith, QString("private"));
+    }
+
+    void aTypedUrlIsListedFirstAndOpensPrivately() {
+        Desk desk;
+        const QList<RootSearch::Section> sections = desk.backend->sections(View{}, "omarchy.org/manual", "all");
+        QCOMPARE(sections.value(0).id, QString("link"));
+        QCOMPARE(sections.value(0).rows.value(0).id, Quicklinks::UrlId);
+        QCOMPARE(sections.value(0).rows.value(0).url, QString("https://omarchy.org/manual"));
+        QVERIFY(desk.backend->sections(View{}, "README.md", "all").value(0).id != "link");
+        QVERIFY(desk.backend->perform(Quicklinks::UrlId, "open", "omarchy.org/manual").close);
+        const Support::FakePlatform::Call call = desk.platform.lastStarted();
+        QCOMPARE(call.program, QString("omarchy-launch-browser"));
+        QVERIFY(!call.arguments.join(' ').contains("manual"));
+        QVERIFY(Support::read(QUrl(call.arguments.value(0)).toLocalFile()).contains("https://omarchy.org/manual"));
     }
 
     void shuttingDownAsksFirst() {

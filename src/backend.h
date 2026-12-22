@@ -28,6 +28,7 @@ class FrecencyStore;
 class Hyprland;
 class MenuSource;
 class Platform;
+class QuicklinkStore;
 class ScriptSource;
 class SnippetSource;
 class ThemeSource;
@@ -104,6 +105,7 @@ public:
         EmojiStore *emoji = nullptr;
         ScriptSource *scripts = nullptr;
         SnippetSource *snippets = nullptr;
+        QuicklinkStore *quicklinks = nullptr;
     };
 
     Backend(const Sources &sources, Platform *platform, Hyprland *hyprland, const QString &runtimeDirectory,
@@ -279,6 +281,18 @@ private:
     // page that forwards to it, so the text never shows in another
     // program's arguments.
     bool openPrivately(const QString &url, QString *error);
+    // That page, as a file:// URL; empty, with the reason, when it can't be
+    // written.
+    QString redirectPage(const QString &url, QString *error);
+    // Opens a link as `how` says: browser, private, webapp, or an app's
+    // desktop id. `userText` says it holds what the user typed, copied or
+    // selected, which then goes through a redirect page.
+    bool openTarget(const QString &target, const QString &how, bool userText, QString *error);
+    Outcome quicklinkAction(const RootSearch::Candidate &c, const QString &action, const QString &query,
+                            const QHash<QString, QString> &arguments);
+    Outcome createQuicklink(const QHash<QString, QString> &arguments);
+    // The quicklinks offered as fallbacks for `query`.
+    QList<RootSearch::Candidate> fallbackRows(const QString &query) const;
     bool start(const QStringList &command);
 
     Sources m_sources;

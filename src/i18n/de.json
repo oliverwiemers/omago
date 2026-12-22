@@ -22,6 +22,7 @@
   "%1 is already set up": "%1 ist schon eingerichtet",
   "%1 is no longer installed": "%1 ist nicht mehr installiert",
   "%1 is not an image": "%1 ist kein Bild",
+  "%1 is set in config.toml": "%1 steht in config.toml",
   "%1 no longer exists": "%1 gibt es nicht mehr",
   "%1 takes %n arguments": {
     "one": "%1 braucht %n Argument",
@@ -140,6 +141,7 @@
     "other": "British Thermal Units"
   },
   "British Time": "Britische Zeit",
+  "Browser": "Browser",
   "Brussels": "Brüssel",
   "Bytes": {
     "one": "Byte",
@@ -214,6 +216,7 @@
   "Copy Command": "Befehl kopieren",
   "Copy Desktop ID": "Desktop-ID kopieren",
   "Copy Error Message": "Fehlermeldung kopieren",
+  "Copy Link": "Link kopieren",
   "Copy Name": "Namen kopieren",
   "Copy Output": "Ausgabe kopieren",
   "Copy Question and Answer": "Frage und Antwort kopieren",
@@ -227,6 +230,7 @@
   "Copy to Clipboard": "In Zwischenablage kopieren",
   "Copying failed: %1": "Kopieren fehlgeschlagen: %1",
   "Could not be started": "Konnte nicht gestartet werden",
+  "Create Quicklink": "Quicklink erstellen",
   "Create Snippet": "Snippet erstellen",
   "Cubic Centimeters": {
     "one": "Kubikzentimeter",
@@ -282,6 +286,8 @@
   "Delete All Entries": "Alle Einträge löschen",
   "Delete All Entries?": "Alle Einträge löschen?",
   "Delete Entry": "Eintrag löschen",
+  "Delete Quicklink": "Quicklink löschen",
+  "Delete Quicklink?": "Quicklink löschen?",
   "Delete Snippet": "Snippet löschen",
   "Delete Snippet?": "Snippet löschen?",
   "Delete a history entry": "Einen Verlaufseintrag löschen",
@@ -292,6 +298,7 @@
   "Earlier": "Früher",
   "Earlier searches, in an empty search": "Frühere Suchen, bei leerer Suche",
   "Eastern Time": "US-Ostküstenzeit",
+  "Edit Quicklinks": "Quicklinks bearbeiten",
   "Edit Script": "Skript bearbeiten",
   "Edit Snippet": "Snippet bearbeiten",
   "Electronvolts": {
@@ -734,9 +741,12 @@
   "Open File": "Datei öffnen",
   "Open Menu": "Menü öffnen",
   "Open New Window": "Neues Fenster öffnen",
+  "Open With": "Öffnen mit",
   "Open a new window": "Neues Fenster öffnen",
+  "Open as Web App": "Als Web-App öffnen",
   "Open in Browser": "Im Browser öffnen",
   "Open in Omarchy Menu": "Im Omarchy-Menü öffnen",
+  "Open in Private Window": "In privatem Fenster öffnen",
   "Open the link or file": "Den Link oder die Datei öffnen",
   "Open the nth row": "Die n-te Zeile öffnen",
   "Open the original Omarchy menu": "Das originale Omarchy-Menü öffnen",
@@ -817,6 +827,7 @@
   "Prague": "Prag",
   "Preview": "Vorschau",
   "Previous Monitor": "Vorheriger Monitor",
+  "Private Window": "Privates Fenster",
   "Program": "Programm",
   "Psi": {
     "one": "Psi",
@@ -829,6 +840,9 @@
   "Query": "Suchbegriff",
   "Question": "Frage",
   "Quicklink": "Quicklink",
+  "Quicklink deleted": "Quicklink gelöscht",
+  "Quicklink saved": "Quicklink gespeichert",
+  "Quicklinks": "Quicklinks",
   "Radians": {
     "one": "Radiant",
     "other": "Radiant"
@@ -840,8 +854,10 @@
   "Recently Used cleared": "Zuletzt verwendet geleert",
   "Recording is off: history = false under [clipboard] in config.toml.": "Die Aufzeichnung ist aus: history = false unter [clipboard] in config.toml.",
   "Remove Alias": "Alias entfernen",
+  "Remove from Fallbacks": "Aus der Ausweichsuche entfernen",
   "Remove from Favorites": "Aus Favoriten entfernen",
   "Remove from Recently Used": "Aus „Zuletzt verwendet“ entfernen",
+  "Removed from Fallbacks": "Aus der Ausweichsuche entfernt",
   "Removed from Favorites": "Aus Favoriten entfernt",
   "Removed from Recently Used": "Aus „Zuletzt verwendet“ entfernt",
   "Rems": {
@@ -1003,6 +1019,9 @@
   "The exchange rates could not be kept: %1": "Die Wechselkurse konnten nicht gespeichert werden: %1",
   "The file manager could not be opened": "Der Dateimanager konnte nicht geöffnet werden",
   "The image is missing": "Das Bild fehlt",
+  "The link could not be opened": "Der Link konnte nicht geöffnet werden",
+  "The quicklink %1 is gone": "Den Quicklink %1 gibt es nicht mehr",
+  "The quicklinks could not be saved": "Die Quicklinks konnten nicht gespeichert werden",
   "The script %1 is gone": "Das Skript %1 gibt es nicht mehr",
   "The script failed": "Das Skript ist fehlgeschlagen",
   "The script finished": "Das Skript ist fertig",
@@ -1030,6 +1049,7 @@
   "This overview": "Diese Übersicht",
   "This removes every calculation from Calculator History.": "Damit werden alle Rechnungen aus dem Rechnerverlauf entfernt.",
   "This removes every unpinned entry from Clipboard History. Pinned entries are kept.": "Damit werden alle nicht angehefteten Einträge aus dem Zwischenablageverlauf entfernt. Angeheftete bleiben.",
+  "This removes the quicklink from quicklinks.json.": "Damit wird der Quicklink aus quicklinks.json entfernt.",
   "Times copied": "Wie oft kopiert",
   "Title": "Titel",
   "Today": "Heute",
@@ -1087,7 +1107,9 @@
   "Unpin Emoji": "Emoji lösen",
   "Unpin Entry": "Eintrag lösen",
   "Unpinned": "Gelöst",
+  "Use as Fallback": "Als Ausweichsuche verwenden",
   "Use “%1” with…": "„%1“ verwenden mit…",
+  "Used as Fallback": "Wird als Ausweichsuche verwendet",
   "Vienna": "Wien",
   "Volts": {
     "one": "Volt",
@@ -1104,6 +1126,7 @@
     "one": "Watt",
     "other": "Watt"
   },
+  "Web App": "Web-App",
   "Weeks": {
     "one": "Woche",
     "other": "Wochen"

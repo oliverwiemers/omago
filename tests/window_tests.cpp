@@ -26,6 +26,7 @@
 #include "paths.h"
 #include "pick.h"
 #include "scripts.h"
+#include "quicklinks.h"
 #include "snippets.h"
 #include "scriptsource.h"
 #include "shell.h"
@@ -107,6 +108,7 @@ struct Fixture {
     std::unique_ptr<EmojiStore> emoji;
     std::unique_ptr<ScriptSource> scripts;
     std::unique_ptr<SnippetSource> snippets;
+    std::unique_ptr<QuicklinkStore> quicklinks;
     std::unique_ptr<Backend> backend;
     std::unique_ptr<JsonStore> state;
     Launcher launcher;
@@ -151,9 +153,10 @@ struct Fixture {
         emoji = std::make_unique<EmojiStore>(paths.data, Support::emojiKeywords(dir.path()));
         scripts = std::make_unique<ScriptSource>(paths.scripts());
         snippets = std::make_unique<SnippetSource>(paths.snippets());
+        quicklinks = std::make_unique<QuicklinkStore>(paths.config);
         backend = std::make_unique<Backend>(Backend::Sources{apps.get(), menu.get(), commands.get(), frecency.get(),
                                                              calculator.get(), rates.get(), windows.get(), themes.get(),
-                                                             clipboard.get(), emoji.get(), scripts.get(), snippets.get()},
+                                                             clipboard.get(), emoji.get(), scripts.get(), snippets.get(), quicklinks.get()},
                                             &platform, hyprland, dir.path() + "/runtime");
         backend->setProgramPath(files.programs);
         backend->rebuild();
