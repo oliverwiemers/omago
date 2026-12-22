@@ -25,8 +25,13 @@ Phases 0, 1 and 2 are done: the foundation, the root search over your apps and O
 - **52 window layouts and more.** omacast's window commands, ported with its golden table: halves, thirds, quarters, sixths and the rest, with halves that cycle through ½, ⅔ and ⅓ when run again, Restore for each window, and gaps, borders and hyprbars' title bars counted. Omago adds Next and Previous Monitor, Move to Workspace 1–10 (in Omarchy's blocks per monitor), Minimize, Toggle Fullscreen and Always on Top. They show up while you search (`left half`, `maximize`), and `omago run builtin:window-management.leftHalf` runs one from a key binding without showing the window; what goes wrong is said in Omarchy's OSD.
 - **Switch Windows**: every window, most recently used first, with its app's icon and its workspace as Omarchy's bar numbers it. ↵ switches to it (fetching it back if minimized), Ctrl+W closes it, and Ctrl+K moves it to another monitor or workspace or lays it out.
 - **Switch Theme**: Omarchy's themes with a preview of each, opening on the one you use; ↵ applies it through `omarchy-theme-set`. It takes the place of the menu's theme row, and follows a theme set elsewhere.
+- **Clipboard History.** Omago watches the clipboard itself (`wl-paste --watch`, as omacast does) and keeps text, links, colours, files and images with the app they were copied from, in `~/.local/share/omago` (private, `0600`). Pinned entries first, then Today, Yesterday and Earlier; Ctrl+P shows one type, and a pane beside the list shows the text, picture or colour with its details. ↵ pastes into the window you came from (through `wl-copy`'s input, then Shift+Insert, or Ctrl+Shift+V in a terminal), Ctrl+↵ copies, Ctrl+O opens a link or file, Ctrl+Shift+P pins. An image's text or QR code can be copied (`tesseract`, `zbarimg`). Copies from password managers and anything marked with their hint are never kept, and `[clipboard]` takes `history`, `keep` (`P1D` to `P1Y`, or `unlimited`; a week by default) and `ignore_applications`.
+- **Paste as Plain Text and Paste Next.** Paste the clipboard without its formatting, or start Paste Sequentially from Here on an entry and paste the copies after it one by one with Paste Next.
+- **Emoji & Symbols**: Unicode's emoji as a grid, with Pinned and Recently Used first, Omarchy's keywords searched along with the names, a category on Ctrl+P, skin tones, and ↵ to paste.
+- **Pick Color**: `hyprpicker`, then the colour comes back as a search, where the calculator shows it with a swatch.
+- **Coming from omacast**: `omago import omacast` adds its aliases, favourites, disabled commands, what it learned, Calculator and Clipboard History and emoji to Omago's. Nothing Omago has is replaced, and omacast's files are only read.
 - **Your settings as files**: favourites, aliases and disabled commands in `~/.config/omago/commands.json`, read again when you edit it.
-- **A resident daemon and a small client.** `omago` (or `omago toggle`), `show`, `hide`, `daemon`, `quit`, `run <command id>`, `call <method> [json]`, `--version` and `--help`. The client is linked against QtCore only and starts in about 3 ms; it hands the command to the daemon over `$XDG_RUNTIME_DIR/omago.sock`, and starts the daemon if none answers.
+- **A resident daemon and a small client.** `omago` (or `omago toggle`), `show`, `hide`, `daemon`, `quit`, `run <command id>`, `import omacast`, `call <method> [json]`, `--version` and `--help`. `omago toggle clipboard` (or `emoji`, `themes`, `windows`) opens that view from a key binding and hides it again on the second press. The client is linked against QtCore only and starts in about 3 ms; it hands the command to the daemon over `$XDG_RUNTIME_DIR/omago.sock`, and starts the daemon if none answers.
 - **A window that is already there.** The daemon keeps its layer-shell surface (namespace `omago`) mapped while hidden, so a show is one commit: the first frame reaches the compositor under a millisecond after the client starts, on the monitor Hyprland has focused. Keys typed right after the hotkey land in the search field.
 - **The card**: search field, list and a footer with the primary action and `Actions Ctrl K`, following Omarchy's theme, corner radius, text size and language live (English, German and Danish so far, plus Omarchy's own translations of its menu). A compact mode shows only the search field until you type.
 - **Settings** in `~/.config/omago/config.toml`, read again on save; a mistake is shown in the footer with its line.
@@ -56,11 +61,13 @@ end)
 | ↑ ↓, Ctrl+N (emacs) or Ctrl+J/K (vim), Super+J/K | Move |
 | PgUp / PgDn, Ctrl+↑ / Ctrl+↓ | Eight rows, or to the next section |
 | ↑ in an empty search | Earlier searches |
-| Ctrl+P | All, Applications or Commands |
+| Ctrl+P | All, Applications or Commands; one type in Clipboard History, one category in Emoji & Symbols |
+| ← → | Move in the emoji grid |
 | Ctrl+Shift+F, Ctrl+Alt+↑/↓ | Add or remove a favourite, move it |
-| Ctrl+Shift+C, Alt+Shift+D | Copy the desktop id or command, disable the command |
+| Ctrl+Shift+C, Alt+Shift+D | Copy the desktop id or command (an emoji's name), disable the command |
+| Ctrl+O, Ctrl+Shift+P | Open a clipboard link or file; pin or unpin an entry or emoji |
 | Tab | Keep calculating with the calculator's answer |
-| Ctrl+D, Ctrl+Shift+D | Delete a Calculator History entry, or all of them |
+| Ctrl+D, Ctrl+Shift+D | Delete a Calculator or Clipboard History entry, or all of them; forget a recently used emoji, or all |
 | Ctrl+W | Close the window in Switch Windows |
 | Esc, Shift+Esc, Ctrl+[ or Backspace in an empty field | Back one step, back to the start, back one view |
 | Ctrl+= / Ctrl+- / Ctrl+0 | Zoom, remembered |
@@ -85,7 +92,7 @@ omago quit                                # then start `omago daemon` again
 
 ## Credits
 
-Omago is a port of [omacast](https://github.com/typecraft-dev/oma-cast) by typecraft and the omacast contributors (MIT), whose reconstruction of Raycast's behaviour it follows. Its typed matcher is a port of [Flea](https://github.com/thisisgm/flea) (MIT). Raycast, Alfred, Vicinae, tinycast, Walker, Albert and PowerToys inspired features from their public documentation; none of their code is used.
+Omago is a port of [omacast](https://github.com/typecraft-dev/oma-cast) by typecraft and the omacast contributors (MIT), whose reconstruction of Raycast's behaviour it follows. Its typed matcher is a port of [Flea](https://github.com/thisisgm/flea) (MIT). The emoji list is Unicode's (Unicode License v3), as omacast bundles it, and the emoji keywords are Omarchy's, read where Omarchy keeps them. Raycast, Alfred, Vicinae, tinycast, Walker, Albert and PowerToys inspired features from their public documentation; none of their code is used.
 
 ## License
 

@@ -270,7 +270,7 @@ Global shortcuts are plain Hyprland bindings that run the client, for example `o
 
 ## 7. Open questions
 
-1. **Clipboard source.** Omarchy keeps its own clipboard history (`~/.local/state/omarchy/clipboard-history.json`, read by the Tuna version). omacast runs its own `wl-paste --watch`. Decide in Phase 4 after reading how Omarchy records it: reuse Omarchy's if it has images, files, the source app and a way to honour exclusions; otherwise watch the clipboard as omacast does.
+1. ~~**Clipboard source.**~~ Settled in Phase 4: Omago watches the clipboard itself with `wl-paste --watch`, as omacast does. Omarchy's own history (`~/.local/state/omarchy/clipboard-history.json`, kept by its shell's clipboard plugin) holds text and images only: no files or links as such, no source app, capture times only as localized text, and no way to leave out one app's copies. The watcher runs under `setpriv --pdeathsig`, so it ends with the daemon, and it skips anything marked with `x-kde-passwordManagerHint`.
 2. **Theme tokens.** omacast draws with the shell's `menu` colours and font. Check which of them `colors.toml` and `shell.toml` expose, so Omago looks like Omarchy's own menu and not only like its apps.
 3. ~~**Changing keyboard interactivity on a mapped layer surface** through LayerShellQt.~~ Settled in Phase 0: it works. `LayerShellQt::Window::setKeyboardInteractivity` on a mapped surface gives Omago the keyboard 1.4 ms after the request and takes it back on every hide (21 of 21 in `bin/measure-open`). The surface stays mapped; see 3.2 for both ways measured.
 4. **Name of Hyprland's submap dispatch in the Lua API**, and whether the user's existing `ALT + SPACE` binding in `bindings.lua` should move into a file written by `omago setup hyprland`.

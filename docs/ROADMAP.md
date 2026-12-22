@@ -54,13 +54,13 @@ Beyond omacast: the display follows the Omarchy language (group separators, deci
 
 ## Phase 4: Clipboard, emoji and pasting
 
-- [ ] Settle the clipboard source (`docs/SPEC.md` §7.1), then Clipboard History with categories, dedupe, retention, pins, type filter, detail pane, source app, exclusions and the password-manager hint.
-- [ ] Paste into the window behind (stdin to `wl-copy`, then Shift+Insert, or Ctrl+Shift+V for terminals); paste as plain text; paste sequentially.
-- [ ] OCR and QR actions on images (`tesseract`, `zbarimg`).
-- [ ] Emoji & Symbols grid with Pinned, Recently Used, skin tones and Omarchy's keywords; only visible rows decoded.
-- [ ] Colour picker through `hyprpicker`.
-- [ ] `omago toggle clipboard|emoji|themes|windows` for bindings.
-- [ ] `omago import omacast`: aliases, favourites, disabled commands, frecency, calculator and clipboard history.
+- [x] Settle the clipboard source (`docs/SPEC.md` §7.1), then Clipboard History with categories, dedupe, retention, pins, type filter, detail pane, source app, exclusions and the password-manager hint.
+- [x] Paste into the window behind (stdin to `wl-copy`, then Shift+Insert, or Ctrl+Shift+V for terminals); paste as plain text; paste sequentially.
+- [x] OCR and QR actions on images (`tesseract`, `zbarimg`).
+- [x] Emoji & Symbols grid with Pinned, Recently Used, skin tones and Omarchy's keywords; only visible rows decoded.
+- [x] Colour picker through `hyprpicker`.
+- [x] `omago toggle clipboard|emoji|themes|windows` for bindings.
+- [x] `omago import omacast`: aliases, favourites, disabled commands, frecency, calculator and clipboard history, and emoji.
 - [ ] **M2** (ask first): offer to move the `CTRL + ALT` window bindings and the clipboard binding from omacast to Omago.
 
 ## Phase 5: Scripts and the shell
