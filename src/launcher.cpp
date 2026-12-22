@@ -284,6 +284,8 @@ QString Launcher::placeholder() const {
         return tr("Type to filter entries…");
     if (view.kind == "emoji" || view.kind == "snippets")
         return tr("Search by name or keyword…");
+    if (view.kind == "bookmarks")
+        return tr("Search bookmarks…");
     return tr("Search for apps and commands…");
 }
 

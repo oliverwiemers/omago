@@ -3,6 +3,7 @@
 
 #include <QDateTime>
 #include <QDir>
+#include <QFileInfo>
 #include <QFile>
 #include <QGuiApplication>
 #include <QIcon>
@@ -32,6 +33,7 @@
 #include "importer.h"
 #include "clipboardwatcher.h"
 #include "config.h"
+#include "bookmarks.h"
 #include "demo.h"
 #include "hyprland.h"
 #include "icons.h"
@@ -229,8 +231,16 @@ int main(int argc, char *argv[]) {
     Private::makeDirectory(paths.config, paths.snippets());
     SnippetSource snippets(paths.snippets());
     QuicklinkStore quicklinks(paths.config);
+    // The browsers' bookmarks, read from where each keeps them: the
+    // demo's made-up ones from its own folder. Their databases are copied
+    // into Omago's private runtime folder to be read; the icons are kept
+    // in its cache, private too.
+    const QString favicons = paths.cache + "/favicons";
+    Private::makeDirectory(paths.cache, favicons);
+    BookmarkSource bookmarks(demo ? made.home : QDir::homePath(),
+                             demo ? made.configHome : QFileInfo(paths.config).absolutePath(), runtime + "/omago", favicons);
     Backend backend({&apps, &menu, &commands, &frecency, &calculator, &rates, &windows, &themes, &clipboard, &emoji, &scripts,
-                     &snippets, &quicklinks},
+                     &snippets, &quicklinks, &bookmarks},
                     platform, &hyprland, runtime);
     if (demo)
         backend.setProgramPath(made.programs);

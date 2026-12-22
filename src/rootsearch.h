@@ -84,6 +84,7 @@ struct Candidate : Ranker::Candidate {
     QString image = {};         // a theme's preview
     QString scriptMode = {};    // a script command's: silent, compact, fullOutput, inline or filter
     bool fallback = false;      // a quicklink offered below the results
+    QString origin = {};        // a bookmark's browser and profile: "Firefox (Work)"
     // Rows of Omarchy's menu this one stands in for, left out of the list.
     QStringList supersedes = {};
 };
@@ -171,6 +172,11 @@ QList<Section> historySections(const QList<Calculator::HistoryEntry> &history, c
 
 Candidate decorate(const Candidate &candidate, const Context &context);
 bool isEnabled(const Candidate &candidate, const Context &context);
+
+// The rows of one kind in a view of their own (Search Snippets, Search
+// Bookmarks): by title while the query is empty, ranked while searching.
+QList<Section> kindSections(const QList<Candidate> &candidates, const QString &kind, const QString &sectionId,
+                            const QString &query, const Context &context);
 
 // The root list: Favorites, Suggestions, Commands and Applications while the
 // query is empty; Results and the fallbacks while typing.

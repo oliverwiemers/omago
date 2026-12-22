@@ -184,6 +184,7 @@ Config Config::parse(const QByteArray &toml, QStringList *problems, bool *readab
         search.string("sensitivity", &config.sensitivity, {"low", "medium", "high"});
         search.boolean("root_filter", &config.rootFilter);
         search.string("navigation", &config.navigation, {"emacs", "vim"});
+        search.boolean("bookmarks", &config.bookmarks);
         search.done();
     }
     if (const toml::table *table = top.table("calculator")) {

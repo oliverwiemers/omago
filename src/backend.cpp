@@ -28,6 +28,7 @@
 #include "quicklinks.h"
 #include "scriptsource.h"
 #include "snippets.h"
+#include "bookmarks.h"
 #include "stores.h"
 #include "themes.h"
 #include "windowmanager.h"
@@ -107,6 +108,8 @@ Backend::Backend(const Sources &sources, Platform *platform, Hyprland *hyprland,
         connect(m_sources.snippets, &SnippetSource::changed, &m_rebuild, qOverload<>(&QTimer::start));
     if (m_sources.quicklinks)
         connect(m_sources.quicklinks, &QuicklinkStore::changed, &m_rebuild, qOverload<>(&QTimer::start));
+    if (m_sources.bookmarks)
+        connect(m_sources.bookmarks, &BookmarkSource::changed, &m_rebuild, qOverload<>(&QTimer::start));
     m_programPath = qEnvironmentVariable("PATH");
     // Inline scripts are asked again while the window is up, never behind it.
     m_inlineTimer.setInterval(inlineCheckMs);
@@ -130,6 +133,8 @@ void Backend::setConfig(const Config &config) {
         m_sources.clipboard->setRetention(m_config.clipboardKeep);
     if (m_sources.quicklinks)
         m_sources.quicklinks->setConfigLinks(m_config.links);
+    if (m_sources.bookmarks)
+        m_sources.bookmarks->setEnabled(m_config.bookmarks);
     ++m_calculatorRevision;
     emit changed();
 }
@@ -156,9 +161,20 @@ void Backend::rebuild() {
         for (const Snippets::Snippet &snippet : m_sources.snippets->snippets())
             next << Snippets::candidate(snippet, lookup);
     }
-    if (m_sources.quicklinks)
-        for (const Quicklinks::Link &link : m_sources.quicklinks->links())
-            next << Quicklinks::candidate(link);
+    if (m_sources.quicklinks) {
+        QSet<QString> hosts;
+        for (const Quicklinks::Link &link : m_sources.quicklinks->links()) {
+            next << withIcon(Quicklinks::candidate(link));
+            hosts << Bookmarks::hostOf(link.link);
+        }
+        hosts.remove(QString());
+        // Their sites' icons come from the browsers' caches.
+        if (m_sources.bookmarks)
+            m_sources.bookmarks->setExtraHosts(hosts);
+    }
+    if (m_sources.bookmarks && m_sources.bookmarks->enabled())
+        for (const Bookmarks::Bookmark &bookmark : m_sources.bookmarks->bookmarks())
+            next << Bookmarks::candidate(bookmark, m_sources.bookmarks->icon(bookmark.url));
     // Omago's own picker stands in for the menu row it replaces.
     QSet<QString> superseded;
     for (const RootSearch::Candidate &builtin : builtins)
@@ -176,6 +192,9 @@ void Backend::rebuild() {
 void Backend::refresh() {
     if (m_sources.menu)
         m_sources.menu->refresh();
+    // Read again in the background if a browser changed its bookmarks.
+    if (m_sources.bookmarks)
+        m_sources.bookmarks->refresh();
     // Cheap, and Switch Windows then opens on the windows as they are.
     if (m_sources.windows)
         m_sources.windows->refreshClients();
@@ -283,7 +302,9 @@ QList<RootSearch::Section> Backend::sections(const View &view, const QString &qu
     if (view.kind == "pick")
         return m_pick ? m_pick->sections(query) : QList<RootSearch::Section>();
     if (view.kind == "snippets")
-        return Snippets::sections(m_candidates, query, ctx);
+        return RootSearch::kindSections(m_candidates, QStringLiteral("snippet"), QStringLiteral("snippets"), query, ctx);
+    if (view.kind == "bookmarks")
+        return RootSearch::kindSections(m_candidates, QStringLiteral("bookmark"), QStringLiteral("bookmarks"), query, ctx);
     if (view.kind == "script-filter") {
         const Scripts::Command *command = m_sources.scripts ? m_sources.scripts->command(m_filter.path) : nullptr;
         if (!command || view.commandId != m_filter.path)
@@ -344,7 +365,7 @@ QList<RootSearch::Section> Backend::sections(const View &view, const QString &qu
         ctx.fallbacks = &offered;
     std::optional<RootSearch::Candidate> link;
     if (const auto url = Quicklinks::typedUrl(query))
-        link = Quicklinks::urlCandidate(*url, query);
+        link = withIcon(Quicklinks::urlCandidate(*url, query));
     if (link)
         ctx.link = &*link;
     return RootSearch::rootSections(m_candidates, query, ctx);
@@ -402,7 +423,7 @@ std::optional<RootSearch::Candidate> Backend::candidate(const QString &id, const
         return m_pick ? m_pick->candidate(id) : std::nullopt;
     if (id == Quicklinks::UrlId) {
         const auto url = Quicklinks::typedUrl(query);
-        return url ? std::optional(Quicklinks::urlCandidate(*url, query)) : std::nullopt;
+        return url ? std::optional(withIcon(Quicklinks::urlCandidate(*url, query))) : std::nullopt;
     }
     if (id.startsWith(Quicklinks::FallbackPrefix)) {
         const QList<RootSearch::Candidate> rows =
@@ -539,9 +560,13 @@ Outcome Backend::perform(const QString &id, const QString &action, const QString
 
     if (c.kind == "calculator" || c.kind == "calculator-history")
         return calculatorAction(c, action);
-    if (c.kind == "snippet")
+    // Favourites, aliases, ranking and disabling work alike on every row.
+    const bool shared = action.startsWith("favorite-") || action == "set-alias" || action == "remove-alias"
+                        || action == "reset-ranking" || action == "disable";
+    if (c.kind == "snippet" && !shared)
         return snippetAction(c, action, q, arguments);
-    if (c.kind == "quicklink" || c.kind == "url" || (c.kind == "fallback" && !c.target.isEmpty()))
+    if ((c.kind == "quicklink" || c.kind == "url" || c.kind == "bookmark" || (c.kind == "fallback" && !c.target.isEmpty()))
+        && !shared)
         return quicklinkAction(c, action, q, arguments);
     if (id == "builtin:create-quicklink") {
         if (action != "open")
@@ -2148,13 +2173,19 @@ Outcome Backend::saveAsSnippet(const RootSearch::Candidate &c, const QString &na
     return done;
 }
 
+RootSearch::Candidate Backend::withIcon(RootSearch::Candidate c) const {
+    if (c.icon.isEmpty() && m_sources.bookmarks)
+        c.icon = m_sources.bookmarks->icon(c.url);
+    return c;
+}
+
 QList<RootSearch::Candidate> Backend::fallbackRows(const QString &query) const {
     QList<RootSearch::Candidate> rows;
     if (!m_sources.quicklinks)
         return rows;
     const RootSearch::Context ctx = context();
     for (const Quicklinks::Link &link : m_sources.quicklinks->links()) {
-        RootSearch::Candidate row = Quicklinks::fallbackCandidate(link, query);
+        RootSearch::Candidate row = withIcon(Quicklinks::fallbackCandidate(link, query));
         // A link turned off is no fallback either.
         if (link.fallback && RootSearch::isEnabled(Quicklinks::candidate(link), ctx))
             rows << row;
@@ -2234,8 +2265,10 @@ Outcome Backend::quicklinkAction(const RootSearch::Candidate &c, const QString &
     };
     const bool opening = action == "open" || action == "open-browser" || action == "open-private" || action == "open-webapp";
 
-    // A URL typed into the search: the user's own text.
-    if (c.kind == "url") {
+    // A URL typed into the search, or a bookmark: opened as it is, through
+    // a private page, since it may hold what the user would keep to
+    // themselves.
+    if (c.kind == "url" || c.kind == "bookmark") {
         if (action == "copy") {
             copy(c.url);
             done.hud = tr("Copied to Clipboard");
@@ -2243,6 +2276,8 @@ Outcome Backend::quicklinkAction(const RootSearch::Candidate &c, const QString &
         }
         if (!opening)
             return failure(tr("Unknown action %1").arg(action));
+        if (c.kind == "bookmark" && m_sources.frecency)
+            m_sources.frecency->recordVisit(c.id, query, m_clock());
         QString error;
         if (!openTarget(c.url, howFor(action, QString()), true, &error))
             return failure(tr("The link could not be opened"), error);

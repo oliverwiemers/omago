@@ -13,6 +13,8 @@
 
 #include "apps.h"
 #include "backend.h"
+#include "bookmarks.h"
+#include "demo.h"
 #include "clipboardstore.h"
 #include "emojistore.h"
 #include "exchangerates.h"
@@ -65,6 +67,7 @@ struct Desk {
     std::unique_ptr<ScriptSource> scripts;
     std::unique_ptr<SnippetSource> snippets;
     std::unique_ptr<QuicklinkStore> quicklinks;
+    std::unique_ptr<BookmarkSource> bookmarks;
     std::unique_ptr<Backend> backend;
     // Until a test lets go, the keyboard stays with Omago.
     QList<std::function<void()>> released;
@@ -105,9 +108,12 @@ struct Desk {
         scripts = std::make_unique<ScriptSource>(paths.scripts());
         snippets = std::make_unique<SnippetSource>(paths.snippets());
         quicklinks = std::make_unique<QuicklinkStore>(paths.config);
+        bookmarks = std::make_unique<BookmarkSource>(dir.path() + "/home", dir.path() + "/home/.config",
+                                                     dir.path() + "/runtime/omago", paths.cache + "/favicons");
         backend = std::make_unique<Backend>(Backend::Sources{apps.get(), menuSource.get(), commands.get(), frecency.get(),
                                                              calculator.get(), rates.get(), windows.get(), themes.get(),
-                                                             clipboard.get(), emoji.get(), scripts.get(), snippets.get(), quicklinks.get()},
+                                                             clipboard.get(), emoji.get(), scripts.get(), snippets.get(), quicklinks.get(),
+                                                             bookmarks.get()},
                                             &platform, hyprland.get(), dir.path() + "/runtime");
         backend->setKeyboardRelease([this](std::function<void()> then) {
             if (holdKeyboard)
@@ -346,6 +352,68 @@ private slots:
         QTRY_VERIFY(desk.backend->candidate("quicklink:omarchy"));
         QCOMPARE(desk.quicklinks->link("omarchy")->link, QString("https://omarchy.org"));
         QCOMPARE(desk.quicklinks->link("omarchy")->openWith, QString("private"));
+    }
+
+    void bookmarksAreFoundAndOpenThroughAPrivatePage() {
+        Desk desk;
+        Demo::writeChromium(desk.dir.path() + "/home/.config/chromium/Default",
+                            {{"Team Calendar", "https://calendar.example.org/team?token=s3cret", {"Work"},
+                              Demo::siteIcon(Qt::blue)},
+                             {"GitHub Home", "https://github.com/", {}, Demo::siteIcon(Qt::black)}});
+        desk.backend->refresh();
+        desk.bookmarks->wait();
+        desk.backend->rebuild();
+
+        // In the root search while typing, below what matches as well.
+        const QList<RootSearch::Section> found = desk.backend->sections(View{}, "team calendar", "all");
+        const RootSearch::Candidate row = found.value(0).rows.value(0);
+        QCOMPARE(row.kind, QString("bookmark"));
+        QCOMPARE(row.title, QString("Team Calendar"));
+        QCOMPARE(row.icon, desk.paths.cache + "/favicons/calendar.example.org.png");
+        QVERIFY(desk.backend->sections(View{}, QString(), "all").size() > 0);
+        for (const RootSearch::Section &section : desk.backend->sections(View{}, QString(), "all"))
+            for (const RootSearch::Candidate &c : section.rows)
+                QVERIFY(c.kind != "bookmark");
+        // A quicklink to a site the browser keeps an icon for shows it.
+        QCOMPARE(desk.backend->candidate("quicklink:github")->icon, desk.paths.cache + "/favicons/github.com.png");
+
+        // Search Bookmarks lists them all, by title.
+        View view;
+        view.kind = "bookmarks";
+        const QList<RootSearch::Section> listed = desk.backend->sections(view, QString(), "all");
+        QCOMPARE(listed.value(0).rows.size(), 2);
+        QCOMPARE(listed.value(0).rows.value(0).title, QString("GitHub Home"));
+
+        // Its link may hold what only the user should see: it reaches the
+        // browser through a private page, never in its arguments.
+        QVERIFY(desk.backend->perform(row.id, "open", "team calendar").close);
+        const Support::FakePlatform::Call call = desk.platform.lastStarted();
+        QCOMPARE(call.program, QString("omarchy-launch-browser"));
+        QVERIFY(!call.arguments.join(' ').contains("s3cret"));
+        QVERIFY(Support::read(QUrl(call.arguments.value(0)).toLocalFile()).contains("token=s3cret"));
+        QCOMPARE(desk.platform.lastStarted().program, QString("omarchy-launch-browser"));
+        desk.backend->perform(row.id, "open-private", QString());
+        QCOMPARE(desk.platform.lastStarted().arguments.value(0), QString("--private"));
+        // Opened, it ranks higher next time.
+        QVERIFY(desk.backend->candidate(row.id)->frecency > 1);
+
+        // Turned off in config.toml, they are gone.
+        Config config;
+        config.bookmarks = false;
+        desk.backend->setConfig(config);
+        desk.bookmarks->wait();
+        desk.backend->rebuild();
+        QVERIFY(!desk.backend->candidate(row.id));
+    }
+
+    void favoritesAndAliasesWorkOnSnippetsAndQuicklinksToo() {
+        Desk desk;
+        QCOMPARE(desk.backend->perform("quicklink:github", "favorite-add", QString()).toast->title,
+                 QString("Added to Favorites"));
+        QCOMPARE(desk.commands->settings("quicklink:github").favoriteOrder, std::optional<int>(0));
+        QVERIFY(desk.backend->perform("quicklink:github", "set-alias", QString()).push);
+        QCOMPARE(desk.backend->perform("quicklink:github", "disable", QString()).toast->title, QString("GitHub disabled"));
+        QVERIFY(!desk.commands->settings("quicklink:github").enabled);
     }
 
     void aTypedUrlIsListedFirstAndOpensPrivately() {

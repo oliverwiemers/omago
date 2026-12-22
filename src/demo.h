@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QByteArray>
+#include <QColor>
 #include <QList>
 #include <QString>
 #include <QStringList>
@@ -25,7 +26,27 @@ struct Files {
     QString workspaces = {}; // Omarchy's monitor blocks
     QString themeName = {};  // Omarchy's current theme.name
     QString programs = {};   // a $PATH of made-up programs, for `>`
+    QString home = {};       // where the made-up browsers keep their profiles
+    QString configHome = {};
 };
+
+// A made-up browser profile's bookmark, and the site's icon as the browser
+// keeps it.
+struct Site {
+    QString title;
+    QString url;
+    QStringList folders = {}; // outermost first, below the bookmarks bar
+    QByteArray icon = {};     // PNG; none when empty
+    int iconWidth = 32;
+    bool bookmarked = true; // false: only the icon is kept, as for a visited site
+};
+// Writes a Chromium profile's Bookmarks and Favicons into `profile`.
+void writeChromium(const QString &profile, const QList<Site> &sites);
+// Writes a Firefox profile's places.sqlite and favicons.sqlite into
+// `profile`, with a tag that is no bookmark.
+void writeFirefox(const QString &profile, const QList<Site> &sites);
+// A made-up site icon: a rounded square in `color`.
+QByteArray siteIcon(const QColor &color, int size = 32);
 
 // Writes the made-up desktop under `root`: a dozen apps as desktop entries,
 // a small Omarchy menu, themes with previews drawn from their colours, and

@@ -9,7 +9,7 @@ if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
 endif()
 
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Network Qml Quick QuickControls2 DBus Test WaylandClient)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Network Qml Quick QuickControls2 DBus Sql Test WaylandClient)
 # Hyprland's focus grab, which tells the launcher of a click on another
 # monitor, is a protocol of its own; its XML is kept in protocols/. It is
 # given the window's wl_surface, which Qt hands out only through a private
@@ -49,7 +49,7 @@ list(REMOVE_ITEM omago_sources
 add_library(omago_core STATIC ${omago_sources})
 target_include_directories(omago_core PUBLIC src)
 target_link_libraries(omago_core PUBLIC
-  omago_client Qt6::Core Qt6::Gui Qt6::Network Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::DBus
+  omago_client Qt6::Core Qt6::Gui Qt6::Network Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::DBus Qt6::Sql
   LayerShellQt::Interface)
 target_link_libraries(omago_core PRIVATE tomlplusplus::tomlplusplus Qt6::WaylandClient Qt6::GuiPrivate)
 qt6_generate_wayland_protocol_client_sources(omago_core PRIVATE_CODE

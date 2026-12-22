@@ -118,36 +118,6 @@ RootSearch::Candidate Snippets::candidate(const Snippet &snippet, const Placehol
     return c;
 }
 
-QList<RootSearch::Section> Snippets::sections(const QList<RootSearch::Candidate> &candidates, const QString &query,
-                                              const RootSearch::Context &context) {
-    QList<RootSearch::Candidate> rows;
-    for (const RootSearch::Candidate &c : candidates)
-        if (c.kind == "snippet" && RootSearch::isEnabled(c, context))
-            rows << RootSearch::decorate(c, context);
-    if (rows.isEmpty())
-        return {};
-    if (query.trimmed().isEmpty()) {
-        std::sort(rows.begin(), rows.end(), [](const RootSearch::Candidate &a, const RootSearch::Candidate &b) {
-            const int order = QString::localeAwareCompare(a.title, b.title);
-            return order != 0 ? order < 0 : a.id < b.id;
-        });
-        return {RootSearch::Section{QStringLiteral("snippets"), QString(), rows}};
-    }
-    QList<Ranker::Candidate> ranked;
-    for (const RootSearch::Candidate &c : rows)
-        ranked << c;
-    QList<RootSearch::Candidate> found;
-    for (const Ranker::Record &record : Ranker::rank(ranked, query))
-        for (const RootSearch::Candidate &c : std::as_const(rows))
-            if (c.id == record.candidate->id) {
-                found << c;
-                break;
-            }
-    if (found.isEmpty())
-        return {};
-    return {RootSearch::Section{QStringLiteral("snippets"), QString(), found}};
-}
-
 ClipboardHistory::Detail Snippets::detail(const Snippet &snippet) {
     ClipboardHistory::Detail detail;
     detail.category = QStringLiteral("text");

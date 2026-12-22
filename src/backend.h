@@ -19,6 +19,7 @@
 #include "terminal.h"
 
 class AppSource;
+class BookmarkSource;
 class CalculatorStore;
 class ClipboardStore;
 class CommandStore;
@@ -106,6 +107,7 @@ public:
         ScriptSource *scripts = nullptr;
         SnippetSource *snippets = nullptr;
         QuicklinkStore *quicklinks = nullptr;
+        BookmarkSource *bookmarks = nullptr;
     };
 
     Backend(const Sources &sources, Platform *platform, Hyprland *hyprland, const QString &runtimeDirectory,
@@ -293,6 +295,8 @@ private:
     Outcome createQuicklink(const QHash<QString, QString> &arguments);
     // The quicklinks offered as fallbacks for `query`.
     QList<RootSearch::Candidate> fallbackRows(const QString &query) const;
+    // A link's row with its site's icon from the browsers, unless it names one.
+    RootSearch::Candidate withIcon(RootSearch::Candidate c) const;
     bool start(const QStringList &command);
 
     Sources m_sources;

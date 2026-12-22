@@ -15,7 +15,11 @@
 #include <QJsonObject>
 #include <QRegularExpression>
 #include <QSaveFile>
+#include <QSqlDatabase>
+#include <QSqlError>
+#include <QSqlQuery>
 #include <QTimer>
+#include <QUrl>
 
 #include "calculator.h"
 #include "clipboardstore.h"
@@ -289,7 +293,191 @@ bool write(const QString &path, const QByteArray &contents) {
     return file.open(QIODevice::WriteOnly) && file.write(contents) == contents.size() && file.commit();
 }
 
+// Runs statements against a new SQLite file, each with its values bound in
+// order.
+class Sqlite {
+public:
+    explicit Sqlite(const QString &path) : m_name("omago-demo-" + QString::number(++s_count)) {
+        QFile::remove(path);
+        QSqlDatabase db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), m_name);
+        db.setDatabaseName(path);
+        if (!db.open())
+            qWarning("omago: demo database %s: %s", qPrintable(path), qPrintable(db.lastError().text()));
+    }
+    ~Sqlite() {
+        QSqlDatabase::database(m_name, false).close();
+        QSqlDatabase::removeDatabase(m_name);
+    }
+    Sqlite(const Sqlite &) = delete;
+    Sqlite &operator=(const Sqlite &) = delete;
+
+    qint64 run(const QString &sql, const QVariantList &values = {}) {
+        QSqlQuery query(QSqlDatabase::database(m_name, false));
+        query.prepare(sql);
+        for (int i = 0; i < values.size(); ++i)
+            query.bindValue(i, values[i]);
+        if (!query.exec())
+            qWarning("omago: demo database: %s", qPrintable(query.lastError().text()));
+        return query.lastInsertId().toLongLong();
+    }
+
+private:
+    static inline int s_count = 0;
+    QString m_name;
+};
+
+QString origin(const QString &url) {
+    const QUrl parsed(url);
+    return parsed.scheme() + "://" + parsed.host();
+}
+
 } // namespace
+
+QByteArray Demo::siteIcon(const QColor &color, int size) {
+    QImage image(size, size, QImage::Format_ARGB32_Premultiplied);
+    image.fill(Qt::transparent);
+    {
+        QPainter painter(&image);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(color);
+        painter.drawRoundedRect(QRectF(0, 0, size, size), size / 5.0, size / 5.0);
+        painter.setBrush(QColor(255, 255, 255, 220));
+        painter.drawEllipse(QRectF(size * 0.3, size * 0.3, size * 0.4, size * 0.4));
+    }
+    QByteArray png;
+    QBuffer buffer(&png);
+    buffer.open(QIODevice::WriteOnly);
+    image.save(&buffer, "PNG");
+    return png;
+}
+
+void Demo::writeChromium(const QString &profile, const QList<Site> &sites) {
+    QDir().mkpath(profile);
+    // Folders as Chromium nests them, under the bookmarks bar.
+    int id = 10;
+    QJsonObject bar{{"children", QJsonArray()}, {"name", "Bookmarks bar"}, {"type", "folder"}, {"id", "1"},
+                    {"guid", "0bc5d13f-2cba-5d74-951f-3f233fe6c908"}};
+    std::function<void(QJsonObject &, const QStringList &, const QJsonObject &)> place =
+        [&](QJsonObject &folder, const QStringList &path, const QJsonObject &node) {
+            QJsonArray children = folder.value("children").toArray();
+            if (path.isEmpty()) {
+                children << node;
+            } else {
+                qsizetype at = -1;
+                for (qsizetype i = 0; i < children.size(); ++i)
+                    if (children[i].toObject().value("type") == "folder" && children[i].toObject().value("name") == path.first())
+                        at = i;
+                QJsonObject sub = at >= 0 ? children[at].toObject()
+                                          : QJsonObject{{"children", QJsonArray()}, {"name", path.first()}, {"type", "folder"},
+                                                        {"id", QString::number(++id)}};
+                place(sub, path.mid(1), node);
+                if (at >= 0)
+                    children[at] = sub;
+                else
+                    children << sub;
+            }
+            folder.insert("children", children);
+        };
+    for (const Site &site : sites) {
+        if (!site.bookmarked)
+            continue;
+        ++id;
+        place(bar, site.folders,
+              QJsonObject{{"type", "url"}, {"name", site.title}, {"url", site.url}, {"id", QString::number(id)},
+                          {"guid", QStringLiteral("00000000-0000-4000-8000-%1").arg(id, 12, 10, QChar('0'))}});
+    }
+    const QJsonObject roots{{"bookmark_bar", bar},
+                            {"other", QJsonObject{{"children", QJsonArray()}, {"name", "Other bookmarks"}, {"type", "folder"}}},
+                            {"synced", QJsonObject{{"children", QJsonArray()}, {"name", "Mobile bookmarks"}, {"type", "folder"}}}};
+    write(profile + "/Bookmarks", QJsonDocument(QJsonObject{{"roots", roots}, {"version", 1}}).toJson());
+
+    Sqlite db(profile + "/Favicons");
+    db.run("CREATE TABLE favicons(id INTEGER PRIMARY KEY, url LONGVARCHAR NOT NULL, icon_type INTEGER DEFAULT 1)");
+    db.run("CREATE TABLE icon_mapping(id INTEGER PRIMARY KEY, page_url LONGVARCHAR NOT NULL, icon_id INTEGER, "
+           "page_url_type INTEGER DEFAULT 0)");
+    db.run("CREATE TABLE favicon_bitmaps(id INTEGER PRIMARY KEY, icon_id INTEGER NOT NULL, last_updated INTEGER DEFAULT 0, "
+           "image_data BLOB, width INTEGER DEFAULT 0, height INTEGER DEFAULT 0, last_requested INTEGER DEFAULT 0)");
+    for (const Site &site : sites) {
+        if (site.icon.isEmpty())
+            continue;
+        const qint64 icon = db.run("INSERT INTO favicons(url) VALUES (?)", {origin(site.url) + "/favicon.ico"});
+        db.run("INSERT INTO icon_mapping(page_url, icon_id) VALUES (?, ?)", {site.url, icon});
+        db.run("INSERT INTO favicon_bitmaps(icon_id, image_data, width, height) VALUES (?, ?, ?, ?)",
+               {icon, site.icon, site.iconWidth, site.iconWidth});
+    }
+}
+
+void Demo::writeFirefox(const QString &profile, const QList<Site> &sites) {
+    QDir().mkpath(profile);
+    {
+        Sqlite db(profile + "/places.sqlite");
+        db.run("CREATE TABLE moz_places(id INTEGER PRIMARY KEY, url LONGVARCHAR, title LONGVARCHAR, rev_host LONGVARCHAR, "
+               "visit_count INTEGER DEFAULT 0, guid TEXT)");
+        db.run("CREATE TABLE moz_bookmarks(id INTEGER PRIMARY KEY, type INTEGER, fk INTEGER DEFAULT NULL, parent INTEGER, "
+               "position INTEGER, title LONGVARCHAR, keyword_id INTEGER, folder_type TEXT, dateAdded INTEGER, "
+               "lastModified INTEGER, guid TEXT)");
+        // Firefox's own folders, as every profile has them.
+        const struct {
+            int id;
+            int parent;
+            const char *title;
+            const char *guid;
+        } roots[] = {{1, 0, "", "root________"},      {2, 1, "menu", "menu________"},   {3, 1, "toolbar", "toolbar_____"},
+                     {4, 1, "tags", "tags________"},  {5, 1, "unfiled", "unfiled_____"}, {6, 1, "mobile", "mobile______"}};
+        for (const auto &root : roots)
+            db.run("INSERT INTO moz_bookmarks(id, type, parent, position, title, guid) VALUES (?, 2, ?, 0, ?, ?)",
+                   {root.id, root.parent, QString::fromLatin1(root.title), QString::fromLatin1(root.guid)});
+        QHash<QString, qint64> folders;
+        int position = 0;
+        int guid = 0;
+        auto folderFor = [&](const QStringList &path) {
+            qint64 parent = 3;
+            QString key;
+            for (const QString &name : path) {
+                key += "/" + name;
+                if (!folders.contains(key))
+                    folders.insert(key, db.run("INSERT INTO moz_bookmarks(type, parent, position, title, guid) "
+                                               "VALUES (2, ?, ?, ?, ?)",
+                                               {parent, position++, name, QStringLiteral("folder%1____").arg(++guid, 2, 10, QChar('0'))}));
+                parent = folders.value(key);
+            }
+            return parent;
+        };
+        qint64 lastPlace = 0;
+        for (const Site &site : sites) {
+            if (!site.bookmarked)
+                continue;
+            lastPlace = db.run("INSERT INTO moz_places(url, title) VALUES (?, ?)", {site.url, site.title});
+            db.run("INSERT INTO moz_bookmarks(type, fk, parent, position, title, guid) VALUES (1, ?, ?, ?, ?, ?)",
+                   {lastPlace, folderFor(site.folders), position++, site.title,
+                    QStringLiteral("bookmark%1__").arg(++guid, 2, 10, QChar('0'))});
+        }
+        // A tag on the last one: an entry under the tags folder, which is
+        // no bookmark of its own.
+        if (lastPlace) {
+            const qint64 tag = db.run("INSERT INTO moz_bookmarks(type, parent, position, title, guid) VALUES (2, 4, 0, ?, ?)",
+                                      {QStringLiteral("reading"), QStringLiteral("tagfolder___")});
+            db.run("INSERT INTO moz_bookmarks(type, fk, parent, position, title, guid) VALUES (1, ?, ?, 0, NULL, ?)",
+                   {lastPlace, tag, QStringLiteral("tagentry____")});
+        }
+    }
+    Sqlite icons(profile + "/favicons.sqlite");
+    icons.run("CREATE TABLE moz_icons(id INTEGER PRIMARY KEY, icon_url TEXT NOT NULL, fixed_icon_url_hash INTEGER NOT NULL, "
+              "width INTEGER NOT NULL DEFAULT 0, root INTEGER NOT NULL DEFAULT 0, color INTEGER, "
+              "expire_ms INTEGER NOT NULL DEFAULT 0, flags INTEGER NOT NULL DEFAULT 0, data BLOB)");
+    icons.run("CREATE TABLE moz_pages_w_icons(id INTEGER PRIMARY KEY, page_url TEXT NOT NULL, page_url_hash INTEGER NOT NULL)");
+    icons.run("CREATE TABLE moz_icons_to_pages(page_id INTEGER NOT NULL, icon_id INTEGER NOT NULL, "
+              "expire_ms INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (page_id, icon_id))");
+    for (const Site &site : sites) {
+        if (site.icon.isEmpty())
+            continue;
+        const qint64 icon = icons.run("INSERT INTO moz_icons(icon_url, fixed_icon_url_hash, width, data) VALUES (?, 0, ?, ?)",
+                                      {origin(site.url) + "/favicon.ico", site.iconWidth, site.icon});
+        const qint64 page = icons.run("INSERT INTO moz_pages_w_icons(page_url, page_url_hash) VALUES (?, 0)", {site.url});
+        icons.run("INSERT INTO moz_icons_to_pages(page_id, icon_id) VALUES (?, ?)", {page, icon});
+    }
+}
 
 Demo::Files Demo::populate(const QString &root, const Paths &paths) {
     Files files;
@@ -338,6 +526,26 @@ Demo::Files Demo::populate(const QString &root, const Paths &paths) {
     };
     for (const auto &snippet : snippets)
         write(paths.snippets() + "/" + snippet.file, QByteArray(snippet.text));
+
+    // Two made-up browsers' bookmarks and the icons they keep, Hyprland's
+    // wiki in both; and icons for a few quicklinks' sites, visited but not
+    // bookmarked.
+    files.home = root + "/home";
+    files.configHome = files.home + "/.config";
+    writeChromium(files.configHome + "/chromium/Default",
+                  {{"Omarchy Manual", "https://learn.omacom.io/2/the-omarchy-manual", {}, siteIcon(QColor("#1f1f28"))},
+                   {"Hyprland Wiki", "https://wiki.hypr.land/", {}, siteIcon(QColor("#29a4bd"))},
+                   {"Project Board", "https://board.example.com/omago", {"Work"}, siteIcon(QColor("#e0a33a"))},
+                   {"Team Calendar", "https://calendar.example.org/team", {"Work"}, siteIcon(QColor("#5b8def"))},
+                   {"Sourdough Bread", "https://recipes.example.net/sourdough", {"Recipes"}, siteIcon(QColor("#b5654a"))},
+                   {"Qt on GitHub", "https://github.com/qt", {"Work", "Code"}, siteIcon(QColor("#24292f"))},
+                   {"Wikipedia", "https://en.wikipedia.org/", {}, siteIcon(QColor("#636466")), 32, false},
+                   {"DuckDuckGo", "https://duckduckgo.com/", {}, siteIcon(QColor("#de5833")), 32, false}});
+    writeFirefox(files.home + "/.mozilla/firefox/demo1234.default-release",
+                 {{"Arch Linux News", "https://archlinux.org/news/", {}, siteIcon(QColor("#1793d1"))},
+                  {"Hyprland Wiki", "https://wiki.hypr.land/", {}, siteIcon(QColor("#29a4bd"))},
+                  {"Qt 6 Documentation", "https://doc.qt.io/qt-6/", {"Reading"}, siteIcon(QColor("#41cd52"))},
+                  {"The Rust Book", "https://doc.rust-lang.org/book/", {"Reading"}}});
 
     // Omarchy's state: a block of workspaces for each monitor, and the
     // theme in use.

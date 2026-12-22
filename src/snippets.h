@@ -43,9 +43,6 @@ QString serialize(const Snippet &snippet);
 QString fileNameFor(const QString &name, const QString &directory);
 
 RootSearch::Candidate candidate(const Snippet &snippet, const Placeholders::SnippetLookup &lookup = {});
-// Search Snippets: every snippet by name, or ranked by the query.
-QList<RootSearch::Section> sections(const QList<RootSearch::Candidate> &candidates, const QString &query,
-                                    const RootSearch::Context &context);
 // What the detail pane shows: the text as written, and where it lives.
 ClipboardHistory::Detail detail(const Snippet &snippet);
 

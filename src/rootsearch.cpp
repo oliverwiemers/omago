@@ -291,6 +291,9 @@ QList<RootSearch::Candidate> RootSearch::builtins() {
     command("create-quicklink", Text::tr("Create Quicklink"), "Create Quicklink", Text::tr("Quicklinks"), QStringLiteral(u"\uf0c1"),
             {"quicklink", "link", "bookmark", "new", "add", "create", "url"})
         .arguments = linking;
+    command("search-bookmarks", Text::tr("Search Bookmarks"), "Search Bookmarks", Text::tr("Bookmarks"),
+            QStringLiteral(u"\uf02e"), {"bookmarks", "bookmark", "browser", "favorites", "links", "web"})
+        .view = "bookmarks";
 
     command("search-snippets", Text::tr("Search Snippets"), "Search Snippets", Text::tr("Snippets"), QStringLiteral(u"\uf036"),
             {"snippets", "snippet", "text", "templates", "paste"})
@@ -447,6 +450,29 @@ QList<RootSearch::Section> RootSearch::themeSections(const QList<Themes::Theme> 
     if (rows.isEmpty())
         return {};
     return {Section{"themes", QString(), rows}};
+}
+
+QList<RootSearch::Section> RootSearch::kindSections(const QList<Candidate> &candidates, const QString &kind,
+                                                    const QString &sectionId, const QString &query,
+                                                    const Context &context) {
+    QList<Candidate> rows;
+    for (const Candidate &c : candidates)
+        if (c.kind == kind && isEnabled(c, context))
+            rows << decorate(c, context);
+    if (query.trimmed().isEmpty()) {
+        std::sort(rows.begin(), rows.end(), [](const Candidate &a, const Candidate &b) {
+            const int order = QString::localeAwareCompare(a.title, b.title);
+            return order != 0 ? order < 0 : a.id < b.id;
+        });
+    } else {
+        Ranker::Options options;
+        options.sensitivity = context.sensitivity;
+        options.nowMs = context.nowMs;
+        rows = ranked(rows, query, options);
+    }
+    if (rows.isEmpty())
+        return {};
+    return {Section{sectionId, QString(), rows}};
 }
 
 QList<RootSearch::Candidate> RootSearch::fallbacks(const QString &query) {
@@ -695,7 +721,7 @@ QList<RootSearch::Action> RootSearch::actionsFor(const Candidate &candidate) {
         list << Quicklinks::openActions(candidate.provider);
     else if (kind == "fallback")
         list << action("open", candidate.title, "↵", "primary", QStringLiteral(u"\uf002"));
-    else if (kind == "quicklink" || kind == "url")
+    else if (kind == "quicklink" || kind == "url" || kind == "bookmark")
         list << Quicklinks::openActions(candidate.provider)
              << action("copy", Text::tr("Copy Link"), "Ctrl Shift C", "copy", QStringLiteral(u"\uf0c5"));
     else if (kind == "script")
@@ -873,6 +899,10 @@ QList<QPair<QString, QString>> RootSearch::aboutFor(const Candidate &c, qint64 n
     add(Text::tr("Type"), c.typeLabel);
     if (c.kind != "fallback")
         add(Text::tr("Location"), c.subtitle);
+    if (c.kind == "bookmark") {
+        add(Text::tr("Browser"), c.origin);
+        add(Text::tr("Folder"), c.detail);
+    }
     add(Text::tr("ID"), c.id);
     if (c.kind == "app" || c.kind == "app-action")
         add(Text::tr("Desktop Entry"), c.appId + ".desktop");

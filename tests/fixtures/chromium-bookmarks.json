@@ -1,0 +1,22 @@
+{
+  "roots": {
+    "bookmark_bar": {"type": "folder", "name": "Bookmarks bar", "children": [
+      {"type": "url", "name": "Manual", "url": "https://learn.example.org/manual", "id": "5", "guid": "g-manual"},
+      {"type": "url", "name": "Bookmarklet", "url": "javascript:alert(1)", "id": "6", "guid": "g-js"},
+      {"type": "url", "name": "Settings", "url": "chrome://settings", "id": "7", "guid": "g-settings"},
+      {"type": "folder", "name": "Work", "children": [
+        {"type": "url", "name": "Board", "url": "https://board.example.com/", "id": "9", "guid": "g-board"},
+        {"type": "folder", "name": "Code", "children": [
+          {"type": "url", "name": "  Repo  ", "url": "https://git.example.com/repo", "id": "11"}
+        ]}
+      ]}
+    ]},
+    "other": {"type": "folder", "name": "Other bookmarks", "children": [
+      {"type": "url", "name": "", "url": "http://plain.example.net/a", "id": "12", "guid": "g-plain"}
+    ]},
+    "synced": {"type": "folder", "name": "Mobile bookmarks", "children": [
+      {"type": "url", "name": "Phone", "url": "https://phone.example.org/", "id": "13", "guid": "g-phone"}
+    ]}
+  },
+  "version": 1
+}

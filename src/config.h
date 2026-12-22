@@ -30,6 +30,7 @@ struct Config {
     QString sensitivity = "medium"; // "low", "medium" or "high"
     bool rootFilter = true;         // the All / Applications / Commands filter on Ctrl+P
     QString navigation = "emacs";   // "emacs" (Ctrl+N/P) or "vim" (Ctrl+J/K)
+    bool bookmarks = true;          // the browsers' bookmarks in the search
 
     // [calculator]
     bool exchangeRates = true; // fetch the ECB's rates when a conversion is typed

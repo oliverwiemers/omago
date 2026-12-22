@@ -13,6 +13,7 @@
 
 #include "apps.h"
 #include "backend.h"
+#include "bookmarks.h"
 #include "clipboardstore.h"
 #include "emojistore.h"
 #include "demo.h"
@@ -109,6 +110,7 @@ struct Fixture {
     std::unique_ptr<ScriptSource> scripts;
     std::unique_ptr<SnippetSource> snippets;
     std::unique_ptr<QuicklinkStore> quicklinks;
+    std::unique_ptr<BookmarkSource> bookmarks;
     std::unique_ptr<Backend> backend;
     std::unique_ptr<JsonStore> state;
     Launcher launcher;
@@ -154,11 +156,16 @@ struct Fixture {
         scripts = std::make_unique<ScriptSource>(paths.scripts());
         snippets = std::make_unique<SnippetSource>(paths.snippets());
         quicklinks = std::make_unique<QuicklinkStore>(paths.config);
+        bookmarks = std::make_unique<BookmarkSource>(files.home, files.configHome, dir.path() + "/runtime/omago",
+                                                     paths.cache + "/favicons");
         backend = std::make_unique<Backend>(Backend::Sources{apps.get(), menu.get(), commands.get(), frecency.get(),
                                                              calculator.get(), rates.get(), windows.get(), themes.get(),
-                                                             clipboard.get(), emoji.get(), scripts.get(), snippets.get(), quicklinks.get()},
+                                                             clipboard.get(), emoji.get(), scripts.get(), snippets.get(), quicklinks.get(),
+                                                             bookmarks.get()},
                                             &platform, hyprland, dir.path() + "/runtime");
         backend->setProgramPath(files.programs);
+        // The made-up browsers' bookmarks, read before the window opens.
+        bookmarks->wait();
         backend->rebuild();
         launcher.setBackend(backend.get());
         state = std::make_unique<JsonStore>(paths.data, paths.database() + "/state.json", 1);
