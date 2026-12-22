@@ -176,6 +176,16 @@ public:
     // A script command's own id, for its output view.
     static const QString OutputPrefix;
 
+    // A script filter's view asks its script for rows with each query:
+    // the query goes on its standard input, a pause after the last key, and
+    // a run still going for an older query is stopped. The same query again
+    // asks nothing.
+    void filter(const QString &path, const QString &query);
+    // Stops asking, when the view closes.
+    void stopFilter();
+    bool filterRunning() const { return m_filter.running; }
+    static constexpr int FilterDebounceMs = 120;
+
     // Where the redirect pages for web searches are written.
     QString runtimeDirectory() const { return m_runtime; }
     static constexpr int redirectLifetimeMs = 60000;
@@ -286,4 +296,19 @@ private:
     };
     QHash<QString, InlineLine> m_inline;
     QTimer m_inlineTimer;
+    // The script filter whose view is open, and its last rows.
+    struct FilterRun {
+        QString path;
+        QString query; // the last asked for
+        int job = 0;
+        bool running = false;
+        int generation = 0;
+        QByteArray output;
+        Scripts::Items items;
+    };
+    FilterRun m_filter;
+    void startFilter(int generation);
+    std::optional<RootSearch::Candidate> itemCandidate(const QString &id) const;
+    QList<RootSearch::Action> itemActions(const RootSearch::Candidate &c) const;
+    Outcome itemAction(const RootSearch::Candidate &c, const QString &action);
 };

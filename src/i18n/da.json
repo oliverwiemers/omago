@@ -962,6 +962,8 @@
   "The script failed": "Scriptet mislykkedes",
   "The script finished": "Scriptet er færdigt",
   "The script is gone": "Scriptet findes ikke længere",
+  "The script printed more than 2 MB": "Scriptet skrev mere end 2 MB",
+  "The script printed no valid JSON: %1": "Scriptet skrev ikke gyldig JSON: %1",
   "The script printed nothing.": "Scriptet skrev ingenting.",
   "The themes could not be listed: %1": "Temaerne kunne ikke vises: %1",
   "The toast's actions": "Meddelelsens handlinger",
@@ -971,6 +973,8 @@
   "There is no other monitor": "Der er ingen anden skærm",
   "There is no output yet": "Der er intet output endnu",
   "There is no text on the clipboard": "Der er ingen tekst i udklipsholderen",
+  "There is nothing to open": "Der er intet at åbne",
+  "There is nothing to run": "Der er intet at køre",
   "Third Fourth": "Tredje fjerdedel",
   "This entry is no longer in Clipboard History": "Denne post er ikke længere i udklipshistorikken",
   "This forgets every emoji you have pasted or copied.": "Det glemmer alle emoji, du har indsat eller kopieret.",
@@ -1037,6 +1041,7 @@
     "other": "Volt"
   },
   "Waiting for output…": "Venter på output…",
+  "Waiting for the script…": "Venter på scriptet…",
   "Warsaw": "Warszawa",
   "Watt Hours": {
     "one": "Watttime",

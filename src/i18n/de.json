@@ -969,6 +969,8 @@
   "The script failed": "Das Skript ist fehlgeschlagen",
   "The script finished": "Das Skript ist fertig",
   "The script is gone": "Das Skript gibt es nicht mehr",
+  "The script printed more than 2 MB": "Das Skript hat mehr als 2 MB ausgegeben",
+  "The script printed no valid JSON: %1": "Das Skript hat kein gültiges JSON ausgegeben: %1",
   "The script printed nothing.": "Das Skript hat nichts ausgegeben.",
   "The themes could not be listed: %1": "Die Designs konnten nicht aufgelistet werden: %1",
   "The toast's actions": "Aktionen der Meldung",
@@ -978,6 +980,8 @@
   "There is no other monitor": "Es gibt keinen anderen Monitor",
   "There is no output yet": "Es gibt noch keine Ausgabe",
   "There is no text on the clipboard": "In der Zwischenablage ist kein Text",
+  "There is nothing to open": "Es gibt nichts zu öffnen",
+  "There is nothing to run": "Es gibt nichts auszuführen",
   "Third Fourth": "Drittes Viertel",
   "This entry is no longer in Clipboard History": "Dieser Eintrag ist nicht mehr im Zwischenablageverlauf",
   "This forgets every emoji you have pasted or copied.": "Damit wird jedes Emoji vergessen, das du eingefügt oder kopiert hast.",
@@ -1045,6 +1049,7 @@
     "other": "Volt"
   },
   "Waiting for output…": "Warte auf Ausgabe…",
+  "Waiting for the script…": "Warte auf das Skript…",
   "Warsaw": "Warschau",
   "Watt Hours": {
     "one": "Wattstunde",

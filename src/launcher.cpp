@@ -267,6 +267,8 @@ QString Launcher::placeholder() const {
         return view.placeholder;
     if (view.kind == "menu")
         return tr("Search %1…").arg(view.title);
+    if (view.kind == "script-filter")
+        return view.placeholder.isEmpty() ? tr("Search %1…").arg(view.title) : view.placeholder;
     if (view.kind == "calculator-history")
         return tr("Search calculations…");
     if (view.kind == "windows")
@@ -453,6 +455,10 @@ void Launcher::refresh() {
     if (!m_backend)
         return;
     const View &view = current().view;
+    // A script filter is asked again for each query (the backend lets the
+    // same one be).
+    if (view.kind == "script-filter")
+        m_backend->filter(view.commandId, m_query);
     QList<Row> rows;
     if (view.kind == "input") {
         Row row;
@@ -998,9 +1004,7 @@ void Launcher::push(const View &view) {
 void Launcher::popView() {
     if (depth() == 0 || !m_panel.isEmpty() || m_alert)
         return;
-    // A script's output goes with its view.
-    if (current().view.kind == "script-output" && m_backend)
-        m_backend->stopOutput();
+    leave(current().view);
     m_stack.removeLast();
     const Frame frame = current();
     setQueryInternally(frame.query);
@@ -1013,11 +1017,20 @@ void Launcher::popView() {
     updateCompact();
 }
 
+void Launcher::leave(const View &view) {
+    // A script's output, or a filter's asking, goes with its view.
+    if (!m_backend)
+        return;
+    if (view.kind == "script-output")
+        m_backend->stopOutput();
+    if (view.kind == "script-filter")
+        m_backend->stopFilter();
+}
+
 void Launcher::popToRoot() {
     const bool changedView = depth() > 0;
     for (const Frame &frame : m_stack)
-        if (frame.view.kind == "script-output" && m_backend)
-            m_backend->stopOutput();
+        leave(frame.view);
     m_stack = {Frame{}};
     m_historyIndex = -1;
     setQueryInternally(QString());
@@ -1327,4 +1340,8 @@ QObject *Launcher::output() const { return m_backend ? m_backend->output() : nul
 
 QString Launcher::outputStatus() const { return m_backend ? m_backend->outputStatus() : QString(); }
 
-bool Launcher::outputRunning() const { return m_backend && m_backend->outputRunning(); }
+bool Launcher::outputRunning() const {
+    if (!m_backend)
+        return false;
+    return current().view.kind == "script-filter" ? m_backend->filterRunning() : m_backend->outputRunning();
+}

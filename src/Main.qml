@@ -578,7 +578,9 @@ ApplicationWindow {
                 readonly property bool noClips: launcher.viewKind === "clipboard" && launcher.query.length === 0
                                                 && launcher.filter === "all"
                 readonly property bool noHistory: noCalculations || noClips
-                readonly property string nothing: launcher.query.length > 0 ? qsTr("No results")
+                readonly property string nothing: launcher.viewKind === "script-filter" && launcher.outputRunning
+                                                  ? qsTr("Waiting for the script…")
+                    : launcher.query.length > 0 ? qsTr("No results")
                     : launcher.viewKind === "themes" ? qsTr("Loading themes…")
                     : launcher.viewKind === "windows" ? qsTr("No open windows")
                     : qsTr("No results")

@@ -152,6 +152,7 @@ class Launcher : public QObject {
     // A script's output, in its view, as it comes.
     Q_PROPERTY(QObject *output READ output NOTIFY viewChanged)
     Q_PROPERTY(QString outputStatus READ outputStatus NOTIFY outputChanged)
+    // …or a script filter's asking.
     Q_PROPERTY(bool outputRunning READ outputRunning NOTIFY outputChanged)
 
 public:
@@ -355,6 +356,8 @@ private:
     void updateCompact();
     // The pills follow the selected row: another command starts empty.
     void updateArguments();
+    // What a view leaves behind when it closes: a script still running.
+    void leave(const View &view);
     // The arguments typed for `id`, when they are for it.
     QHash<QString, QString> argumentsFor(const QString &id) const;
 

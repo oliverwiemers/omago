@@ -1077,6 +1077,105 @@ private slots:
         QCOMPARE(desk.platform.ran.size(), runs);
     }
 
+    void aScriptFilterIsAskedWithEachQueryOnItsInput() {
+        Desk desk;
+        const QString id = desk.addScript("issues.sh", "#!/bin/bash\n# @omago.title Find Issue\n# @omago.output items\n"
+                                                       "# @omago.placeholder Search issues\n");
+        QCOMPARE(desk.backend->candidate(id)->typeLabel, QString("Script Filter"));
+        QCOMPARE(desk.backend->actions(id).value(0).title, QString("Open Command"));
+        const Outcome opened = desk.backend->perform(id, "open", QString());
+        QVERIFY(opened.push);
+        const View view = *opened.push;
+        QCOMPARE(view.kind, QString("script-filter"));
+        QCOMPARE(view.placeholder, QString("Search issues"));
+        const QString path = desk.paths.scripts() + "/issues.sh";
+
+        // It opens on the first rows at once.
+        desk.backend->filter(path, QString());
+        QCOMPARE(desk.platform.streams.size(), 1);
+        QVERIFY(desk.backend->filterRunning());
+        QCOMPARE(desk.platform.streams[0].call.input, QByteArray());
+        desk.platform.send(1, "{\"items\":[{\"title\":\"Tide table\",\"arg\":\"TIDE-12\",");
+        desk.platform.send(1, "\"url\":\"https://tracker.example.org/TIDE-12\"},{\"title\":\"Map tiles\",\"arg\":\"MAP-3\"}]}");
+        desk.platform.end(1, 0);
+        QVERIFY(!desk.backend->filterRunning());
+        auto titles = [&](const QString &query) {
+            QStringList out;
+            for (const RootSearch::Section &section : desk.backend->sections(view, query, "all"))
+                for (const RootSearch::Candidate &row : section.rows)
+                    out << row.title;
+            return out;
+        };
+        QCOMPARE(titles(QString()), (QStringList{"Tide table", "Map tiles"}));
+
+        // Later queries wait for a pause; only the last is asked, on its
+        // input and never in its arguments, and an older run is stopped.
+        desk.backend->filter(path, "ti");
+        desk.backend->filter(path, "tid");
+        QCOMPARE(desk.platform.streams.size(), 1);
+        desk.platform.flush();
+        QCOMPARE(desk.platform.streams.size(), 2);
+        QCOMPARE(desk.platform.streams[1].call.input, QByteArray("tid"));
+        QVERIFY(!desk.platform.streams[1].call.arguments.join(' ').contains("tid"));
+        desk.backend->filter(path, "tide");
+        QVERIFY(desk.platform.streams[1].stopped);
+        desk.backend->filter(path, "tide");
+        desk.platform.flush();
+        QCOMPARE(desk.platform.streams.size(), 3);
+        // The old rows stay until the new ones come.
+        QCOMPARE(titles("tide"), (QStringList{"Tide table", "Map tiles"}));
+        desk.platform.send(3, "[{\"title\":\"Tide table\",\"arg\":\"TIDE-12\",\"url\":\"https://tracker.example.org/TIDE-12\"}]");
+        desk.platform.end(3, 0);
+        QCOMPARE(titles("tide"), QStringList{"Tide table"});
+
+        // ↵ opens its address, Ctrl+↵ copies its arg.
+        const QString row = Scripts::ItemPrefix + "0";
+        QStringList actions;
+        for (const RootSearch::Action &action : desk.backend->actions(row))
+            actions << action.id + "=" + action.shortcut;
+        QCOMPARE(actions, (QStringList{"open-url=↵", "copy-text=Ctrl ↵", "paste-text=Ctrl Shift ↵", "edit-script="}));
+        QVERIFY(desk.backend->perform(row, "open-url", "tide").close);
+        QCOMPARE(desk.platform.lastStarted().program, QString("omarchy-launch-browser"));
+        desk.backend->perform(row, "copy-text", "tide");
+        QCOMPARE(desk.platform.lastRan().input, QByteArray("TIDE-12"));
+
+        // Closing the view stops what still runs.
+        desk.backend->filter(path, "map");
+        desk.platform.flush();
+        desk.backend->stopFilter();
+        QVERIFY(desk.platform.streams.constLast().stopped);
+        QVERIFY(desk.backend->sections(view, "map", "all").isEmpty());
+    }
+
+    void aFiltersLinesAreRankedAndRunTheScriptWithTheChosenOne() {
+        Desk desk;
+        desk.addScript("hosts.sh", "#!/bin/bash\n# @omago.title SSH Hosts\n# @omago.output items\n");
+        const QString path = desk.paths.scripts() + "/hosts.sh";
+        View view;
+        view.kind = "script-filter";
+        view.commandId = path;
+        desk.backend->filter(path, "lig");
+        desk.platform.send(1, "harbour.example.org\nlighthouse.local\n");
+        desk.platform.end(1, 0);
+        const auto sections = desk.backend->sections(view, "lig", "all");
+        QCOMPARE(sections.value(0).rows.size(), 1);
+        const RootSearch::Candidate row = sections[0].rows[0];
+        QCOMPARE(row.title, QString("lighthouse.local"));
+        QCOMPARE(desk.backend->actions(row.id).value(0).id, QString("run-item"));
+        // The chosen line is the script's own argument, $1.
+        QVERIFY(desk.backend->perform(row.id, "run-item", "lig").close);
+        QCOMPARE(desk.platform.lastRan().arguments.mid(4), (QStringList{path, "lighthouse.local"}));
+
+        // A failure is a row that says so.
+        desk.backend->filter(path, "x");
+        desk.platform.flush();
+        desk.platform.send(desk.platform.lastStream(), "ssh: no config\n");
+        desk.platform.end(desk.platform.lastStream(), 1);
+        const auto failed = desk.backend->sections(view, "x", "all");
+        QCOMPARE(failed.value(0).rows.value(0).title, QString("The script failed"));
+        QCOMPARE(failed.value(0).rows.value(0).subtitle, QString("ssh: no config"));
+    }
+
     void exchangeRatesCanBeTurnedOff() {
         Desk desk;
         desk.platform.answers["curl"] = {0, ecb, {}};

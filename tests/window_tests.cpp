@@ -1099,6 +1099,44 @@ private slots:
         QVERIFY2(f.warnings.isEmpty(), qPrintable(f.warnings.join('\n')));
     }
 
+    void aScriptFilterShowsItsRowsForEachQuery() {
+        Fixture f;
+        QVERIFY(f.open());
+        // The made-up tracker answers as the demo's does.
+        auto answer = [&f] {
+            const Support::FakePlatform::Stream &last = f.platform.streams.constLast();
+            const QByteArray output = Demo::output(last.call.program, last.call.arguments, last.call.input);
+            f.platform.send(f.platform.lastStream(), output);
+            f.platform.end(f.platform.lastStream(), 0);
+        };
+        type(f.window, "find iss");
+        QTRY_COMPARE(f.row(f.launcher.selected()), Scripts::Prefix + f.paths.scripts() + "/find-issue.sh");
+        QTest::keyClick(f.window, Qt::Key_Return);
+        QTRY_COMPARE(f.launcher.viewKind(), QString("script-filter"));
+        QCOMPARE(f.launcher.placeholder(), QString("Search issues…"));
+        QCOMPARE(f.search(), QString());
+        QVERIFY(f.launcher.outputRunning());
+        answer();
+        QTRY_COMPARE(f.launcher.rows()->rowCount(), 4);
+
+        // Typing asks again once it pauses, with only the last query.
+        const qsizetype runs = f.platform.streams.size();
+        type(f.window, "map");
+        QCOMPARE(f.platform.streams.size(), runs);
+        f.platform.flush();
+        QCOMPARE(f.platform.streams.size(), runs + 1);
+        QCOMPARE(f.platform.streams.constLast().call.input, QByteArray("map"));
+        answer();
+        QTRY_COMPARE(f.launcher.rows()->rowCount(), 2);
+        QCOMPARE(f.row(0, RowsModel::TitleRole), QString("Harbour map tiles load slowly on 4G"));
+
+        // ↵ opens the issue's page, and closes.
+        QTest::keyClick(f.window, Qt::Key_Return);
+        QTRY_VERIFY(!f.launcher.shown());
+        QCOMPARE(f.platform.lastStarted().program, QString("omarchy-launch-browser"));
+        QVERIFY2(f.warnings.isEmpty(), qPrintable(f.warnings.join('\n')));
+    }
+
     void runDoesWhatItCanWithoutTheWindow() {
         Fixture f;
         f.surface->prepare();

@@ -200,6 +200,73 @@ private slots:
         QCOMPARE(QString::fromUtf8(process.readAllStandardOutput()),
                  QDir(dir.path()).canonicalPath() + "|x00d0||2\nerr\nfrom stdin\n");
     }
+
+    void aFiltersJsonItemsAreAlfredsScriptFilterItems() {
+        const QByteArray json =
+            "{\"items\":["
+            "{\"uid\":\"a\",\"title\":\"Tide table\",\"subtitle\":\"TIDE-12\",\"arg\":\"TIDE-12\","
+            "\"icon\":{\"path\":\"icons/bug.png\"},\"text\":{\"copy\":\"TIDE-12: Tide table\"},"
+            "\"quicklookurl\":\"https://tracker.example.org/TIDE-12\"},"
+            "{\"title\":\"  Two\\nlines  \",\"arg\":[\"a\",\"b\"],\"icon\":\"\xf0\x9f\x90\x9b\",\"valid\":false,"
+            "\"url\":\"file:///etc/passwd\"},"
+            "{\"subtitle\":\"no title\"},"
+            "{\"title\":42,\"arg\":7}"
+            "]}";
+        const Scripts::Items items = Scripts::parseItems(json, "/s");
+        QVERIFY(items.error.isEmpty());
+        QVERIFY(!items.lines);
+        QCOMPARE(items.items.size(), 3);
+        const Scripts::Item &first = items.items[0];
+        QCOMPARE(first.title, QString("Tide table"));
+        QCOMPARE(first.subtitle, QString("TIDE-12"));
+        QCOMPARE(first.arg, QString("TIDE-12"));
+        QCOMPARE(first.uid, QString("a"));
+        QCOMPARE(first.icon, QString("/s/icons/bug.png"));
+        QCOMPARE(first.copy, QString("TIDE-12: Tide table"));
+        QCOMPARE(first.url, QString("https://tracker.example.org/TIDE-12"));
+        // One line, a list of args a line each, characters as the icon,
+        // and only a web address to open.
+        const Scripts::Item &second = items.items[1];
+        QCOMPARE(second.title, QString("Two lines"));
+        QCOMPARE(second.arg, QString("a\nb"));
+        QCOMPARE(second.glyph, QString::fromUtf8("🐛"));
+        QVERIFY(!second.valid);
+        QCOMPARE(second.url, QString());
+        QCOMPARE(items.items[2].title, QString("42"));
+        QCOMPARE(items.items[2].arg, QString("7"));
+
+        // What a row does with it: an invalid one only copies.
+        Scripts::Command command;
+        command.path = "/s/issues.sh";
+        command.icon = "🔎";
+        const RootSearch::Candidate row = Scripts::itemCandidate(first, 0, command);
+        QCOMPARE(row.id, QString("script-item:0"));
+        QCOMPARE(row.kind, QString("script-item"));
+        QCOMPARE(row.payload, QString("TIDE-12"));
+        QCOMPARE(row.copy, QString("TIDE-12: Tide table"));
+        QCOMPARE(row.glyph, QString());
+        const RootSearch::Candidate invalid = Scripts::itemCandidate(second, 1, command);
+        QCOMPARE(invalid.payload, QString());
+        QCOMPARE(invalid.copy, QString("a\nb"));
+        const RootSearch::Candidate plain = Scripts::itemCandidate(Scripts::Item{"Title", {}, {}, {}, {}, {}, {}, {}, true}, 2,
+                                                                   command);
+        QCOMPARE(plain.copy, QString("Title"));
+        QCOMPARE(plain.glyph, QString::fromUtf8("🔎"));
+    }
+
+    void aFiltersOutputMayBeAListOrLinesAndSaysWhatIsWrong() {
+        QCOMPARE(Scripts::parseItems("[{\"title\":\"One\"},{\"title\":\"Two\"}]", "/").items.size(), 2);
+        QVERIFY(Scripts::parseItems("{\"items\": [", "/").error.startsWith("The script printed no valid JSON"));
+        const Scripts::Items lines = Scripts::parseItems("\x1b[1mharbour\x1b[0m\n\n  lighthouse.local \n", "/");
+        QVERIFY(lines.lines);
+        QCOMPARE(lines.items.size(), 2);
+        QCOMPARE(lines.items[0].title, QString("harbour"));
+        QCOMPARE(lines.items[1].arg, QString("lighthouse.local"));
+        QByteArray many;
+        for (int i = 0; i < Scripts::MaxItems + 10; ++i)
+            many += QByteArray::number(i) + '\n';
+        QCOMPARE(Scripts::parseItems(many, "/").items.size(), Scripts::MaxItems);
+    }
 };
 
 QTEST_GUILESS_MAIN(ScriptsTests)

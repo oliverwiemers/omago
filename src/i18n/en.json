@@ -1037,6 +1037,8 @@
   "The script failed": "The script failed",
   "The script finished": "The script finished",
   "The script is gone": "The script is gone",
+  "The script printed more than 2 MB": "The script printed more than 2 MB",
+  "The script printed no valid JSON: %1": "The script printed no valid JSON: %1",
   "The script printed nothing.": "The script printed nothing.",
   "The themes could not be listed: %1": "The themes could not be listed: %1",
   "The toast's actions": "The toast's actions",
@@ -1046,6 +1048,8 @@
   "There is no other monitor": "There is no other monitor",
   "There is no output yet": "There is no output yet",
   "There is no text on the clipboard": "There is no text on the clipboard",
+  "There is nothing to open": "There is nothing to open",
+  "There is nothing to run": "There is nothing to run",
   "Third Fourth": "Third Fourth",
   "This entry is no longer in Clipboard History": "This entry is no longer in Clipboard History",
   "This forgets every emoji you have pasted or copied.": "This forgets every emoji you have pasted or copied.",
@@ -1116,6 +1120,7 @@
     "other": "Volts"
   },
   "Waiting for output…": "Waiting for output…",
+  "Waiting for the script…": "Waiting for the script…",
   "Warsaw": "Warsaw",
   "Washington": "Washington",
   "Watt Hours": {

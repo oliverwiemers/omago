@@ -8,6 +8,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QRegularExpression>
+#include <QUrl>
 #include <algorithm>
 
 namespace {
@@ -173,6 +174,7 @@ Scripts::Parsed Scripts::parse(const QString &text, const QString &path) {
     // A script filter is given the query, each time it changes.
     if (output == "items")
         command.stdinInput = true;
+    command.placeholder = h.value("placeholder");
 
     const QString dir = info.absolutePath();
     command.packageName = h.value("packageName");
@@ -314,5 +316,89 @@ RootSearch::Candidate Scripts::candidate(const Command &command) {
     c.arguments = command.arguments;
     c.target = command.path;
     c.scriptMode = command.output == "items" ? QStringLiteral("filter") : command.mode;
+    return c;
+}
+
+const QString Scripts::ItemPrefix = QStringLiteral("script-item:");
+
+Scripts::Items Scripts::parseItems(const QByteArray &output, const QString &folder) {
+    Items result;
+    const QByteArray trimmed = output.trimmed();
+    if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+        QJsonParseError error;
+        const QJsonDocument document = QJsonDocument::fromJson(trimmed, &error);
+        if (error.error != QJsonParseError::NoError) {
+            result.error = Text::tr("The script printed no valid JSON: %1").arg(error.errorString());
+            return result;
+        }
+        const QJsonArray list = document.isArray() ? document.array() : document.object().value("items").toArray();
+        for (const QJsonValue &value : list) {
+            const QJsonObject o = value.toObject();
+            Item item;
+            item.title = o.value("title").toVariant().toString().simplified();
+            if (item.title.isEmpty())
+                continue;
+            item.subtitle = o.value("subtitle").toVariant().toString().simplified();
+            // Alfred takes a list of args too; they go as one, a line each.
+            const QJsonValue arg = o.value("arg");
+            if (arg.isArray()) {
+                QStringList args;
+                for (const QJsonValue &a : arg.toArray())
+                    args << a.toVariant().toString();
+                item.arg = args.join('\n');
+            } else {
+                item.arg = arg.toVariant().toString();
+            }
+            item.uid = o.value("uid").toVariant().toString();
+            item.valid = o.value("valid").toBool(true);
+            const QJsonValue icon = o.value("icon");
+            if (icon.isObject()) {
+                // A file's own icon or its type's (`"type": "fileicon"`)
+                // is Alfred's; only a picture to show is taken.
+                const QJsonObject i = icon.toObject();
+                if (i.value("type").toString().isEmpty() && !i.value("path").toString().isEmpty())
+                    item.icon = QDir(folder).absoluteFilePath(i.value("path").toString());
+            } else if (icon.isString()) {
+                item.glyph = icon.toString().left(8);
+            }
+            item.copy = o.value("text").toObject().value("copy").toVariant().toString();
+            QString url = o.value("url").toString();
+            if (url.isEmpty())
+                url = o.value("quicklookurl").toString();
+            const QString scheme = QUrl(url).scheme();
+            if (scheme == "http" || scheme == "https")
+                item.url = url;
+            result.items << item;
+            if (result.items.size() >= MaxItems)
+                break;
+        }
+        return result;
+    }
+    result.lines = true;
+    for (const QString &line : stripAnsi(QString::fromUtf8(output)).split('\n')) {
+        Item item;
+        item.title = line.simplified();
+        if (item.title.isEmpty())
+            continue;
+        item.arg = line.trimmed();
+        result.items << item;
+        if (result.items.size() >= MaxItems)
+            break;
+    }
+    return result;
+}
+
+RootSearch::Candidate Scripts::itemCandidate(const Item &item, int index, const Command &command) {
+    RootSearch::Candidate c;
+    c.id = ItemPrefix + QString::number(index);
+    c.kind = QStringLiteral("script-item");
+    c.title = item.title;
+    c.subtitle = item.subtitle;
+    c.icon = item.icon;
+    c.glyph = !item.glyph.isEmpty() ? item.glyph : item.icon.isEmpty() ? glyphFor(command.icon) : QString();
+    c.target = command.path;
+    c.url = item.valid ? item.url : QString();
+    c.payload = item.valid ? item.arg : QString();
+    c.copy = !item.copy.isEmpty() ? item.copy : !item.arg.isEmpty() ? item.arg : item.title;
     return c;
 }

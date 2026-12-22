@@ -185,6 +185,20 @@ const struct {
      "{\"title\": \"Lisbon Trip\", \"value\": \"lisbon-trip\"}]}\n"
      "# @raycast.argument2 {\"type\": \"text\", \"placeholder\": \"Branch\", \"optional\": true}\n"
      "cd ~/Projects/\"$1\" && git switch \"${2:-main}\" >/dev/null && echo \"Opened $1\"\n"},
+    {"find-issue.sh", "#!/bin/bash\n"
+                      "# @omago.title Find Issue\n"
+                      "# @omago.packageName Made-up Tracker\n"
+                      "# @omago.output items\n"
+                      "# @omago.placeholder Search issues…\n"
+                      "# @omago.icon \xf0\x9f\x90\x9b\n"
+                      "q=$(cat); tracker search --json \"$q\"\n"},
+    {"ssh-hosts.sh", "#!/bin/bash\n"
+                     "# @omago.title SSH Hosts\n"
+                     "# @omago.packageName Developer\n"
+                     "# @omago.output items\n"
+                     "# @omago.icon \xf0\x9f\x96\xa5\n"
+                     "if [ -n \"$1\" ]; then omarchy-launch-terminal ssh \"$1\"; echo \"Connecting to $1\"; exit; fi\n"
+                     "awk '/^Host / && $2 !~ /[*?]/ {print $2}' ~/.ssh/config\n"},
     {"shout.sh", "#!/bin/bash\n"
                  "# @omago.title Shout\n"
                  "# @omago.packageName Text\n"
@@ -221,6 +235,34 @@ QByteArray scriptOutput(const QString &file, const QStringList &arguments, const
                "tmpfs            16G  1.2G   15G   \x1b[32m8%\x1b[0m /tmp\n";
     if (file == "open-project.sh")
         return "Opened " + arguments.value(0).toUtf8() + "\n";
+    if (file == "find-issue.sh") {
+        // Made-up issues, the ones that match what was typed.
+        const struct {
+            const char *key;
+            const char *title;
+            const char *state;
+        } issues[] = {
+            {"TIDE-12", "Tide table shows yesterday after midnight", "Open"},
+            {"TIDE-15", "Add the spring tides to the calendar export", "In progress"},
+            {"MAP-3", "Harbour map tiles load slowly on 4G", "Open"},
+            {"MAP-7", "Buoy markers overlap at low zoom", "Done"},
+        };
+        const QString query = QString::fromUtf8(input).trimmed();
+        QJsonArray items;
+        for (const auto &issue : issues) {
+            const QString title = QString::fromUtf8(issue.title), key = QString::fromUtf8(issue.key);
+            if (!query.isEmpty() && !title.contains(query, Qt::CaseInsensitive) && !key.contains(query, Qt::CaseInsensitive))
+                continue;
+            items << QJsonObject{{"title", title},
+                                 {"subtitle", key + " \u00b7 " + QString::fromUtf8(issue.state)},
+                                 {"arg", key},
+                                 {"url", "https://tracker.example.org/" + key}};
+        }
+        return QJsonDocument(QJsonObject{{"items", items}}).toJson(QJsonDocument::Compact);
+    }
+    if (file == "ssh-hosts.sh")
+        return arguments.isEmpty() ? "harbour.example.org\nlighthouse.local\npi@tide-gauge\nbuoy-42.example.net\n"
+                                   : "Connecting to " + arguments.value(0).toUtf8() + "\n";
     if (file == "shout.sh")
         return QString::fromUtf8(input).toUpper().toUtf8();
     if (file == "update-mirrors.sh")

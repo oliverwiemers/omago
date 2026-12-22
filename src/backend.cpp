@@ -260,6 +260,33 @@ QList<RootSearch::Section> Backend::sections(const View &view, const QString &qu
         }
         return RootSearch::emojiSections(m_sources.emoji->data(), query, state);
     }
+    if (view.kind == "script-filter") {
+        const Scripts::Command *command = m_sources.scripts ? m_sources.scripts->command(m_filter.path) : nullptr;
+        if (!command || view.commandId != m_filter.path)
+            return {};
+        RootSearch::Section section;
+        section.id = QStringLiteral("items");
+        if (const auto error = itemCandidate(Scripts::ItemPrefix + "error")) {
+            section.rows << *error;
+        } else if (m_filter.items.lines && !query.trimmed().isEmpty()) {
+            // Plain lines are ranked here, as any list is.
+            QList<Ranker::Candidate> lines;
+            for (int i = 0; i < m_filter.items.items.size(); ++i) {
+                Ranker::Candidate line;
+                line.id = QString::number(i);
+                line.type = QStringLiteral("command");
+                line.title = m_filter.items.items[i].title;
+                lines << line;
+            }
+            for (const Ranker::Record &record : Ranker::rank(lines, query))
+                section.rows << Scripts::itemCandidate(m_filter.items.items[record.candidate->id.toInt()],
+                                                       record.candidate->id.toInt(), *command);
+        } else {
+            for (int i = 0; i < m_filter.items.items.size(); ++i)
+                section.rows << Scripts::itemCandidate(m_filter.items.items[i], i, *command);
+        }
+        return {section};
+    }
     if (view.kind == "script-output") {
         // One row, for the output's actions; the view shows the output.
         QList<RootSearch::Section> sections;
@@ -315,6 +342,8 @@ std::optional<RootSearch::Candidate> Backend::candidate(const QString &id, const
     }
     if (id.startsWith(OutputPrefix))
         return id == OutputPrefix + m_outputRun.path ? outputCandidate() : std::nullopt;
+    if (id.startsWith(Scripts::ItemPrefix))
+        return itemCandidate(id);
     if (id.startsWith("fallback:")) {
         for (const RootSearch::Candidate &fallback : RootSearch::fallbacks(query.trimmed()))
             if (fallback.id == id)
@@ -359,6 +388,10 @@ QList<RootSearch::Action> Backend::actions(const QString &id, const QString &que
             list << RootSearch::Action{"run-again", tr("Run Again"), "Ctrl R", "primary", QStringLiteral(u"\uf01e")};
         list << RootSearch::Action{"edit-script", tr("Edit Script"), "", "configure", QStringLiteral(u"\uf044")};
         return list;
+    }
+    if (id.startsWith(Scripts::ItemPrefix)) {
+        const auto c = itemCandidate(id);
+        return c ? itemActions(*c) : QList<RootSearch::Action>();
     }
     const auto c = candidate(id, query);
     return c ? RootSearch::actionsFor(*c) : QList<RootSearch::Action>();
@@ -435,6 +468,8 @@ Outcome Backend::perform(const QString &id, const QString &action, const QString
         return scriptAction(c, action, q, arguments, confirmed);
     if (c.kind == "script-output")
         return outputAction(action);
+    if (c.kind == "script-item")
+        return itemAction(c, action);
     if (c.kind == "theme") {
         if (action != "open")
             return failure(tr("Unknown action %1").arg(action));
@@ -1344,6 +1379,17 @@ Outcome Backend::scriptAction(const RootSearch::Candidate &c, const QString &act
     if (m_sources.frecency)
         m_sources.frecency->recordVisit(c.id, query, m_clock());
 
+    // A filter's rows, in a view of its own that asks it with each query.
+    if (command.output == "items") {
+        View view;
+        view.kind = QStringLiteral("script-filter");
+        view.title = command.title;
+        view.commandId = command.path;
+        view.placeholder = command.placeholder;
+        Outcome push;
+        push.push = view;
+        return push;
+    }
     // Its output, as it comes, in a view of its own.
     if (command.mode == "fullOutput" || command.output == "text") {
         startOutput(command, run);
@@ -1520,4 +1566,162 @@ void Backend::refreshInline() {
                             }
                         });
     }
+}
+
+void Backend::filter(const QString &path, const QString &query) {
+    const bool first = path != m_filter.path;
+    if (!first && query == m_filter.query)
+        return;
+    // A run for an older query is let go of before it is stopped, so how
+    // it ends is not taken for an answer.
+    const int generation = ++m_filter.generation;
+    if (m_filter.running)
+        m_platform->stop(m_filter.job);
+    if (first)
+        m_filter = FilterRun{path, QString(), 0, false, generation, QByteArray(), Scripts::Items()};
+    m_filter.query = query;
+    m_filter.running = false;
+    // The view opens on the script's first rows at once; later queries
+    // wait for typing to pause.
+    if (first) {
+        startFilter(generation);
+        return;
+    }
+    QPointer<Backend> self(this);
+    m_platform->later(FilterDebounceMs, [self, generation] {
+        if (self && self->m_filter.generation == generation)
+            self->startFilter(generation);
+    });
+}
+
+void Backend::startFilter(int generation) {
+    const Scripts::Command *found = m_sources.scripts ? m_sources.scripts->command(m_filter.path) : nullptr;
+    if (!found)
+        return;
+    const Scripts::Command command = *found;
+    const QStringList line = Scripts::commandLine(command, {});
+    m_filter.output.clear();
+    m_filter.running = true;
+    emit outputChanged();
+    QPointer<Backend> self(this);
+    // The query goes on its standard input, never into its arguments.
+    const int job = m_platform->stream(
+        line.first(), line.mid(1), m_filter.query.toUtf8(),
+        [self, generation](const QByteArray &data) {
+            if (!self || self->m_filter.generation != generation)
+                return;
+            self->m_filter.output += data;
+            if (self->m_filter.output.size() > Scripts::MaxBytes)
+                self->m_platform->stop(self->m_filter.job);
+        },
+        [self, generation, command](int code) {
+            if (!self || self->m_filter.generation != generation)
+                return;
+            FilterRun &run = self->m_filter;
+            run.running = false;
+            if (code == 0 && run.output.size() <= Scripts::MaxBytes) {
+                run.items = Scripts::parseItems(run.output, QFileInfo(command.path).absolutePath());
+            } else {
+                run.items = Scripts::Items();
+                const QString last = Scripts::lastLine(QString::fromUtf8(run.output));
+                run.items.error = code < 0 ? tr("%1 could not be started").arg(command.title)
+                                  : run.output.size() > Scripts::MaxBytes ? tr("The script printed more than 2 MB")
+                                  : !last.isEmpty() ? last
+                                                    : tr("%1 failed (exit %2)").arg(command.title).arg(code);
+            }
+            run.output.clear();
+            emit self->outputChanged();
+            emit self->changed();
+        });
+    if (m_filter.generation == generation)
+        m_filter.job = job;
+}
+
+void Backend::stopFilter() {
+    const FilterRun stopped = m_filter;
+    m_filter = FilterRun{QString(), QString(), 0, false, m_filter.generation + 1, QByteArray(), Scripts::Items()};
+    if (stopped.running)
+        m_platform->stop(stopped.job);
+    emit outputChanged();
+}
+
+std::optional<RootSearch::Candidate> Backend::itemCandidate(const QString &id) const {
+    const Scripts::Command *command = m_sources.scripts ? m_sources.scripts->command(m_filter.path) : nullptr;
+    if (!command)
+        return std::nullopt;
+    const QString key = id.mid(Scripts::ItemPrefix.size());
+    if (key == "error") {
+        if (m_filter.items.error.isEmpty())
+            return std::nullopt;
+        RootSearch::Candidate c;
+        c.id = id;
+        c.kind = QStringLiteral("script-item");
+        c.title = tr("The script failed");
+        c.subtitle = m_filter.items.error;
+        c.glyph = QStringLiteral(u"\uf071");
+        c.target = command->path;
+        c.copy = m_filter.items.error;
+        return c;
+    }
+    bool number = false;
+    const int index = key.toInt(&number);
+    if (!number || index < 0 || index >= m_filter.items.items.size())
+        return std::nullopt;
+    return Scripts::itemCandidate(m_filter.items.items[index], index, *command);
+}
+
+QList<RootSearch::Action> Backend::itemActions(const RootSearch::Candidate &c) const {
+    const QString app = RootSearch::appName(appEntries(), m_activeClass);
+    QList<RootSearch::Action> list;
+    if (!c.url.isEmpty())
+        list << RootSearch::Action{"open-url", tr("Open in Browser"), "", "primary", QStringLiteral(u"\uf0ac")};
+    else if (!c.payload.isEmpty())
+        list << RootSearch::Action{"run-item", tr("Run Script"), "", "primary", QStringLiteral(u"\uf04b")};
+    list << RootSearch::Action{"copy-text", tr("Copy to Clipboard"), "", "primary", QStringLiteral(u"\uf0c5")};
+    list << RootSearch::Action{"paste-text", app.isEmpty() ? tr("Paste to Active App") : tr("Paste to %1").arg(app), "",
+                               "primary", QStringLiteral(u"\uf0ea")};
+    const QStringList keys{QStringLiteral("↵"), QStringLiteral("Ctrl ↵"), QStringLiteral("Ctrl Shift ↵")};
+    for (int i = 0; i < list.size() && i < keys.size(); ++i)
+        list[i].shortcut = keys[i];
+    list << RootSearch::Action{"edit-script", tr("Edit Script"), "", "configure", QStringLiteral(u"\uf044")};
+    return list;
+}
+
+Outcome Backend::itemAction(const RootSearch::Candidate &c, const QString &action) {
+    const Scripts::Command *found = m_sources.scripts ? m_sources.scripts->command(c.target) : nullptr;
+    if (!found)
+        return failure(tr("The script is gone"));
+    const Scripts::Command command = *found;
+    Outcome done;
+    done.close = true;
+    if (action == "open-url") {
+        QString error;
+        if (c.url.isEmpty() || !openPrivately(c.url, &error))
+            return failure(error.isEmpty() ? tr("There is nothing to open") : error);
+        return done;
+    }
+    if (action == "run-item") {
+        if (c.payload.isEmpty())
+            return failure(tr("There is nothing to run"));
+        // The row's arg is the script's own argument, $1.
+        Scripts::Run run;
+        run.arguments << c.payload;
+        runScript(command, run, true);
+        return done;
+    }
+    if (action == "copy-text") {
+        copy(c.copy);
+        done.hud = tr("Copied to Clipboard");
+        return done;
+    }
+    if (action == "paste-text") {
+        paste(c.copy);
+        return done;
+    }
+    if (action == "edit-script") {
+        if (!start({"omarchy-launch-editor", command.path}))
+            return failure(tr("%1 could not be started").arg("omarchy-launch-editor"));
+        return done;
+    }
+    return failure(tr("Unknown action %1").arg(action));
 }

@@ -43,6 +43,7 @@ struct Command {
     QList<RootSearch::Argument> arguments;
     bool stdinInput = false; // the InputArgument's text goes on stdin
     QString output;          // "" (a message), "text" (to paste or copy) or "items" (rows: a script filter)
+    QString placeholder = {}; // @omago.placeholder: the input's, or a filter's search field's
 };
 
 struct Parsed {
@@ -76,6 +77,33 @@ Run prepare(const Command &command, const QHash<QString, QString> &values);
 QStringList commandLine(const Command &command, const QStringList &arguments);
 
 QString stripAnsi(const QString &text);
+
+// A script filter's rows. Alfred's Script Filter JSON, `{"items": [...]}`
+// (or the list alone), with each item's title, subtitle, arg, uid, valid,
+// icon.path, text.copy and quicklookurl, and Omago's `url` and `icon` as
+// characters beside them; or, when the output is not JSON, one row a line,
+// which Omago ranks against the query itself.
+struct Item {
+    QString title;
+    QString subtitle;
+    QString arg;   // ↵ runs the script again with it as $1
+    QString uid;
+    QString icon;  // a picture file
+    QString glyph; // characters, an emoji say
+    QString copy;  // what Copy copies, when not the arg or the title
+    QString url;   // ↵ opens it instead (http or https)
+    bool valid = true;
+};
+struct Items {
+    QList<Item> items;
+    bool lines = false;
+    QString error;
+};
+constexpr int MaxItems = 500;
+extern const QString ItemPrefix; // "script-item:"
+// Relative icon paths are from `folder`, the script's.
+Items parseItems(const QByteArray &output, const QString &folder);
+RootSearch::Candidate itemCandidate(const Item &item, int index, const Command &command);
 // The last non-empty line, without colours.
 QString lastLine(const QString &output);
 
