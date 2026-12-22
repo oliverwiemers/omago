@@ -112,9 +112,10 @@ void EmojiStore::setTone(const QString &tone) {
 }
 
 void EmojiStore::merge(const QHash<QString, Frecency::Entry> &items, const QStringList &pinned, const QString &tone) {
-    for (auto it = items.constBegin(); it != items.constEnd(); ++it)
-        if (!m_items.contains(it.key()))
-            m_items.insert(it.key(), it.value());
+    for (auto it = items.constBegin(); it != items.constEnd(); ++it) {
+        const auto mine = m_items.constFind(it.key());
+        m_items.insert(it.key(), mine == m_items.constEnd() ? *it : FrecencyStore::mergeEntry(*mine, *it));
+    }
     for (const QString &symbol : pinned)
         if (!m_pinned.contains(symbol))
             m_pinned << symbol;

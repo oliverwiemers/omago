@@ -83,6 +83,10 @@ private slots:
         // The OSD's: it notes what it was asked to show, and shows nothing.
         QVERIFY(Support::write(m_home.path() + "/bin/omarchy-shell", "#!/bin/bash\necho \"$*\" >> '" + osdLog().toUtf8() + "'\n"));
         QVERIFY(Support::makeExecutable(m_home.path() + "/bin/omarchy-shell"));
+        // The clipboard watcher's: never the real clipboard, which the
+        // made-up home has no Wayland display for anyway.
+        QVERIFY(Support::write(m_home.path() + "/bin/wl-paste", "#!/bin/bash\nexit 1\n"));
+        QVERIFY(Support::makeExecutable(m_home.path() + "/bin/wl-paste"));
 
         m_environment = QProcessEnvironment::systemEnvironment();
         for (const char *name : {"HYPRLAND_INSTANCE_SIGNATURE", "WAYLAND_DISPLAY", "DISPLAY", "OMARCHY_LOOK_SCREENSHOT",
@@ -119,6 +123,11 @@ private slots:
         QVERIFY(unknown.errors.contains("there is no command 'stage'"));
         QCOMPARE(omago({"call"}).exitCode, 2);
         QCOMPARE(omago({"show", "extra"}).exitCode, 2);
+        const Result view = omago({"toggle", "stage"});
+        QCOMPARE(view.exitCode, 2);
+        QVERIFY(view.errors.contains("there is no view 'stage'; there are clipboard, emoji, themes, windows"));
+        QCOMPARE(omago({"toggle", "emoji", "extra"}).exitCode, 2);
+        QCOMPARE(omago({"hide", "emoji"}).exitCode, 2);
         QCOMPARE(omago({"run"}).exitCode, 2);
         QCOMPARE(omago({"run", "a", "b"}).exitCode, 2);
         QVERIFY(started().isEmpty());
@@ -154,6 +163,21 @@ private slots:
         QVERIFY(state().value("shown").toBool());
         QCOMPARE(omago({"toggle"}).exitCode, 0);
         QVERIFY(!state().value("shown").toBool());
+
+        // A view by name opens over the root, and its own toggle hides it.
+        QCOMPARE(omago({"toggle", "emoji"}).exitCode, 0);
+        QVERIFY(state().value("shown").toBool());
+        QCOMPARE(state().value("view").toString(), QString("emoji"));
+        QCOMPARE(omago({"toggle", "clipboard"}).exitCode, 0);
+        QCOMPARE(state().value("view").toString(), QString("clipboard"));
+        QCOMPARE(omago({"show", "clipboard"}).exitCode, 0);
+        QVERIFY(state().value("shown").toBool());
+        QCOMPARE(omago({"toggle", "clipboard"}).exitCode, 0);
+        QVERIFY(!state().value("shown").toBool());
+        // Within the pop-to-root timeout, the plain key comes back to it.
+        QCOMPARE(omago({"toggle"}).exitCode, 0);
+        QCOMPARE(state().value("view").toString(), QString("clipboard"));
+        QCOMPARE(omago({"hide"}).exitCode, 0);
 
         const Result unknown = omago({"call", "nothing"});
         QCOMPARE(unknown.exitCode, 1);
@@ -255,6 +279,44 @@ private slots:
         QVERIFY(!state().value("shown").toBool());
         QCOMPARE(omago({"--demo", "quit"}).exitCode, 0);
         QVERIFY(demo.waitForFinished(5000));
+    }
+
+    void importOmacastAddsItsSettingsThroughTheDaemon() {
+        QCOMPARE(omago({"import"}).exitCode, 2);
+        QCOMPARE(omago({"import", "tuna"}).exitCode, 2);
+        QCOMPARE(omago({"import", "omacast", "a", "b"}).exitCode, 2);
+        QVERIFY(started().isEmpty());
+
+        // Nothing of omacast's yet: said, and a failure.
+        const Result nothing = omago({"import", "omacast"});
+        QCOMPARE(nothing.exitCode, 1);
+        QVERIFY(nothing.errors.contains("There is nothing of omacast's in " + m_home.path() + "/.local/share/omacast"));
+
+        const QString db = m_home.path() + "/.local/share/omacast/db";
+        QVERIFY(Support::write(db + "/settings.json",
+                               "{\"schemaVersion\": 1, \"commands\": {\"app:firefox\": {\"alias\": \"ff\"}}}"));
+        const Result imported = omago({"import", "omacast"});
+        QCOMPARE(imported.exitCode, 0);
+        QVERIFY2(imported.output.contains("  1 command settings"), qPrintable(imported.output));
+        const QJsonObject commands =
+            QJsonDocument::fromJson(Support::read(m_home.path() + "/.config/omago/commands.json")).object();
+        QCOMPARE(commands.value("commands").toObject().value("app:firefox").toObject().value("alias").toString(),
+                 QString("ff"));
+        // Shown nowhere: an import needs no window.
+        QVERIFY(!state().value("shown").toBool());
+        QFile::remove(db + "/settings.json");
+
+        // A folder of its own, given relative to where it is run.
+        QVERIFY(Support::write(m_home.path() + "/copy/db/settings.json",
+                               "{\"commands\": {\"app:foot\": {\"enabled\": false}}}"));
+        QProcess process;
+        process.setProcessEnvironment(m_environment);
+        process.setWorkingDirectory(m_home.path());
+        process.start(OMAGO_BINARY, {"import", "omacast", "copy"});
+        QVERIFY(process.waitForFinished(15000));
+        QCOMPARE(process.exitCode(), 0);
+        QVERIFY(process.readAllStandardOutput().contains("Imported from " + m_home.path().toUtf8() + "/copy:"));
+        QVERIFY(omago({"import", "omacast", "--demo"}).errors.contains("the demo imports nothing"));
     }
 
     void theClientLoadsQtCoreAndNothingElseOfQt() {

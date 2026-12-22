@@ -30,6 +30,11 @@ public:
     void update(const QString &id, const std::function<void(RootSearch::Settings &)> &change);
     // New favourite places, from RootSearch::reorderFavorites.
     void setFavoriteOrders(const QHash<QString, std::optional<int>> &orders);
+    // Adds what another launcher's settings say (omago import omacast)
+    // where these say nothing: an alias no other command has, a favourite
+    // after these in its own order, a command turned off. The number of
+    // commands changed.
+    int merge(const QHash<QString, RootSearch::Settings> &other);
     QString problem() const { return m_store.problem(); }
     bool readOnly() const { return m_store.readOnly(); }
     QString path() const { return m_store.path(); }
@@ -67,6 +72,12 @@ public:
     void recordVisit(const QString &id, const QString &query, qint64 nowMs);
     // Forgets what was learned about one command.
     void reset(const QString &id);
+    // Adds what another launcher learned; a command both know keeps the
+    // greater score. The number of commands added or raised.
+    int merge(const QHash<QString, Frecency::Entry> &items, const QStringList &searchHistory);
+    // The two records of one command as one: the greater score, the later
+    // visit, the search terms of both.
+    static Frecency::Entry mergeEntry(const Frecency::Entry &mine, const Frecency::Entry &other);
     QString problem() const { return m_store.problem(); }
     bool readOnly() const { return m_store.readOnly(); }
     QString path() const { return m_store.path(); }
@@ -105,6 +116,9 @@ public:
     void save(const Calculator::HistoryEntry &entry, qint64 nowMs);
     bool remove(const QString &id);
     void clear();
+    // Adds calculations not saved here yet, within the history's age and
+    // length; the number added.
+    int merge(const QList<Calculator::HistoryEntry> &entries, qint64 nowMs);
     QString problem() const { return m_store.problem(); }
     bool readOnly() const { return m_store.readOnly(); }
     QString path() const { return m_store.path(); }

@@ -32,6 +32,12 @@ qint64 now();
 // waits as long as it takes.
 bool send(const QString &path, const QStringList &words, Reply *reply, int timeoutMs = 3000, qint64 clock = 0);
 
+// The views a key binding opens by name (`omago toggle clipboard`): each
+// name is the view's kind, opened by a builtin command.
+QStringList viewNames();
+// The builtin that opens the view, or nothing for a name that isn't one.
+QString viewCommand(const QString &name);
+
 // The daemon program: beside this one in a build, or where it is installed.
 QString daemonPath();
 

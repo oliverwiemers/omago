@@ -1,6 +1,7 @@
 // omago-daemon: the launcher's window, kept running so the key binding finds
 // it there. `omago` (client.h) starts it and passes it its words.
 
+#include <QDateTime>
 #include <QDir>
 #include <QGuiApplication>
 #include <QIcon>
@@ -27,6 +28,7 @@
 #include "client.h"
 #include "clipboardstore.h"
 #include "emojistore.h"
+#include "importer.h"
 #include "clipboardwatcher.h"
 #include "config.h"
 #include "demo.h"
@@ -277,6 +279,29 @@ int main(int argc, char *argv[]) {
             const QString error = launcher.run(request.words.value(1), request.clock);
             return {error.isEmpty(), error};
         }
+        if (what == "import") {
+            // The demo's stores are made up and thrown away.
+            if (demo)
+                return {false, QStringLiteral("the demo imports nothing; it runs apart from your own Omago")};
+            const QString folder = request.words.size() > 2 ? request.words[2] : Import::omacastFolder();
+            const Import::Report report = Import::omacast(folder, {&commands, &frecency, &calculator, &clipboard, &emoji},
+                                                          QDateTime::currentMSecsSinceEpoch());
+            return {report.found, Import::summary(report, folder)};
+        }
+        // A view by name (a key binding's `omago toggle clipboard`): opened
+        // over the root, or hidden when it is what's in front.
+        const QString view = request.words.value(1);
+        if ((what == "toggle" || what == "show") && !view.isEmpty()) {
+            const QString id = Client::viewCommand(view);
+            if (id.isEmpty())
+                return {false, QStringLiteral("there is no view '%1'").arg(view)};
+            if (what == "toggle" && launcher.shown() && launcher.viewKind() == view && launcher.depth() == 1) {
+                launcher.hide();
+                return {};
+            }
+            const QString error = launcher.run(id, request.clock);
+            return {error.isEmpty(), error};
+        }
         if (what == "toggle")
             launcher.toggle(request.clock);
         else if (what == "show")
@@ -297,6 +322,7 @@ int main(int argc, char *argv[]) {
                                                                   {"contentVisible", surface.contentVisible()},
                                                                   {"active", window->isActive()},
                                                                   {"mode", mode == Surface::Mode::Remap ? "remap" : "keep-mapped"},
+                                                                  {"view", launcher.viewKind()},
                                                                   {"screen", window->screen() ? window->screen()->name() : QString()},
                                                               })
                                                   .toJson(QJsonDocument::Compact))};

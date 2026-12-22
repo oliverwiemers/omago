@@ -25,13 +25,18 @@ namespace {
 
 const char *usage = "Usage: omago [command]\n"
                     "\n"
-                    "  toggle                Show the launcher, or hide it (the default)\n"
-                    "  show, hide            Show it, or hide it\n"
+                    "  toggle [view]         Show the launcher, or hide it (the default); with a\n"
+                    "                        view, open it, or hide it when it is in front:\n"
+                    "                        clipboard, emoji, themes or windows\n"
+                    "  show [view], hide     Show it, or hide it\n"
                     "  daemon                Start without showing it; the key binding finds it running\n"
                     "  quit                  Stop the running Omago\n"
                     "  run <id>              Run a command without showing the launcher, or open its\n"
                     "                        view: builtin:window-management.leftHalf,\n"
                     "                        builtin:switch-windows, builtin:switch-theme, app:<desktop id>\n"
+                    "  import omacast [dir]  Add omacast's aliases, favorites, disabled commands,\n"
+                    "                        what it learned, Calculator and Clipboard History and\n"
+                    "                        emoji to Omago's; nothing Omago has is replaced\n"
                     "  call <method> [json]  Call a method of the running Omago and print its answer\n"
                     "\n"
                     "Options:\n"
@@ -40,7 +45,17 @@ const char *usage = "Usage: omago [command]\n"
                     "  -h, --help     Show this\n"
                     "  -v, --version  Show the version\n";
 
-const QStringList commands{"toggle", "show", "hide", "daemon", "quit", "call", "run"};
+const QStringList commands{"toggle", "show", "hide", "daemon", "quit", "call", "run", "import"};
+
+const struct {
+    const char *name;
+    const char *command;
+} views[] = {
+    {"clipboard", "builtin:clipboard-history"},
+    {"emoji", "builtin:emoji-picker"},
+    {"themes", "builtin:switch-theme"},
+    {"windows", "builtin:switch-windows"},
+};
 
 QString runtimeDirectory() {
     // An XDG directory counts only when it is absolute, as the spec says.
@@ -149,6 +164,20 @@ bool Client::send(const QString &path, const QStringList &words, Reply *reply, i
     return true;
 }
 
+QStringList Client::viewNames() {
+    QStringList names;
+    for (const auto &view : views)
+        names << QLatin1String(view.name);
+    return names;
+}
+
+QString Client::viewCommand(const QString &name) {
+    for (const auto &view : views)
+        if (name == QLatin1String(view.name))
+            return QLatin1String(view.command);
+    return QString();
+}
+
 QString Client::daemonPath() {
     const QString self = QFileInfo(QStringLiteral("/proc/self/exe")).canonicalFilePath();
     const QString directory = QFileInfo(self).absolutePath();
@@ -193,7 +222,20 @@ int Client::main(int argc, char **argv, Options options) {
         std::fputs("omago: run needs one command id, such as: omago run builtin:window-management.leftHalf\n", stderr);
         return 2;
     }
-    if (command != "call" && command != "run" && words.size() > 1) {
+    if ((command == "toggle" || command == "show") && words.size() == 2 && viewCommand(words[1]).isEmpty()) {
+        std::fprintf(stderr, "omago: there is no view '%s'; there are %s\n", qPrintable(words[1]),
+                     qPrintable(viewNames().join(", ")));
+        return 2;
+    }
+    if (command == "import" && (words.value(1) != "omacast" || words.size() > 3)) {
+        std::fputs("omago: import takes omacast and, if its data is elsewhere, its folder: omago import omacast\n", stderr);
+        return 2;
+    }
+    // The daemon runs elsewhere: a folder goes to it whole.
+    if (command == "import" && words.size() == 3)
+        words[2] = QFileInfo(words[2]).absoluteFilePath();
+    const bool takesView = command == "toggle" || command == "show";
+    if (command != "call" && command != "run" && command != "import" && words.size() > (takesView ? 2 : 1)) {
         std::fprintf(stderr, "omago: %s takes no arguments\n", qPrintable(command));
         return 2;
     }
@@ -206,7 +248,8 @@ int Client::main(int argc, char **argv, Options options) {
 
     const QString socket = options.socket.isEmpty() ? socketPath(demo) : options.socket;
     Reply reply;
-    if (send(socket, words, &reply, command == "call" || command == "run" ? 10000 : 3000, started))
+    const int timeout = command == "import" ? 60000 : command == "call" || command == "run" ? 10000 : 3000;
+    if (send(socket, words, &reply, timeout, started))
         return answer(reply);
 
     // Nothing is running.
@@ -225,7 +268,7 @@ int Client::main(int argc, char **argv, Options options) {
     auto reached = [&] {
         for (int attempt = 0; attempt < 100; ++attempt) {
             QThread::msleep(30);
-            if (send(socket, words, &reply, 3000, started))
+            if (send(socket, words, &reply, timeout, started))
                 return true;
         }
         return false;

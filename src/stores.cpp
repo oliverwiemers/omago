@@ -3,6 +3,8 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QJsonArray>
+#include <QSet>
+#include <algorithm>
 #include <QTimer>
 
 CommandStore::CommandStore(const QString &root, QObject *parent)
@@ -80,6 +82,52 @@ void CommandStore::setFavoriteOrders(const QHash<QString, std::optional<int>> &o
     write();
 }
 
+int CommandStore::merge(const QHash<QString, RootSearch::Settings> &other) {
+    QSet<QString> aliases;
+    int order = -1;
+    for (const RootSearch::Settings &settings : std::as_const(m_commands)) {
+        if (!settings.alias.isEmpty())
+            aliases.insert(settings.alias);
+        if (settings.favoriteOrder)
+            order = std::max(order, *settings.favoriteOrder);
+    }
+    // In the other's order, so its favourites keep theirs.
+    QStringList ids = other.keys();
+    std::sort(ids.begin(), ids.end(), [&](const QString &a, const QString &b) {
+        const auto oa = other.value(a).favoriteOrder, ob = other.value(b).favoriteOrder;
+        if (oa.has_value() != ob.has_value())
+            return oa.has_value();
+        return oa != ob ? oa.value_or(0) < ob.value_or(0) : a < b;
+    });
+    int changed = 0;
+    for (const QString &id : ids) {
+        const RootSearch::Settings &theirs = other[id];
+        RootSearch::Settings settings = m_commands.value(id);
+        bool touched = false;
+        const QString alias = theirs.alias.trimmed().toLower();
+        if (settings.alias.isEmpty() && !alias.isEmpty() && !aliases.contains(alias)) {
+            settings.alias = alias;
+            aliases.insert(alias);
+            touched = true;
+        }
+        if (!settings.favoriteOrder && theirs.favoriteOrder) {
+            settings.favoriteOrder = ++order;
+            touched = true;
+        }
+        if (settings.enabled && !theirs.enabled) {
+            settings.enabled = false;
+            touched = true;
+        }
+        if (touched) {
+            m_commands.insert(id, settings);
+            ++changed;
+        }
+    }
+    if (changed)
+        write();
+    return changed;
+}
+
 void CommandStore::write() {
     QJsonObject data = m_store.data();
     QJsonObject commands;
@@ -155,6 +203,44 @@ void FrecencyStore::recordVisit(const QString &id, const QString &query, qint64 
     write();
 }
 
+Frecency::Entry FrecencyStore::mergeEntry(const Frecency::Entry &mine, const Frecency::Entry &other) {
+    Frecency::Entry merged = mine;
+    if (other.anchor && (!mine.anchor || *other.anchor > *mine.anchor))
+        merged.anchor = other.anchor;
+    merged.openedAt = std::max(mine.openedAt, other.openedAt);
+    for (const Ranker::SearchTerm &term : other.searchTerms) {
+        const bool known = std::any_of(merged.searchTerms.cbegin(), merged.searchTerms.cend(),
+                                       [&](const Ranker::SearchTerm &t) { return t.term == term.term; });
+        if (!known)
+            merged.searchTerms << term;
+    }
+    std::sort(merged.searchTerms.begin(), merged.searchTerms.end(),
+              [](const Ranker::SearchTerm &a, const Ranker::SearchTerm &b) { return a.at > b.at; });
+    merged.searchTerms = merged.searchTerms.mid(0, Frecency::MaxSearchTerms);
+    return merged;
+}
+
+int FrecencyStore::merge(const QHash<QString, Frecency::Entry> &items, const QStringList &searchHistory) {
+    int changed = 0;
+    for (auto it = items.constBegin(); it != items.constEnd(); ++it) {
+        const auto mine = m_items.constFind(it.key());
+        if (mine == m_items.constEnd()) {
+            m_items.insert(it.key(), *it);
+            ++changed;
+        } else if (it->anchor && (!mine->anchor || *it->anchor > *mine->anchor)) {
+            m_items.insert(it.key(), mergeEntry(*mine, *it));
+            ++changed;
+        }
+    }
+    QStringList history = m_history;
+    for (const QString &query : searchHistory)
+        if (!query.trimmed().isEmpty() && !history.contains(query.trimmed()))
+            history << query.trimmed();
+    m_history = history.mid(0, SearchHistoryLimit);
+    write();
+    return changed;
+}
+
 void FrecencyStore::reset(const QString &id) {
     if (m_items.remove(id))
         write();
@@ -203,6 +289,32 @@ bool CalculatorStore::remove(const QString &id) {
         return false;
     write();
     return true;
+}
+
+int CalculatorStore::merge(const QList<Calculator::HistoryEntry> &entries, qint64 nowMs) {
+    QSet<QString> queries, ids;
+    for (const Calculator::HistoryEntry &entry : std::as_const(m_history)) {
+        queries.insert(entry.query);
+        ids.insert(entry.id);
+    }
+    QList<Calculator::HistoryEntry> next = m_history;
+    int added = 0;
+    for (Calculator::HistoryEntry entry : entries) {
+        if (queries.contains(entry.query) || nowMs - entry.createdAt >= Calculator::HistoryMaxAgeMs)
+            continue;
+        while (entry.id.isEmpty() || ids.contains(entry.id))
+            entry.id = QString::number(std::max(entry.createdAt, entry.id.toLongLong()) + 1);
+        queries.insert(entry.query);
+        ids.insert(entry.id);
+        next << entry;
+        ++added;
+    }
+    std::stable_sort(next.begin(), next.end(), [](const Calculator::HistoryEntry &a, const Calculator::HistoryEntry &b) {
+        return a.createdAt > b.createdAt;
+    });
+    m_history = next.mid(0, Calculator::HistoryLimit);
+    write();
+    return added;
 }
 
 void CalculatorStore::clear() {

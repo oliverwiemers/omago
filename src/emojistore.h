@@ -43,8 +43,9 @@ public:
     bool removeRecent(const QString &symbol);
     void clearRecent();
     void setTone(const QString &tone);
-    // Adds what another launcher learned (omago import omacast): visits
-    // are kept where both have one, pins are added after these.
+    // Adds what another launcher learned (omago import omacast): an emoji
+    // both know keeps the greater score, pins are added after these, and
+    // its tone is taken while this one has none.
     void merge(const QHash<QString, Frecency::Entry> &items, const QStringList &pinned, const QString &tone);
 
     QString problem() const { return m_store.problem(); }

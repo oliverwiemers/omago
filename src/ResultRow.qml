@@ -209,7 +209,7 @@ Item {
                     textFormat: Text.PlainText
                     // From the question to the answer, whichever way the
                     // language reads.
-                    text: Qt.application.layoutDirection === Qt.RightToLeft ? "←" : "→"
+                    text: row.rightToLeft ? "←" : "→"
                     color: theme.foreground
                     opacity: 0.7
                     font.pixelSize: row.px(13)
