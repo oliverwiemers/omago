@@ -1,7 +1,9 @@
 // Adapted from the Tuna-style Omago's demo.cpp.
 #include "demo.h"
 
+#include <QBuffer>
 #include <QColor>
+#include <QCryptographicHash>
 #include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
@@ -16,6 +18,7 @@
 #include <QTimer>
 
 #include "calculator.h"
+#include "clipboardstore.h"
 #include "omarchymenu.h"
 #include "stores.h"
 
@@ -242,6 +245,61 @@ Demo::Files Demo::populate(const QString &root, const Paths &paths) {
         if (const auto r = Calculator::evaluate(QString::fromUtf8(c.query), env))
             calculator.save({{}, r->input, r->result, r->copy, r->kind, 0}, now - c.ago * 60 * 1000);
     calculator.flush();
+
+    // A clipboard of made-up copies: notes, a link, a colour, a command
+    // copied a few times, a screenshot, a picture file and a pinned line.
+    ClipboardStore clipboard(paths.data);
+    auto md5 = [](const QByteArray &data) {
+        return QString::fromLatin1(QCryptographicHash::hash(data, QCryptographicHash::Md5).toHex());
+    };
+    auto copied = [&](const QString &text, const char *appId, const char *app, qint64 minutesAgo, int times = 1) {
+        ClipboardHistory::Observation o;
+        o.type = "text";
+        o.text = text;
+        o.mime = text.startsWith("file://") ? "text/uri-list" : "text/plain";
+        o.hash = md5(text.toUtf8());
+        o.bytes = text.toUtf8().size();
+        o.source = ClipboardHistory::Source{appId, app};
+        for (int i = times - 1; i >= 0; --i)
+            clipboard.record(o, now - minutesAgo * 60 * 1000 - i * 3600 * 1000);
+    };
+    auto picture = [&](const QString &path, const DemoTheme &theme) {
+        QByteArray png;
+        QBuffer buffer(&png);
+        buffer.open(QIODevice::WriteOnly);
+        preview(theme).save(&buffer, "PNG");
+        write(path, png);
+        return png;
+    };
+    copied("ssh harbour.example.org", "foot", "Foot", 6 * 24 * 60);
+    copied("Sunrise over the harbour, then the tide turns at 7:40. Bring the tide tables and a warm coat; the wind "
+           "picks up after noon.\n\nThe ferry leaves from pier 3.",
+           "omawrite", "Omawrite", 3 * 24 * 60);
+    copied("mailto:crew@example.org", "chromium", "Chromium", 26 * 60);
+    const QString harbour = root + "/Pictures/harbour-at-dawn.png";
+    picture(harbour, themes[5]);
+    copied("file://" + harbour, "folio", "Folio", 22 * 60);
+    {
+        const QByteArray png = picture(clipboard.directory() + "/screenshot.png", themes[0]);
+        const QString path = clipboard.directory() + "/" + md5(png) + ".png";
+        QFile::rename(clipboard.directory() + "/screenshot.png", path);
+        ClipboardHistory::Observation o;
+        o.type = "image";
+        o.path = path;
+        o.mime = "image/png";
+        o.hash = md5(png);
+        o.bytes = png.size();
+        o.source = ClipboardHistory::Source{"chromium", "Chromium"};
+        clipboard.record(o, now - 3 * 3600 * 1000);
+    }
+    copied("git commit -m \"Fix the tide calculation\"", "foot", "Foot", 2 * 60, 3);
+    copied("#7aa2f7", "chromium", "Chromium", 64);
+    copied("https://learn.omacom.io/2/the-omarchy-manual", "chromium", "Chromium", 20);
+    copied("Meet at the harbour at 7, bring the tide tables.", "omawrite", "Omawrite", 5);
+    for (const ClipboardHistory::Entry &e : clipboard.entries())
+        if (e.text.startsWith("ssh "))
+            clipboard.setPinned(e.id, true, now);
+    clipboard.flush();
     return files;
 }
 

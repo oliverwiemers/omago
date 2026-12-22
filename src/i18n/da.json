@@ -13,14 +13,21 @@
   "%1 can't be opened": "%1 kan ikke åbnes",
   "%1 can't be read: %2": "%1 kan ikke læses: %2",
   "%1 can't open a new window": "%1 kan ikke åbne et nyt vindue",
+  "%1 could not be opened": "%1 kunne ikke åbnes",
   "%1 could not be started": "%1 kunne ikke startes",
   "%1 disabled": "%1 deaktiveret",
   "%1 enabled": "%1 aktiveret",
   "%1 is already set up": "%1 er allerede sat op",
   "%1 is no longer installed": "%1 er ikke længere installeret",
+  "%1 is not an image": "%1 er ikke et billede",
+  "%1 no longer exists": "%1 findes ikke længere",
   "%Ln days ago": {
     "one": "For %Ln dag siden",
     "other": "For %Ln dage siden"
+  },
+  "%n Files": {
+    "one": "%n fil",
+    "other": "%n filer"
   },
   "%n days ago": {
     "one": "for %n dag siden",
@@ -33,6 +40,10 @@
   "%n min ago": {
     "one": "for %n min. siden",
     "other": "for %n min. siden"
+  },
+  "%n more to paste with Paste Next": {
+    "one": "%n mere at indsætte med Indsæt næste",
+    "other": "%n mere at indsætte med Indsæt næste"
   },
   "About the selected row": "Om den valgte række",
   "Acres": {
@@ -50,6 +61,7 @@
   "Alias removed": "Alias fjernet",
   "Alias saved": "Alias gemt",
   "All": "Alle",
+  "All Types": "Alle typer",
   "All actions": "Alle handlinger",
   "Almost Maximize": "Næsten maksimer",
   "Always on Top": "Altid øverst",
@@ -156,14 +168,23 @@
     "other": "Århundreder"
   },
   "Change Alias": "Skift alias",
+  "Characters": "Tegn",
   "China": "Kina",
   "Class": "Klasse",
+  "Clipboard": "Udklipsholder",
+  "Clipboard History": "Udklipshistorik",
+  "Clipboard History is off: %1 could not be started": "Udklipshistorikken er slået fra: %1 kunne ikke startes",
+  "Clipboard History is off: the clipboard watcher keeps ending": "Udklipshistorikken er slået fra: overvågningen af udklipsholderen stopper hele tiden",
+  "Clipboard History isn't available": "Udklipshistorikken er ikke tilgængelig",
   "Close Window": "Luk vindue",
   "Close the window in Switch Windows": "Luk vinduet i Skift vindue",
   "Closing %1": "Lukker %1",
   "Color": "Farve",
+  "Colors": "Farver",
   "Command": "Kommando",
   "Commands": "Kommandoer",
+  "Compose Email": "Skriv e-mail",
+  "Content type": "Indholdstype",
   "Copenhagen": "København",
   "Copied to Clipboard": "Kopieret til udklipsholderen",
   "Copy Answer": "Kopiér svar",
@@ -171,8 +192,13 @@
   "Copy Desktop ID": "Kopiér desktop-id",
   "Copy Error Message": "Kopiér fejlmeddelelse",
   "Copy Question and Answer": "Kopiér spørgsmål og svar",
+  "Copy Text from Image": "Kopiér tekst fra billede",
+  "Copy Text from QR Code": "Kopiér tekst fra QR-kode",
+  "Copy something and it shows up here.": "Kopiér noget, så dukker det op her.",
   "Copy the answer": "Kopiér svaret",
   "Copy the desktop ID or command": "Kopiér desktop-id eller kommando",
+  "Copy the entry": "Kopiér posten",
+  "Copy to Clipboard": "Kopiér til udklipsholder",
   "Copying failed: %1": "Kopiering mislykkedes: %1",
   "Cubic Centimeters": {
     "one": "Kubikcentimeter",
@@ -237,6 +263,8 @@
     "one": "Elektronvolt",
     "other": "Elektronvolt"
   },
+  "Email": "E-mail",
+  "Emoji & Symbols": "Emoji og symboler",
   "Ems": {
     "one": "Em",
     "other": "Em"
@@ -260,10 +288,13 @@
     "one": "Fod i sekundet",
     "other": "Fod i sekundet"
   },
+  "File": "Fil",
+  "Files": "Filer",
   "First Fourth": "Første fjerdedel",
   "First Third": "Første tredjedel",
   "First Three Fourths": "Første tre fjerdedele",
   "First Two Thirds": "Første to tredjedele",
+  "First copied": "Først kopieret",
   "Fluid Ounces": {
     "one": "Flydende unse",
     "other": "Flydende unser"
@@ -338,6 +369,9 @@
   "Hyprland refused %1": "Hyprland afviste %1",
   "ID": "Id",
   "Icelandic Krona": "Islandsk krone",
+  "Image": "Billede",
+  "Image size": "Billedstørrelse",
+  "Images": "Billeder",
   "Imperial Gallons": {
     "one": "Britisk gallon",
     "other": "Britiske gallons"
@@ -353,6 +387,7 @@
   "India": "Indien",
   "Indian Rupee": "Indisk rupee",
   "Indonesian Rupiah": "Indonesisk rupiah",
+  "Information": "Oplysninger",
   "Japanese Yen": "Japansk yen",
   "Joules": {
     "one": "Joule",
@@ -438,11 +473,14 @@
   "Last Third": "Sidste tredjedel",
   "Last Three Fourths": "Sidste tre fjerdedele",
   "Last Two Thirds": "Sidste to tredjedele",
+  "Last copied": "Senest kopieret",
   "Left Half": "Venstre halvdel",
   "Light Years": {
     "one": "Lysår",
     "other": "Lysår"
   },
+  "Link": "Link",
+  "Links": "Links",
   "Lisbon": "Lissabon",
   "Liters": {
     "one": "Liter",
@@ -605,6 +643,8 @@
   },
   "Next Monitor": "Næste skærm",
   "No Calculations Yet": "Ingen beregninger endnu",
+  "No Clipboard Entries": "Ingen poster i udklipsholderen",
+  "No QR code found": "Ingen QR-kode fundet",
   "No actions": "Ingen handlinger",
   "No alias": "Intet alias",
   "No focused window": "Intet vindue i fokus",
@@ -612,7 +652,9 @@
   "No open windows": "Ingen åbne vinduer",
   "No results": "Ingen resultater",
   "No room on the monitor": "Ingen plads på skærmen",
+  "No text found in the image": "Ingen tekst fundet i billedet",
   "Norwegian Krone": "Norsk krone",
+  "Nothing to paste next": "Intet at indsætte som næste",
   "Nothing to restore": "Intet at gendanne",
   "Number": "Tal",
   "Octal": "Oktal",
@@ -625,10 +667,13 @@
   "Open Application": "Åbn program",
   "Open Calculator History": "Åbn lommeregnerhistorik",
   "Open Command": "Åbn kommando",
+  "Open File": "Åbn fil",
   "Open Menu": "Åbn menu",
   "Open New Window": "Åbn nyt vindue",
   "Open a new window": "Åbn et nyt vindue",
+  "Open in Browser": "Åbn i browser",
   "Open in Omarchy Menu": "Åbn i Omarchy-menuen",
+  "Open the link or file": "Åbn linket eller filen",
   "Open the nth row": "Åbn den n'te række",
   "Open the original Omarchy menu": "Åbn den oprindelige Omarchy-menu",
   "Opens": "Åbner",
@@ -642,7 +687,13 @@
     "other": "Pascal"
   },
   "Paste Answer": "Indsæt svar",
+  "Paste Next": "Indsæt næste",
+  "Paste Sequentially from Here": "Indsæt efter tur herfra",
+  "Paste as Plain Text": "Indsæt som ren tekst",
+  "Paste into the window behind": "Indsæt i vinduet bagved",
   "Paste the answer": "Indsæt svaret",
+  "Paste to %1": "Indsæt i %1",
+  "Paste to Active App": "Indsæt i den aktive app",
   "Pebibytes": {
     "one": "Pebibyte",
     "other": "Pebibyte"
@@ -663,6 +714,10 @@
     "other": "Petabyte"
   },
   "Philippine Peso": "Filippinsk peso",
+  "Pick Color": "Vælg farve",
+  "Pin Entry": "Fastgør post",
+  "Pin or unpin the entry": "Fastgør eller frigør posten",
+  "Pinned": "Fastgjort",
   "Pints": {
     "one": "Pint",
     "other": "Pints"
@@ -705,6 +760,7 @@
   "Ranking reset": "Rangering nulstillet",
   "Reapply Theme": "Anvend tema igen",
   "Reasonable Size": "Passende størrelse",
+  "Recording is off: history = false under [clipboard] in config.toml.": "Optagelse er slået fra: history = false under [clipboard] i config.toml.",
   "Remove Alias": "Fjern alias",
   "Remove from Favorites": "Fjern fra favoritter",
   "Removed from Favorites": "Fjernet fra favoritter",
@@ -729,6 +785,7 @@
   "Scientific Notation": "Videnskabelig notation",
   "Search %1…": "Søg i %1…",
   "Search DuckDuckGo": "Søg med DuckDuckGo",
+  "Search Emoji & Symbols": "Søg emoji og symboler",
   "Search Google": "Søg med Google",
   "Search actions…": "Søg i handlinger…",
   "Search calculations…": "Søg i beregninger…",
@@ -744,8 +801,10 @@
   "Shekel": "Shekel",
   "Show all, apps or commands": "Vis alt, programmer eller kommandoer",
   "Show in File Manager": "Vis i filhåndtering",
+  "Show one type of entry": "Vis kun én slags poster",
   "Shut Down": "Luk ned",
   "Singapore Dollar": "Singaporeansk dollar",
+  "Source": "Kilde",
   "South African Rand": "Sydafrikansk rand",
   "Square Centimeters": {
     "one": "Kvadratcentimeter",
@@ -779,6 +838,7 @@
     "one": "Kvadratyard",
     "other": "Kvadratyards"
   },
+  "Start a sequence with Paste Sequentially from Here in Clipboard History": "Start en række med Indsæt efter tur herfra i udklipshistorikken",
   "Status": "Status",
   "Stones": {
     "one": "Stone",
@@ -815,22 +875,29 @@
     "one": "Terabyte",
     "other": "Terabyte"
   },
+  "Text": "Tekst",
   "Thai Baht": "Thailandsk baht",
   "The alias can't be saved": "Aliasset kan ikke gemmes",
   "The answer held no rates": "Svaret indeholdt ingen kurser",
   "The browser could not be opened": "Browseren kunne ikke åbnes",
+  "The entry's file is missing": "Postens fil mangler",
   "The exchange rates could not be fetched: %1": "Valutakurserne kunne ikke hentes: %1",
   "The exchange rates could not be kept: %1": "Valutakurserne kunne ikke gemmes: %1",
   "The file manager could not be opened": "Filhåndteringen kunne ikke åbnes",
+  "The image is missing": "Billedet mangler",
   "The themes could not be listed: %1": "Temaerne kunne ikke vises: %1",
   "The toast's actions": "Meddelelsens handlinger",
   "The window has closed": "Vinduet er lukket",
   "Theme": "Tema",
   "There is no command %1": "Der er ingen kommando %1",
   "There is no other monitor": "Der er ingen anden skærm",
+  "There is no text on the clipboard": "Der er ingen tekst i udklipsholderen",
   "Third Fourth": "Tredje fjerdedel",
+  "This entry is no longer in Clipboard History": "Denne post er ikke længere i udklipshistorikken",
   "This overview": "Denne oversigt",
   "This removes every calculation from Calculator History.": "Dette fjerner alle beregninger fra lommeregnerhistorikken.",
+  "This removes every unpinned entry from Clipboard History. Pinned entries are kept.": "Det fjerner alle poster i udklipshistorikken, der ikke er fastgjort. Fastgjorte poster bliver.",
+  "Times copied": "Antal kopieringer",
   "Title": "Titel",
   "Today": "I dag",
   "Toggle Fullscreen": "Slå fuld skærm til/fra",
@@ -869,6 +936,7 @@
   "Type": "Type",
   "Type a calculation in the root search, then copy or paste the answer.": "Skriv en beregning i søgningen, og kopiér eller indsæt svaret.",
   "Type something first": "Skriv noget først",
+  "Type to filter entries…": "Skriv for at filtrere poster…",
   "URL": "URL",
   "US Dollar": "Amerikansk dollar",
   "Undo": "Fortryd",
@@ -877,6 +945,8 @@
   "Unknown action %1": "Ukendt handling %1",
   "Unknown command %1": "Ukendt kommando %1",
   "Unknown window command %1": "Ukendt vindueskommando %1",
+  "Unpin Entry": "Frigør post",
+  "Unpinned": "Frigjort",
   "Use “%1” with…": "Brug “%1” med…",
   "Vienna": "Wien",
   "Volts": {
@@ -899,6 +969,7 @@
   "Window": "Vindue",
   "Window Management": "Vinduesstyring",
   "Window Management isn't available": "Vinduesstyring er ikke tilgængelig",
+  "Words": "Ord",
   "Work Days": {
     "one": "Arbejdsdag",
     "other": "Arbejdsdage"

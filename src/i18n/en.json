@@ -13,14 +13,21 @@
   "%1 can't be opened": "%1 can't be opened",
   "%1 can't be read: %2": "%1 can't be read: %2",
   "%1 can't open a new window": "%1 can't open a new window",
+  "%1 could not be opened": "%1 could not be opened",
   "%1 could not be started": "%1 could not be started",
   "%1 disabled": "%1 disabled",
   "%1 enabled": "%1 enabled",
   "%1 is already set up": "%1 is already set up",
   "%1 is no longer installed": "%1 is no longer installed",
+  "%1 is not an image": "%1 is not an image",
+  "%1 no longer exists": "%1 no longer exists",
   "%Ln days ago": {
     "one": "%Ln day ago",
     "other": "%Ln days ago"
+  },
+  "%n Files": {
+    "one": "%n File",
+    "other": "%n Files"
   },
   "%n days ago": {
     "one": "%n days ago",
@@ -33,6 +40,10 @@
   "%n min ago": {
     "one": "%n min ago",
     "other": "%n min ago"
+  },
+  "%n more to paste with Paste Next": {
+    "one": "%n more to paste with Paste Next",
+    "other": "%n more to paste with Paste Next"
   },
   "About the selected row": "About the selected row",
   "Acres": {
@@ -52,6 +63,7 @@
   "Alias removed": "Alias removed",
   "Alias saved": "Alias saved",
   "All": "All",
+  "All Types": "All Types",
   "All actions": "All actions",
   "Almost Maximize": "Almost Maximize",
   "Always on Top": "Always on Top",
@@ -174,15 +186,24 @@
     "other": "Centuries"
   },
   "Change Alias": "Change Alias",
+  "Characters": "Characters",
   "Chicago": "Chicago",
   "China": "China",
   "Class": "Class",
+  "Clipboard": "Clipboard",
+  "Clipboard History": "Clipboard History",
+  "Clipboard History is off: %1 could not be started": "Clipboard History is off: %1 could not be started",
+  "Clipboard History is off: the clipboard watcher keeps ending": "Clipboard History is off: the clipboard watcher keeps ending",
+  "Clipboard History isn't available": "Clipboard History isn't available",
   "Close Window": "Close Window",
   "Close the window in Switch Windows": "Close the window in Switch Windows",
   "Closing %1": "Closing %1",
   "Color": "Color",
+  "Colors": "Colors",
   "Command": "Command",
   "Commands": "Commands",
+  "Compose Email": "Compose Email",
+  "Content type": "Content type",
   "Copenhagen": "Copenhagen",
   "Copied to Clipboard": "Copied to Clipboard",
   "Copy Answer": "Copy Answer",
@@ -190,8 +211,13 @@
   "Copy Desktop ID": "Copy Desktop ID",
   "Copy Error Message": "Copy Error Message",
   "Copy Question and Answer": "Copy Question and Answer",
+  "Copy Text from Image": "Copy Text from Image",
+  "Copy Text from QR Code": "Copy Text from QR Code",
+  "Copy something and it shows up here.": "Copy something and it shows up here.",
   "Copy the answer": "Copy the answer",
   "Copy the desktop ID or command": "Copy the desktop ID or command",
+  "Copy the entry": "Copy the entry",
+  "Copy to Clipboard": "Copy to Clipboard",
   "Copying failed: %1": "Copying failed: %1",
   "Cubic Centimeters": {
     "one": "Cubic Centimeter",
@@ -262,6 +288,8 @@
     "one": "Electronvolt",
     "other": "Electronvolts"
   },
+  "Email": "Email",
+  "Emoji & Symbols": "Emoji & Symbols",
   "Ems": {
     "one": "Em",
     "other": "Ems"
@@ -285,10 +313,13 @@
     "one": "Foot Per Second",
     "other": "Feet Per Second"
   },
+  "File": "File",
+  "Files": "Files",
   "First Fourth": "First Fourth",
   "First Third": "First Third",
   "First Three Fourths": "First Three Fourths",
   "First Two Thirds": "First Two Thirds",
+  "First copied": "First copied",
   "Fluid Ounces": {
     "one": "Fluid Ounce",
     "other": "Fluid Ounces"
@@ -369,6 +400,9 @@
   "Hyprland refused %1": "Hyprland refused %1",
   "ID": "ID",
   "Icelandic Krona": "Icelandic Krona",
+  "Image": "Image",
+  "Image size": "Image size",
+  "Images": "Images",
   "Imperial Gallons": {
     "one": "Imperial Gallon",
     "other": "Imperial Gallons"
@@ -384,6 +418,7 @@
   "India": "India",
   "Indian Rupee": "Indian Rupee",
   "Indonesian Rupiah": "Indonesian Rupiah",
+  "Information": "Information",
   "Istanbul": "Istanbul",
   "Jakarta": "Jakarta",
   "Japan": "Japan",
@@ -479,12 +514,15 @@
   "Last Third": "Last Third",
   "Last Three Fourths": "Last Three Fourths",
   "Last Two Thirds": "Last Two Thirds",
+  "Last copied": "Last copied",
   "Left Half": "Left Half",
   "Light Years": {
     "one": "Light Year",
     "other": "Light Years"
   },
   "Lima": "Lima",
+  "Link": "Link",
+  "Links": "Links",
   "Lisbon": "Lisbon",
   "Liters": {
     "one": "Liter",
@@ -660,6 +698,8 @@
   },
   "Next Monitor": "Next Monitor",
   "No Calculations Yet": "No Calculations Yet",
+  "No Clipboard Entries": "No Clipboard Entries",
+  "No QR code found": "No QR code found",
   "No actions": "No actions",
   "No alias": "No alias",
   "No focused window": "No focused window",
@@ -667,7 +707,9 @@
   "No open windows": "No open windows",
   "No results": "No results",
   "No room on the monitor": "No room on the monitor",
+  "No text found in the image": "No text found in the image",
   "Norwegian Krone": "Norwegian Krone",
+  "Nothing to paste next": "Nothing to paste next",
   "Nothing to restore": "Nothing to restore",
   "Number": "Number",
   "Octal": "Octal",
@@ -680,10 +722,13 @@
   "Open Application": "Open Application",
   "Open Calculator History": "Open Calculator History",
   "Open Command": "Open Command",
+  "Open File": "Open File",
   "Open Menu": "Open Menu",
   "Open New Window": "Open New Window",
   "Open a new window": "Open a new window",
+  "Open in Browser": "Open in Browser",
   "Open in Omarchy Menu": "Open in Omarchy Menu",
+  "Open the link or file": "Open the link or file",
   "Open the nth row": "Open the nth row",
   "Open the original Omarchy menu": "Open the original Omarchy menu",
   "Opens": "Opens",
@@ -700,7 +745,13 @@
     "other": "Pascals"
   },
   "Paste Answer": "Paste Answer",
+  "Paste Next": "Paste Next",
+  "Paste Sequentially from Here": "Paste Sequentially from Here",
+  "Paste as Plain Text": "Paste as Plain Text",
+  "Paste into the window behind": "Paste into the window behind",
   "Paste the answer": "Paste the answer",
+  "Paste to %1": "Paste to %1",
+  "Paste to Active App": "Paste to Active App",
   "Pebibytes": {
     "one": "Pebibyte",
     "other": "Pebibytes"
@@ -723,6 +774,10 @@
   },
   "Philippine Peso": "Philippine Peso",
   "Phoenix": "Phoenix",
+  "Pick Color": "Pick Color",
+  "Pin Entry": "Pin Entry",
+  "Pin or unpin the entry": "Pin or unpin the entry",
+  "Pinned": "Pinned",
   "Pints": {
     "one": "Pint",
     "other": "Pints"
@@ -766,6 +821,7 @@
   "Ranking reset": "Ranking reset",
   "Reapply Theme": "Reapply Theme",
   "Reasonable Size": "Reasonable Size",
+  "Recording is off: history = false under [clipboard] in config.toml.": "Recording is off: history = false under [clipboard] in config.toml.",
   "Remove Alias": "Remove Alias",
   "Remove from Favorites": "Remove from Favorites",
   "Removed from Favorites": "Removed from Favorites",
@@ -795,6 +851,7 @@
   "Scientific Notation": "Scientific Notation",
   "Search %1…": "Search %1…",
   "Search DuckDuckGo": "Search DuckDuckGo",
+  "Search Emoji & Symbols": "Search Emoji & Symbols",
   "Search Google": "Search Google",
   "Search actions…": "Search actions…",
   "Search calculations…": "Search calculations…",
@@ -813,9 +870,11 @@
   "Shekel": "Shekel",
   "Show all, apps or commands": "Show all, apps or commands",
   "Show in File Manager": "Show in File Manager",
+  "Show one type of entry": "Show one type of entry",
   "Shut Down": "Shut Down",
   "Singapore": "Singapore",
   "Singapore Dollar": "Singapore Dollar",
+  "Source": "Source",
   "South African Rand": "South African Rand",
   "Square Centimeters": {
     "one": "Square Centimeter",
@@ -849,6 +908,7 @@
     "one": "Square Yard",
     "other": "Square Yards"
   },
+  "Start a sequence with Paste Sequentially from Here in Clipboard History": "Start a sequence with Paste Sequentially from Here in Clipboard History",
   "Status": "Status",
   "Stockholm": "Stockholm",
   "Stones": {
@@ -890,22 +950,29 @@
     "one": "Terabyte",
     "other": "Terabytes"
   },
+  "Text": "Text",
   "Thai Baht": "Thai Baht",
   "The alias can't be saved": "The alias can't be saved",
   "The answer held no rates": "The answer held no rates",
   "The browser could not be opened": "The browser could not be opened",
+  "The entry's file is missing": "The entry's file is missing",
   "The exchange rates could not be fetched: %1": "The exchange rates could not be fetched: %1",
   "The exchange rates could not be kept: %1": "The exchange rates could not be kept: %1",
   "The file manager could not be opened": "The file manager could not be opened",
+  "The image is missing": "The image is missing",
   "The themes could not be listed: %1": "The themes could not be listed: %1",
   "The toast's actions": "The toast's actions",
   "The window has closed": "The window has closed",
   "Theme": "Theme",
   "There is no command %1": "There is no command %1",
   "There is no other monitor": "There is no other monitor",
+  "There is no text on the clipboard": "There is no text on the clipboard",
   "Third Fourth": "Third Fourth",
+  "This entry is no longer in Clipboard History": "This entry is no longer in Clipboard History",
   "This overview": "This overview",
   "This removes every calculation from Calculator History.": "This removes every calculation from Calculator History.",
+  "This removes every unpinned entry from Clipboard History. Pinned entries are kept.": "This removes every unpinned entry from Clipboard History. Pinned entries are kept.",
+  "Times copied": "Times copied",
   "Title": "Title",
   "Today": "Today",
   "Toggle Fullscreen": "Toggle Fullscreen",
@@ -946,6 +1013,7 @@
   "Type": "Type",
   "Type a calculation in the root search, then copy or paste the answer.": "Type a calculation in the root search, then copy or paste the answer.",
   "Type something first": "Type something first",
+  "Type to filter entries…": "Type to filter entries…",
   "URL": "URL",
   "US Dollar": "US Dollar",
   "UTC": "UTC",
@@ -955,6 +1023,8 @@
   "Unknown action %1": "Unknown action %1",
   "Unknown command %1": "Unknown command %1",
   "Unknown window command %1": "Unknown window command %1",
+  "Unpin Entry": "Unpin Entry",
+  "Unpinned": "Unpinned",
   "Use “%1” with…": "Use “%1” with…",
   "Vancouver": "Vancouver",
   "Vienna": "Vienna",
@@ -979,6 +1049,7 @@
   "Window": "Window",
   "Window Management": "Window Management",
   "Window Management isn't available": "Window Management isn't available",
+  "Words": "Words",
   "Work Days": {
     "one": "Work Day",
     "other": "Work Days"

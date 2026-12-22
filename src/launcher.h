@@ -8,6 +8,7 @@
 #include <QStringList>
 #include <QTimer>
 #include <QVariantList>
+#include <QVariantMap>
 
 #include "backend.h"
 #include "config.h"
@@ -94,6 +95,7 @@ class Launcher : public QObject {
     Q_PROPERTY(bool compact READ compact NOTIFY compactChanged)
     Q_PROPERTY(QString problem READ problem NOTIFY problemChanged)
     Q_PROPERTY(QString navigation READ navigation NOTIFY settingsChanged)
+    Q_PROPERTY(bool clipboardHistory READ clipboardHistory NOTIFY settingsChanged)
     // The view in front: its title (empty at the root), what the field asks.
     Q_PROPERTY(QString viewTitle READ viewTitle NOTIFY viewChanged)
     Q_PROPERTY(QString viewKind READ viewKind NOTIFY viewChanged)
@@ -102,7 +104,11 @@ class Launcher : public QObject {
     Q_PROPERTY(QString preview READ preview NOTIFY selectedChanged)
     Q_PROPERTY(QString previewTitle READ previewTitle NOTIFY selectedChanged)
     Q_PROPERTY(bool previewCurrent READ previewCurrent NOTIFY selectedChanged)
-    // The root filter (Ctrl+P): all, applications or commands.
+    // Clipboard History's detail pane for the selected entry: its text,
+    // image (a URL) or colour, and the information rows ({label, value}).
+    Q_PROPERTY(QVariantMap detail READ detail NOTIFY detailChanged)
+    // The filter (Ctrl+P): the root's all, applications or commands;
+    // Clipboard History's types.
     Q_PROPERTY(QString filter READ filter NOTIFY filterChanged)
     Q_PROPERTY(QString filterTitle READ filterTitle NOTIFY filterChanged)
     // A panel over the list: actions, about, toast (the toast's actions) or none.
@@ -148,6 +154,7 @@ public:
     bool compact() const { return m_compact; }
     QString problem() const { return m_problems.value(0); }
     QString navigation() const { return m_config.navigation; }
+    bool clipboardHistory() const { return m_config.clipboardHistory; }
     QString viewTitle() const { return current().view.title; }
     QString viewKind() const { return current().view.kind; }
     QString placeholder() const;
@@ -155,7 +162,8 @@ public:
     QString previewTitle() const;
     bool previewCurrent() const;
     int depth() const { return int(m_stack.size()) - 1; }
-    QString filter() const { return m_filter; }
+    QString filter() const { return depth() == 0 ? m_filter : current().filter; }
+    QVariantMap detail() const;
     QString filterTitle() const;
     QString panel() const { return m_panel; }
     QString panelTitle() const;
@@ -203,6 +211,8 @@ public:
     // An action by its id, from its own shortcut: open-new, copy (the
     // row's copy action), favorite-toggle, favorite-up, favorite-down, disable.
     Q_INVOKABLE void runShortcut(const QString &action);
+    // The action whose shortcut is `keys` ("Ctrl D"), on the selected row.
+    Q_INVOKABLE void runKeys(const QString &keys);
     // Ctrl+1…9: the nth row.
     Q_INVOKABLE void openNth(int n);
     Q_INVOKABLE void toggleActions();
@@ -243,6 +253,7 @@ signals:
     void problemChanged();
     void viewChanged();
     void filterChanged();
+    void detailChanged();
     void panelChanged();
     void toastChanged();
     void alertChanged();
@@ -259,6 +270,8 @@ private:
         QString selectedId;
         // The row the view opens on, until it is there or the user moves.
         QString pendingSelect = {};
+        // A view's own filter (Clipboard History's types).
+        QString filter = QStringLiteral("all");
     };
     struct Alert {
         RootSearch::Confirmation confirmation;

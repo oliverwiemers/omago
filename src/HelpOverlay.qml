@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls
 
 // Every keyboard shortcut, on F1, Ctrl+? or ? in an empty search.
 Rectangle {
@@ -62,6 +63,16 @@ Rectangle {
             ]
         },
         {
+            title: qsTr("Clipboard History"),
+            keys: [
+                ["↵", qsTr("Paste into the window behind")],
+                ["Ctrl ↵", qsTr("Copy the entry")],
+                ["Ctrl P", qsTr("Show one type of entry")],
+                ["Ctrl O", qsTr("Open the link or file")],
+                ["Ctrl Shift P", qsTr("Pin or unpin the entry")]
+            ]
+        },
+        {
             title: qsTr("Switch Windows"),
             keys: [
                 ["Ctrl W", qsTr("Close the window in Switch Windows")],
@@ -80,6 +91,13 @@ Rectangle {
         }
     ]
 
+    // ↑ ↓ and PgUp PgDn scroll it on a screen too short for every group.
+    function scroll(steps) {
+        const step = Math.abs(steps) > 1 ? flick.height * 0.9 : help.px(40)
+        const most = Math.max(0, flick.contentHeight - flick.height)
+        flick.contentY = Math.max(0, Math.min(most, flick.contentY + Math.sign(steps) * step))
+    }
+
     // Clicks stay here; Esc or F1 closes it.
     MouseArea { anchors.fill: parent }
 
@@ -96,6 +114,8 @@ Rectangle {
     }
 
     Flickable {
+        id: flick
+        objectName: "helpScroll"
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: heading.bottom
@@ -105,6 +125,7 @@ Rectangle {
         contentHeight: flow.implicitHeight
         boundsBehavior: Flickable.StopAtBounds
         clip: true
+        ScrollIndicator.vertical: ScrollIndicator {}
 
         Flow {
             id: flow

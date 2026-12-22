@@ -11,6 +11,7 @@
 
 #include "apps.h"
 #include "calculator.h"
+#include "clipboardhistory.h"
 #include "flea.h"
 #include "omarchymenu.h"
 #include "ranker.h"
@@ -121,10 +122,19 @@ QList<Section> windowSections(const QJsonArray &clients, const QList<Apps::Entry
                               bool blocks = false);
 std::optional<Candidate> windowCandidate(const QJsonArray &clients, const QList<Apps::Entry> &apps, const QString &address,
                                          bool blocks = false);
+// The name of the app a window class belongs to; the class itself when no
+// app claims it.
+QString appName(const QList<Apps::Entry> &apps, const QString &windowClass);
 // Switch Theme: Omarchy's themes, the current one checked.
 extern const QString ThemePrefix;
 Candidate themeCandidate(const Themes::Theme &theme, const QString &current);
 QList<Section> themeSections(const QList<Themes::Theme> &themes, const QString &current, const QString &query);
+// Clipboard History: Pinned in their order, then Today, Yesterday and
+// Earlier by the last copy; narrowed to a type and searched.
+extern const QString ClipboardPrefix;
+Candidate clipboardCandidate(const ClipboardHistory::Entry &entry, qint64 nowMs);
+QList<Section> clipboardSections(const QList<ClipboardHistory::Entry> &entries, const QString &query, const QString &filter,
+                                 qint64 nowMs);
 // "Search Google" and "Search DuckDuckGo" for what was typed.
 QList<Candidate> fallbacks(const QString &query);
 
@@ -156,6 +166,8 @@ struct Action {
 };
 
 QList<Action> actionsFor(const Candidate &candidate);
+// A Clipboard History entry's; `appName` is the window a paste goes to.
+QList<Action> clipboardActions(const ClipboardHistory::Entry &entry, const QString &appName);
 
 // The favourites' new order after `action` (favorite-add, favorite-remove,
 // favorite-up, favorite-down) on `id`; nothing for one taken out.

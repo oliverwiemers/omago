@@ -25,6 +25,8 @@
 #include "apps.h"
 #include "backend.h"
 #include "client.h"
+#include "clipboardstore.h"
+#include "clipboardwatcher.h"
 #include "config.h"
 #include "demo.h"
 #include "hyprland.h"
@@ -191,15 +193,21 @@ int main(int argc, char *argv[]) {
                                  : QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
     WindowManager windows(&hyprland, demo ? made.workspaces : WindowManager::defaultWorkspacesFile());
     ThemeSource themes(platform, demo ? made.themeName : ThemeSource::defaultCurrentFile());
-    Backend backend({&apps, &menu, &commands, &frecency, &calculator, &rates, &windows, &themes}, platform, &hyprland,
-                    runtime);
+    ClipboardStore clipboard(paths.data);
+    Backend backend({&apps, &menu, &commands, &frecency, &calculator, &rates, &windows, &themes, &clipboard}, platform,
+                    &hyprland, runtime);
     QObject::connect(&backend, &Backend::failed, &app,
                      [](const QString &message) { qWarning("omago: %s", qPrintable(message)); });
+    // The demo's history is made up and never watches the real clipboard.
+    ClipboardWatcher watcher(clipboard.directory());
+    QObject::connect(&watcher, &ClipboardWatcher::captured, &backend, &Backend::recordClipboard);
+    QObject::connect(&watcher, &ClipboardWatcher::failed, &backend, &Backend::failed);
 
     ConfigStore config(paths.configFile());
     Launcher launcher;
     auto configure = [&] {
         launcher.setConfig(config.config(), config.problems());
+        watcher.setEnabled(!demo && config.config().clipboardHistory);
         for (const QString &problem : config.problems())
             qWarning("omago: %s", qPrintable(problem));
     };

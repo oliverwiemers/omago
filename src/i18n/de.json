@@ -13,14 +13,21 @@
   "%1 can't be opened": "%1 kann nicht geöffnet werden",
   "%1 can't be read: %2": "%1 kann nicht gelesen werden: %2",
   "%1 can't open a new window": "%1 kann kein neues Fenster öffnen",
+  "%1 could not be opened": "%1 konnte nicht geöffnet werden",
   "%1 could not be started": "%1 konnte nicht gestartet werden",
   "%1 disabled": "%1 deaktiviert",
   "%1 enabled": "%1 aktiviert",
   "%1 is already set up": "%1 ist schon eingerichtet",
   "%1 is no longer installed": "%1 ist nicht mehr installiert",
+  "%1 is not an image": "%1 ist kein Bild",
+  "%1 no longer exists": "%1 gibt es nicht mehr",
   "%Ln days ago": {
     "one": "Vor %Ln Tag",
     "other": "Vor %Ln Tagen"
+  },
+  "%n Files": {
+    "one": "%n Datei",
+    "other": "%n Dateien"
   },
   "%n days ago": {
     "one": "vor %n Tag",
@@ -33,6 +40,10 @@
   "%n min ago": {
     "one": "vor %n Min.",
     "other": "vor %n Min."
+  },
+  "%n more to paste with Paste Next": {
+    "one": "Noch %n zum Einfügen mit „Nächstes einfügen“",
+    "other": "Noch %n zum Einfügen mit „Nächstes einfügen“"
   },
   "About the selected row": "Über die gewählte Zeile",
   "Acres": {
@@ -50,6 +61,7 @@
   "Alias removed": "Alias entfernt",
   "Alias saved": "Alias gespeichert",
   "All": "Alle",
+  "All Types": "Alle Typen",
   "All actions": "Alle Aktionen",
   "Almost Maximize": "Fast maximieren",
   "Always on Top": "Immer im Vordergrund",
@@ -157,13 +169,22 @@
     "other": "Jahrhunderte"
   },
   "Change Alias": "Alias ändern",
+  "Characters": "Zeichen",
   "Class": "Klasse",
+  "Clipboard": "Zwischenablage",
+  "Clipboard History": "Zwischenablageverlauf",
+  "Clipboard History is off: %1 could not be started": "Der Zwischenablageverlauf ist aus: %1 konnte nicht gestartet werden",
+  "Clipboard History is off: the clipboard watcher keeps ending": "Der Zwischenablageverlauf ist aus: Die Überwachung der Zwischenablage endet immer wieder",
+  "Clipboard History isn't available": "Der Zwischenablageverlauf ist nicht verfügbar",
   "Close Window": "Fenster schließen",
   "Close the window in Switch Windows": "Fenster in „Fenster wechseln“ schließen",
   "Closing %1": "%1 wird geschlossen",
   "Color": "Farbe",
+  "Colors": "Farben",
   "Command": "Befehl",
   "Commands": "Befehle",
+  "Compose Email": "E-Mail schreiben",
+  "Content type": "Inhaltstyp",
   "Copenhagen": "Kopenhagen",
   "Copied to Clipboard": "In die Zwischenablage kopiert",
   "Copy Answer": "Antwort kopieren",
@@ -171,8 +192,13 @@
   "Copy Desktop ID": "Desktop-ID kopieren",
   "Copy Error Message": "Fehlermeldung kopieren",
   "Copy Question and Answer": "Frage und Antwort kopieren",
+  "Copy Text from Image": "Text aus Bild kopieren",
+  "Copy Text from QR Code": "Text aus QR-Code kopieren",
+  "Copy something and it shows up here.": "Kopiere etwas, und es erscheint hier.",
   "Copy the answer": "Die Antwort kopieren",
   "Copy the desktop ID or command": "Desktop-ID oder Befehl kopieren",
+  "Copy the entry": "Den Eintrag kopieren",
+  "Copy to Clipboard": "In Zwischenablage kopieren",
   "Copying failed: %1": "Kopieren fehlgeschlagen: %1",
   "Cubic Centimeters": {
     "one": "Kubikzentimeter",
@@ -237,6 +263,8 @@
     "one": "Elektronenvolt",
     "other": "Elektronenvolt"
   },
+  "Email": "E-Mail",
+  "Emoji & Symbols": "Emoji & Symbole",
   "Ems": {
     "one": "Em",
     "other": "Em"
@@ -260,10 +288,13 @@
     "one": "Fuß pro Sekunde",
     "other": "Fuß pro Sekunde"
   },
+  "File": "Datei",
+  "Files": "Dateien",
   "First Fourth": "Erstes Viertel",
   "First Third": "Erstes Drittel",
   "First Three Fourths": "Erste drei Viertel",
   "First Two Thirds": "Erste zwei Drittel",
+  "First copied": "Zuerst kopiert",
   "Fluid Ounces": {
     "one": "Flüssigunze",
     "other": "Flüssigunzen"
@@ -338,6 +369,9 @@
   "Hyprland refused %1": "Hyprland hat %1 abgelehnt",
   "ID": "ID",
   "Icelandic Krona": "Isländische Krone",
+  "Image": "Bild",
+  "Image size": "Bildgröße",
+  "Images": "Bilder",
   "Imperial Gallons": {
     "one": "Britische Gallone",
     "other": "Britische Gallonen"
@@ -353,6 +387,7 @@
   "India": "Indien",
   "Indian Rupee": "Indische Rupie",
   "Indonesian Rupiah": "Indonesische Rupiah",
+  "Information": "Informationen",
   "Japanese Yen": "Japanischer Yen",
   "Joules": {
     "one": "Joule",
@@ -439,11 +474,14 @@
   "Last Third": "Letztes Drittel",
   "Last Three Fourths": "Letzte drei Viertel",
   "Last Two Thirds": "Letzte zwei Drittel",
+  "Last copied": "Zuletzt kopiert",
   "Left Half": "Linke Hälfte",
   "Light Years": {
     "one": "Lichtjahr",
     "other": "Lichtjahre"
   },
+  "Link": "Link",
+  "Links": "Links",
   "Lisbon": "Lissabon",
   "Liters": {
     "one": "Liter",
@@ -609,6 +647,8 @@
   },
   "Next Monitor": "Nächster Monitor",
   "No Calculations Yet": "Noch keine Rechnungen",
+  "No Clipboard Entries": "Keine Einträge in der Zwischenablage",
+  "No QR code found": "Kein QR-Code gefunden",
   "No actions": "Keine Aktionen",
   "No alias": "Kein Alias",
   "No focused window": "Kein Fenster im Fokus",
@@ -616,7 +656,9 @@
   "No open windows": "Keine offenen Fenster",
   "No results": "Keine Treffer",
   "No room on the monitor": "Kein Platz auf dem Monitor",
+  "No text found in the image": "Kein Text im Bild gefunden",
   "Norwegian Krone": "Norwegische Krone",
+  "Nothing to paste next": "Nichts mehr einzufügen",
   "Nothing to restore": "Nichts wiederherzustellen",
   "Number": "Zahl",
   "Octal": "Oktal",
@@ -629,10 +671,13 @@
   "Open Application": "Anwendung öffnen",
   "Open Calculator History": "Rechnerverlauf öffnen",
   "Open Command": "Befehl öffnen",
+  "Open File": "Datei öffnen",
   "Open Menu": "Menü öffnen",
   "Open New Window": "Neues Fenster öffnen",
   "Open a new window": "Neues Fenster öffnen",
+  "Open in Browser": "Im Browser öffnen",
   "Open in Omarchy Menu": "Im Omarchy-Menü öffnen",
+  "Open the link or file": "Den Link oder die Datei öffnen",
   "Open the nth row": "Die n-te Zeile öffnen",
   "Open the original Omarchy menu": "Das originale Omarchy-Menü öffnen",
   "Opens": "Öffnet",
@@ -646,7 +691,13 @@
     "other": "Pascal"
   },
   "Paste Answer": "Antwort einfügen",
+  "Paste Next": "Nächstes einfügen",
+  "Paste Sequentially from Here": "Ab hier nacheinander einfügen",
+  "Paste as Plain Text": "Als reinen Text einfügen",
+  "Paste into the window behind": "In das Fenster dahinter einfügen",
   "Paste the answer": "Die Antwort einfügen",
+  "Paste to %1": "In %1 einfügen",
+  "Paste to Active App": "In die aktive App einfügen",
   "Pebibytes": {
     "one": "Pebibyte",
     "other": "Pebibyte"
@@ -667,6 +718,10 @@
     "other": "Petabyte"
   },
   "Philippine Peso": "Philippinischer Peso",
+  "Pick Color": "Farbe wählen",
+  "Pin Entry": "Eintrag anheften",
+  "Pin or unpin the entry": "Den Eintrag anheften oder lösen",
+  "Pinned": "Angeheftet",
   "Pints": {
     "one": "Pint",
     "other": "Pints"
@@ -709,6 +764,7 @@
   "Ranking reset": "Rangfolge zurückgesetzt",
   "Reapply Theme": "Design erneut anwenden",
   "Reasonable Size": "Angemessene Größe",
+  "Recording is off: history = false under [clipboard] in config.toml.": "Die Aufzeichnung ist aus: history = false unter [clipboard] in config.toml.",
   "Remove Alias": "Alias entfernen",
   "Remove from Favorites": "Aus Favoriten entfernen",
   "Removed from Favorites": "Aus Favoriten entfernt",
@@ -734,6 +790,7 @@
   "Scientific Notation": "Wissenschaftliche Notation",
   "Search %1…": "%1 durchsuchen…",
   "Search DuckDuckGo": "Mit DuckDuckGo suchen",
+  "Search Emoji & Symbols": "Emoji & Symbole suchen",
   "Search Google": "Mit Google suchen",
   "Search actions…": "Aktionen durchsuchen…",
   "Search calculations…": "Rechnungen durchsuchen…",
@@ -749,9 +806,11 @@
   "Shekel": "Schekel",
   "Show all, apps or commands": "Alles, Apps oder Befehle zeigen",
   "Show in File Manager": "Im Dateimanager zeigen",
+  "Show one type of entry": "Nur eine Art von Einträgen zeigen",
   "Shut Down": "Herunterfahren",
   "Singapore": "Singapur",
   "Singapore Dollar": "Singapur-Dollar",
+  "Source": "Quelle",
   "South African Rand": "Südafrikanischer Rand",
   "Square Centimeters": {
     "one": "Quadratzentimeter",
@@ -785,6 +844,7 @@
     "one": "Quadratyard",
     "other": "Quadratyards"
   },
+  "Start a sequence with Paste Sequentially from Here in Clipboard History": "Beginne eine Folge mit „Ab hier nacheinander einfügen“ im Zwischenablageverlauf",
   "Status": "Status",
   "Stones": {
     "one": "Stone",
@@ -822,22 +882,29 @@
     "one": "Terabyte",
     "other": "Terabyte"
   },
+  "Text": "Text",
   "Thai Baht": "Thailändischer Baht",
   "The alias can't be saved": "Der Alias kann nicht gespeichert werden",
   "The answer held no rates": "Die Antwort enthielt keine Kurse",
   "The browser could not be opened": "Der Browser konnte nicht geöffnet werden",
+  "The entry's file is missing": "Die Datei des Eintrags fehlt",
   "The exchange rates could not be fetched: %1": "Die Wechselkurse konnten nicht abgerufen werden: %1",
   "The exchange rates could not be kept: %1": "Die Wechselkurse konnten nicht gespeichert werden: %1",
   "The file manager could not be opened": "Der Dateimanager konnte nicht geöffnet werden",
+  "The image is missing": "Das Bild fehlt",
   "The themes could not be listed: %1": "Die Designs konnten nicht aufgelistet werden: %1",
   "The toast's actions": "Aktionen der Meldung",
   "The window has closed": "Das Fenster wurde geschlossen",
   "Theme": "Design",
   "There is no command %1": "Es gibt keinen Befehl %1",
   "There is no other monitor": "Es gibt keinen anderen Monitor",
+  "There is no text on the clipboard": "In der Zwischenablage ist kein Text",
   "Third Fourth": "Drittes Viertel",
+  "This entry is no longer in Clipboard History": "Dieser Eintrag ist nicht mehr im Zwischenablageverlauf",
   "This overview": "Diese Übersicht",
   "This removes every calculation from Calculator History.": "Damit werden alle Rechnungen aus dem Rechnerverlauf entfernt.",
+  "This removes every unpinned entry from Clipboard History. Pinned entries are kept.": "Damit werden alle nicht angehefteten Einträge aus dem Zwischenablageverlauf entfernt. Angeheftete bleiben.",
+  "Times copied": "Wie oft kopiert",
   "Title": "Titel",
   "Today": "Heute",
   "Toggle Fullscreen": "Vollbild umschalten",
@@ -877,6 +944,7 @@
   "Type": "Art",
   "Type a calculation in the root search, then copy or paste the answer.": "Gib eine Rechnung in die Suche ein und kopiere oder füge die Antwort ein.",
   "Type something first": "Erst etwas eingeben",
+  "Type to filter entries…": "Tippen, um Einträge zu filtern…",
   "URL": "URL",
   "US Dollar": "US-Dollar",
   "Undo": "Rückgängig",
@@ -885,6 +953,8 @@
   "Unknown action %1": "Unbekannte Aktion %1",
   "Unknown command %1": "Unbekannter Befehl %1",
   "Unknown window command %1": "Unbekannter Fensterbefehl %1",
+  "Unpin Entry": "Eintrag lösen",
+  "Unpinned": "Gelöst",
   "Use “%1” with…": "„%1“ verwenden mit…",
   "Vienna": "Wien",
   "Volts": {
@@ -907,6 +977,7 @@
   "Window": "Fenster",
   "Window Management": "Fensterverwaltung",
   "Window Management isn't available": "Die Fensterverwaltung ist nicht verfügbar",
+  "Words": "Wörter",
   "Work Days": {
     "one": "Arbeitstag",
     "other": "Arbeitstage"

@@ -1,3 +1,4 @@
+#include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -12,6 +13,7 @@
 
 #include "apps.h"
 #include "backend.h"
+#include "clipboardstore.h"
 #include "exchangerates.h"
 #include "fakehyprland.h"
 #include "hyprland.h"
@@ -53,6 +55,7 @@ struct Desk {
     std::unique_ptr<ExchangeRates> rates;
     std::unique_ptr<WindowManager> windows;
     std::unique_ptr<ThemeSource> themes;
+    std::unique_ptr<ClipboardStore> clipboard;
     std::unique_ptr<Backend> backend;
     // Until a test lets go, the keyboard stays with Omago.
     QList<std::function<void()>> released;
@@ -88,8 +91,10 @@ struct Desk {
         Support::write(dir.path() + "/theme.name", "nord\n");
         platform.answers["omarchy-theme-switcher"] = {0, "/p/nord.png\t/p/nord.png\n/p/gruvbox.png\t/p/gruvbox.png\n", {}};
         themes = std::make_unique<ThemeSource>(&platform, dir.path() + "/theme.name");
+        clipboard = std::make_unique<ClipboardStore>(paths.data);
         backend = std::make_unique<Backend>(Backend::Sources{apps.get(), menuSource.get(), commands.get(), frecency.get(),
-                                                             calculator.get(), rates.get(), windows.get(), themes.get()},
+                                                             calculator.get(), rates.get(), windows.get(), themes.get(),
+                                                             clipboard.get()},
                                             &platform, hyprland.get(), dir.path() + "/runtime");
         backend->setKeyboardRelease([this](std::function<void()> then) {
             if (holdKeyboard)
@@ -119,6 +124,24 @@ QStringList sectionIds(const QList<RootSearch::Section> &sections) {
     QStringList out;
     for (const RootSearch::Section &section : sections)
         out << section.id;
+    return out;
+}
+
+ClipboardHistory::Observation copied(const QString &text) {
+    ClipboardHistory::Observation o;
+    o.type = "text";
+    o.text = text;
+    o.mime = text.startsWith("file://") ? "text/uri-list" : "text/plain";
+    o.hash = QString::fromLatin1(QCryptographicHash::hash(text.toUtf8(), QCryptographicHash::Md5).toHex());
+    o.bytes = text.toUtf8().size();
+    return o;
+}
+
+QStringList runsOf(const Support::FakePlatform &platform, const QString &program) {
+    QStringList out;
+    for (const auto &call : platform.ran)
+        if (call.program == program)
+            out << (call.arguments.join(' ') + "|" + QString::fromUtf8(call.input));
     return out;
 }
 
@@ -434,6 +457,170 @@ private slots:
         desk.windows->refreshClients();
         QCOMPARE(desk.backend->sections(view, QString(), "all").value(0).rows.value(0).typeLabel, QString("Workspace 3"));
         QCOMPARE(desk.backend->sections(view, QString(), "all").value(0).rows.value(1).typeLabel, QString("Workspace 1"));
+    }
+
+    void aCopyIsRecordedWithTheAppInFrontUnlessItIsIgnored() {
+        Desk desk;
+        desk.fake->answers["activewindow"] = "{\"class\":\"chromium\",\"address\":\"0x1\"}";
+        desk.backend->recordClipboard(copied("https://omarchy.org"));
+        QTRY_COMPARE(desk.clipboard->entries().size(), 1);
+        QCOMPARE(desk.clipboard->entries()[0].source->name, QString("Chromium"));
+        QCOMPARE(desk.clipboard->entries()[0].source->appId, QString("chromium"));
+
+        Config config;
+        config.clipboardIgnore = {"Chromium"};
+        desk.backend->setConfig(config);
+        desk.backend->recordClipboard(copied("a password"));
+        QTest::qWait(50);
+        QCOMPARE(desk.clipboard->entries().size(), 1);
+        config.clipboardHistory = false;
+        config.clipboardIgnore = {};
+        desk.backend->setConfig(config);
+        desk.backend->recordClipboard(copied("off"));
+        QTest::qWait(50);
+        QCOMPARE(desk.clipboard->entries().size(), 1);
+    }
+
+    void clipboardHistoryListsEntriesAndPastesThem() {
+        Desk desk;
+        desk.fake->answers["activewindow"] = "{\"class\":\"foot\"}";
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        desk.clipboard->record(copied("https://omarchy.org"), now - 60000);
+        desk.clipboard->record(copied("file:///tmp/a%20b.txt"), now - 30000);
+        desk.clipboard->record(copied("hello"), now);
+
+        const Outcome opened = desk.backend->perform("builtin:clipboard-history", "open", QString());
+        QVERIFY(opened.push);
+        QCOMPARE(opened.push->kind, QString("clipboard"));
+        auto sections = desk.backend->sections(*opened.push, QString(), "all");
+        QCOMPARE(sectionIds(sections), QStringList{"clipboard-today"});
+        QCOMPARE(sections[0].rows.size(), 3);
+        QCOMPARE(sections[0].rows[0].title, QString("hello"));
+        QCOMPARE(sections[0].rows[1].title, QString("a b.txt"));
+        QCOMPARE(desk.backend->sections(*opened.push, QString(), "link").value(0).rows.size(), 1);
+        QCOMPARE(desk.backend->sections(*opened.push, "omarchy", "all").value(0).rows.size(), 1);
+
+        const QString hello = sections[0].rows[0].id;
+        desk.backend->refresh();
+        QTRY_COMPARE(desk.backend->actions(hello).value(0).title, QString("Paste to foot"));
+        QCOMPARE(desk.backend->about(hello).value(0), qMakePair(QString("Content type"), QString("Text")));
+
+        // ↵ pastes: the text on wl-copy's input, then the terminal's keys.
+        QVERIFY(desk.backend->perform(hello, "open", QString()).close);
+        QCOMPARE(runsOf(desk.platform, "wl-copy"), QStringList{"|hello"});
+        QTRY_COMPARE(desk.platform.lastStarted().arguments.join(' '), QString("-M ctrl -M shift -k v -m shift -m ctrl"));
+        // It comes back from the watcher as Omago's own: moved up, not counted.
+        desk.backend->recordClipboard(copied("hello"));
+        QTest::qWait(50);
+        QCOMPARE(desk.clipboard->entries()[0].copyCount, 1);
+
+        // A file list keeps its type, and goes as plain text when asked.
+        const QString file = sections[0].rows[1].id;
+        QCOMPARE(desk.backend->actions(file).value(2).id, QString("paste-plain"));
+        const Outcome copiedFile = desk.backend->perform(file, "copy", QString());
+        QCOMPARE(copiedFile.hud, QString("Copied to Clipboard"));
+        QCOMPARE(runsOf(desk.platform, "wl-copy").value(1), QString("--type text/uri-list|file:///tmp/a%20b.txt"));
+        desk.backend->perform(file, "paste-plain", QString());
+        QCOMPARE(runsOf(desk.platform, "wl-copy").value(2), QString("--type text/plain|/tmp/a b.txt"));
+
+        // Pins and deletes stay in the window.
+        const Outcome pinned = desk.backend->perform(hello, "pin", QString());
+        QVERIFY(!pinned.close);
+        QCOMPARE(desk.backend->sections(*opened.push, QString(), "all").value(0).id, QString("clipboard-pinned"));
+        QVERIFY(desk.backend->perform(file, "delete-entry", QString()).toast);
+        QCOMPARE(desk.clipboard->entries().size(), 2);
+        QVERIFY(desk.backend->perform(hello, "delete-all-entries", QString()).confirm);
+        desk.backend->perform(hello, "delete-all-entries", QString(), {}, true);
+        QCOMPARE(desk.clipboard->entries().size(), 1);
+    }
+
+    void anImageGoesBackWithItsTypeAndCanBeRead() {
+        Desk desk;
+        const QString path = desk.clipboard->directory() + "/abc.png";
+        Support::write(path, "PNGDATA");
+        ClipboardHistory::Observation image;
+        image.type = "image";
+        image.path = path;
+        image.mime = "image/png";
+        image.hash = "abc";
+        desk.clipboard->record(image, QDateTime::currentMSecsSinceEpoch());
+        const QString id = RootSearch::ClipboardPrefix + desk.clipboard->entries()[0].id;
+        QVERIFY(desk.backend->clipboardDetail(id));
+        QCOMPARE(desk.backend->clipboardDetail(id)->image, path);
+
+        desk.backend->perform(id, "copy", QString());
+        QCOMPARE(runsOf(desk.platform, "wl-copy"), QStringList{"--type image/png|PNGDATA"});
+
+        desk.platform.answers["tesseract"] = {0, "Tide tables\n\n", {}};
+        QVERIFY(desk.backend->perform(id, "copy-image-text", QString()).close);
+        QCOMPARE(runsOf(desk.platform, "tesseract"), QStringList{path + " stdout|"});
+        QCOMPARE(runsOf(desk.platform, "wl-copy").value(1), QString("|Tide tables"));
+
+        desk.platform.answers["zbarimg"] = {4, {}, {}};
+        desk.backend->perform(id, "copy-qr-code", QString());
+        const QJsonObject osd = QJsonDocument::fromJson(desk.platform.lastStarted().arguments.value(2).toUtf8()).object();
+        QCOMPARE(osd.value("message").toString(), QString("No QR code found"));
+
+        // A file outside the history's folder is never read.
+        ClipboardHistory::Observation stray = image;
+        stray.path = desk.dir.path() + "/elsewhere.png";
+        stray.hash = "stray";
+        Support::write(stray.path, "SECRET");
+        desk.clipboard->record(stray, QDateTime::currentMSecsSinceEpoch());
+        const Outcome refused = desk.backend->perform(RootSearch::ClipboardPrefix + desk.clipboard->entries()[0].id, "copy",
+                                                      QString());
+        QVERIFY(refused.toast && refused.toast->failure);
+    }
+
+    void pasteSequentiallyGoesThroughTheLaterCopiesOneByOne() {
+        Desk desk;
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        for (const char *text : {"first", "second", "third"})
+            desk.clipboard->record(copied(text), now - 1000 + desk.clipboard->entries().size());
+        QCOMPARE(desk.clipboard->entries()[0].text, QString("third"));
+        const QString first = RootSearch::ClipboardPrefix + desk.clipboard->entries()[2].id;
+
+        const Outcome started = desk.backend->perform(first, "paste-sequence", QString());
+        QVERIFY(started.close);
+        QCOMPARE(started.hud, QString("2 more to paste with Paste Next"));
+        QVERIFY(desk.backend->perform("builtin:paste-next", "open", QString()).close);
+        QVERIFY(desk.backend->perform("builtin:paste-next", "open", QString()).close);
+        QCOMPARE(runsOf(desk.platform, "wl-copy"), (QStringList{"|first", "|second", "|third"}));
+        const Outcome done = desk.backend->perform("builtin:paste-next", "open", QString());
+        QVERIFY(done.toast && done.toast->failure);
+        QCOMPARE(done.toast->title, QString("Nothing to paste next"));
+    }
+
+    void pasteAsPlainTextReadsTheClipboardAsText() {
+        Desk desk;
+        desk.platform.answers["wl-paste"] = {0, "<b>bold</b> words", {}};
+        QVERIFY(desk.backend->perform("builtin:paste-plain-text", "open", QString()).close);
+        QCOMPARE(runsOf(desk.platform, "wl-paste"), QStringList{"--no-newline --type text|"});
+        QCOMPARE(runsOf(desk.platform, "wl-copy"), QStringList{"--type text/plain|<b>bold</b> words"});
+        QTRY_COMPARE(desk.platform.lastStarted().program, QString("wtype"));
+
+        desk.platform.answers["wl-paste"] = {1, {}, "Nothing is copied"};
+        desk.backend->perform("builtin:paste-plain-text", "open", QString());
+        const QJsonObject osd = QJsonDocument::fromJson(desk.platform.lastStarted().arguments.value(2).toUtf8()).object();
+        QCOMPARE(osd.value("message").toString(), QString("There is no text on the clipboard"));
+    }
+
+    void aPickedColourComesBackAsASearch() {
+        Desk desk;
+        QSignalSpy reopened(desk.backend.get(), &Backend::reopen);
+        desk.platform.answers["hyprpicker"] = {0, "#7AA2F7\n", {}};
+        QVERIFY(desk.backend->perform("builtin:pick-color", "open", QString()).close);
+        QVERIFY(reopened.isEmpty()); // only once the launcher is off the screen
+        desk.platform.flush();
+        QCOMPARE(reopened.size(), 1);
+        QCOMPARE(reopened[0][0].toString(), QString("#7aa2f7"));
+        // Escape in hyprpicker picks nothing.
+        desk.platform.answers["hyprpicker"] = {0, "", {}};
+        desk.backend->perform("builtin:pick-color", "open", QString());
+        desk.platform.flush();
+        QCOMPARE(reopened.size(), 1);
+        // Omarchy's own colour row gives way to it.
+        QVERIFY(!desk.backend->candidate("omarchy:trigger.capture.color"));
     }
 
     void switchThemeOpensOnTheCurrentThemeAndApplies() {

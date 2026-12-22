@@ -9,11 +9,13 @@
 #include <functional>
 #include <optional>
 
+#include "clipboardhistory.h"
 #include "config.h"
 #include "rootsearch.h"
 
 class AppSource;
 class CalculatorStore;
+class ClipboardStore;
 class CommandStore;
 class ExchangeRates;
 class FrecencyStore;
@@ -83,6 +85,7 @@ public:
         ExchangeRates *rates = nullptr;
         WindowManager *windows = nullptr;
         ThemeSource *themes = nullptr;
+        ClipboardStore *clipboard = nullptr;
     };
 
     Backend(const Sources &sources, Platform *platform, Hyprland *hyprland, const QString &runtimeDirectory,
@@ -122,6 +125,20 @@ public:
     // Puts text on the clipboard and pastes it into the window that gets
     // the keyboard back: Ctrl+Shift+V in a terminal, Shift+Insert elsewhere.
     void paste(const QString &text);
+    // The same for any content: `mime` names its type for wl-copy, which
+    // otherwise guesses it.
+    void copyData(const QByteArray &data, const QString &mime, bool paste);
+
+    // A copy the clipboard watcher saw: recorded with the app in front as
+    // its source, unless that app's copies are ignored.
+    void recordClipboard(const ClipboardHistory::Observation &observation);
+    // What the detail pane shows for a Clipboard History row.
+    std::optional<ClipboardHistory::Detail> clipboardDetail(const QString &id) const;
+    // The entries a paste sequence goes through, and how far it has come.
+    QStringList pasteSequence() const { return m_sequence; }
+    int pasteSequenceNext() const { return m_sequenceNext; }
+    // A paste sequence ends after this long without a paste.
+    static constexpr int PasteSequenceMs = 10 * 60 * 1000;
     // Shows a message in Omarchy's OSD.
     void hud(const QString &message, bool failure = false);
     // Runs a Window Management command on the window in front, from a key
@@ -136,6 +153,8 @@ public:
 signals:
     // The candidates or what decorates them changed: search again.
     void changed();
+    // Omago should come back with this query (a picked colour).
+    void reopen(const QString &query);
     // Something went wrong outside an action (an app that couldn't start).
     void failed(const QString &message);
 
@@ -145,6 +164,19 @@ private:
     Calculator::Env calculatorEnv() const;
     Outcome calculatorAction(const RootSearch::Candidate &candidate, const QString &action);
     Outcome windowAction(const RootSearch::Candidate &candidate, const QString &action);
+    Outcome clipboardAction(const RootSearch::Candidate &candidate, const QString &action);
+    Outcome pasteNext();
+    Outcome pastePlainText();
+    Outcome pickColor();
+    // Puts an entry back on the clipboard, pasted if asked; as plain text
+    // (a file list's paths) if asked.
+    bool writeEntry(const ClipboardHistory::Entry &entry, bool paste, bool plain = false);
+    // Runs `program` on an image of Clipboard History's and copies what it
+    // printed: tesseract's text or zbarimg's QR code.
+    void copyFromImage(const ClipboardHistory::Entry &entry, bool qr);
+    // Opens a link through a private page, or a file with its app.
+    bool openLink(const ClipboardHistory::Entry &entry, QString *error);
+    void pressPaste();
     Outcome openView(const RootSearch::Candidate &candidate);
     Outcome openMenu(const QString &menuId);
     Outcome failure(const QString &title, const QString &message = QString()) const;
@@ -181,4 +213,9 @@ private:
     };
     mutable Calculation m_calculation;
     int m_calculatorRevision = 0;
+    // The window in front when Omago was shown: where a paste goes.
+    QString m_activeClass;
+    QStringList m_sequence;
+    int m_sequenceNext = 0;
+    QTimer m_sequenceTimer;
 };

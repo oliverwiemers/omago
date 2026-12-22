@@ -5,6 +5,7 @@
 #include <QUrl>
 #include <cmath>
 
+#include "clipboardhistory.h"
 #include "jsonstore.h"
 #include "surface.h"
 
@@ -128,12 +129,20 @@ Launcher::Launcher(QObject *parent) : QObject(parent) {
     m_stack << Frame{};
     m_toastTimer.setSingleShot(true);
     connect(&m_toastTimer, &QTimer::timeout, this, &Launcher::clearToast);
+    connect(this, &Launcher::selectedChanged, this, &Launcher::detailChanged);
 }
 
 void Launcher::setBackend(Backend *backend) {
     m_backend = backend;
     if (m_backend) {
         connect(m_backend, &Backend::changed, this, &Launcher::refresh);
+        // A picked colour comes back as a search for it.
+        connect(m_backend, &Backend::reopen, this, [this](const QString &query) {
+            popToRoot();
+            show();
+            setQuery(query);
+            emit querySelected();
+        });
         // What went wrong in the background (the exchange rates) is said
         // while the window is there to say it.
         connect(m_backend, &Backend::failed, this, [this](const QString &message) {
@@ -223,6 +232,8 @@ QString Launcher::placeholder() const {
         return tr("Search windows…");
     if (view.kind == "themes")
         return tr("Search themes…");
+    if (view.kind == "clipboard")
+        return tr("Type to filter entries…");
     return tr("Search for apps and commands…");
 }
 
@@ -241,7 +252,24 @@ bool Launcher::previewCurrent() const {
     return m_selected >= 0 && m_selected < m_rows.rows().size() && m_rows.rows().at(m_selected).checked;
 }
 
+QVariantMap Launcher::detail() const {
+    const QString id = selectedId();
+    const auto found = m_backend ? m_backend->clipboardDetail(id) : std::nullopt;
+    if (!found)
+        return {};
+    QVariantList info;
+    for (const auto &[label, value] : found->info)
+        info << QVariantMap{{"label", label}, {"value", value}};
+    return {{"category", found->category},
+            {"text", found->text},
+            {"image", found->image.isEmpty() ? QString() : QUrl::fromLocalFile(found->image).toString()},
+            {"color", found->color},
+            {"info", info}};
+}
+
 QString Launcher::filterTitle() const {
+    if (depth() > 0)
+        return current().view.kind == "clipboard" ? ClipboardHistory::filterTitle(current().filter) : QString();
     if (m_filter == "applications")
         return tr("Applications");
     if (m_filter == "commands")
@@ -378,7 +406,7 @@ void Launcher::refresh() {
         }
         rows << row;
     } else {
-        for (const RootSearch::Section &section : m_backend->sections(view, m_query, m_filter)) {
+        for (const RootSearch::Section &section : m_backend->sections(view, m_query, filter())) {
             if (!section.title.isEmpty())
                 rows << Row::section(section.id, section.title);
             for (const RootSearch::Candidate &candidate : section.rows)
@@ -389,6 +417,7 @@ void Launcher::refresh() {
     selectPending();
     if (!m_panel.isEmpty())
         emit panelChanged();
+    emit detailChanged();
 }
 
 void Launcher::selectPending() {
@@ -630,6 +659,20 @@ void Launcher::runShortcut(const QString &action) {
     }
 }
 
+void Launcher::runKeys(const QString &keys) {
+    if (!m_backend || m_alert || !m_panel.isEmpty())
+        return;
+    const QString id = selectedId();
+    if (id.isEmpty() || id == InputRow)
+        return;
+    for (const RootSearch::Action &candidate : m_backend->actions(id, m_query)) {
+        if (candidate.shortcut == keys) {
+            perform(id, candidate.id);
+            return;
+        }
+    }
+}
+
 void Launcher::openNth(int n) {
     if (!m_panel.isEmpty() || m_alert)
         return;
@@ -793,6 +836,7 @@ void Launcher::push(const View &view) {
     m_stack << Frame{view, view.value, {}, view.select};
     setQueryInternally(view.value);
     emit viewChanged();
+    emit filterChanged();
     // Opens on the row asked for when it is listed already; later otherwise.
     refresh();
     if (view.select.isEmpty() || selectedId() != view.select)
@@ -808,6 +852,7 @@ void Launcher::popView() {
     const Frame frame = current();
     setQueryInternally(frame.query);
     emit viewChanged();
+    emit filterChanged();
     refresh();
     for (int i = 0; i < m_rows.rows().size(); ++i)
         if (m_rows.rows()[i].kind == Row::Item && m_rows.rows()[i].id == frame.selectedId)
@@ -820,7 +865,7 @@ void Launcher::popToRoot() {
     m_stack = {Frame{}};
     m_historyIndex = -1;
     setQueryInternally(QString());
-    if (m_filter != "all") {
+    if (m_filter != "all" || changedView) {
         m_filter = "all";
         emit filterChanged();
     }
@@ -872,7 +917,18 @@ void Launcher::clearToast() {
 }
 
 void Launcher::cycleFilter() {
-    if (!m_config.rootFilter || depth() > 0 || !m_panel.isEmpty() || m_alert)
+    if (!m_panel.isEmpty() || m_alert)
+        return;
+    if (current().view.kind == "clipboard") {
+        const QStringList filters = ClipboardHistory::filters();
+        Frame &frame = m_stack.last();
+        frame.filter = filters.value((filters.indexOf(frame.filter) + 1) % filters.size());
+        emit filterChanged();
+        refresh();
+        setSelected(firstSelectable());
+        return;
+    }
+    if (!m_config.rootFilter || depth() > 0)
         return;
     m_filter = m_filter == "all" ? QStringLiteral("applications")
                : m_filter == "applications" ? QStringLiteral("commands")

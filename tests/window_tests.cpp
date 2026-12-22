@@ -12,6 +12,7 @@
 
 #include "apps.h"
 #include "backend.h"
+#include "clipboardstore.h"
 #include "demo.h"
 #include "exchangerates.h"
 #include "fakehyprland.h"
@@ -88,6 +89,7 @@ struct Fixture {
     std::unique_ptr<ExchangeRates> rates;
     std::unique_ptr<WindowManager> windows;
     std::unique_ptr<ThemeSource> themes;
+    std::unique_ptr<ClipboardStore> clipboard;
     std::unique_ptr<Backend> backend;
     std::unique_ptr<JsonStore> state;
     Launcher launcher;
@@ -128,8 +130,10 @@ struct Fixture {
         rates = std::make_unique<ExchangeRates>(&platform, paths.cache);
         windows = std::make_unique<WindowManager>(hyprland, files.workspaces);
         themes = std::make_unique<ThemeSource>(&platform, files.themeName);
+        clipboard = std::make_unique<ClipboardStore>(paths.data);
         backend = std::make_unique<Backend>(Backend::Sources{apps.get(), menu.get(), commands.get(), frecency.get(),
-                                                             calculator.get(), rates.get(), windows.get(), themes.get()},
+                                                             calculator.get(), rates.get(), windows.get(), themes.get(),
+                                                             clipboard.get()},
                                             &platform, hyprland, dir.path() + "/runtime");
         backend->rebuild();
         launcher.setBackend(backend.get());
@@ -780,6 +784,52 @@ private slots:
         QCOMPARE(f.platform.lastStarted().program, QString("omarchy-theme-set"));
         QCOMPARE(f.platform.lastStarted().arguments, QStringList({"rose-pine"}));
         QVERIFY(!f.launcher.shown());
+        QVERIFY2(f.warnings.isEmpty(), qPrintable(f.warnings.join('\n')));
+    }
+
+    void clipboardHistoryShowsEachEntryBesideTheList() {
+        QTemporaryDir hypr;
+        const std::unique_ptr<FakeHyprland> fake = Demo::hyprland(hypr.path());
+        Hyprland hyprland(hypr.path());
+        Fixture f(Surface::Mode::KeepMapped, false, "en", &hyprland);
+        QVERIFY(f.open());
+        type(f.window, "clipboard history");
+        QCOMPARE(f.launcher.selectedId(), QString("builtin:clipboard-history"));
+        QTest::keyClick(f.window, Qt::Key_Return);
+        QCOMPARE(f.launcher.viewKind(), QString("clipboard"));
+        // The pinned line first, its text in the pane beside the list.
+        QTRY_VERIFY(f.find("detail") && f.find("detail")->isVisible());
+        QCOMPARE(f.launcher.detail().value("text").toString(), QString("ssh harbour.example.org"));
+        QCOMPARE(f.find("clipboardText")->property("text").toString(), QString("ssh harbour.example.org"));
+        QTRY_COMPARE(f.launcher.primaryAction(), QString("Paste to Chromium"));
+
+        // Ctrl+P narrows it to one type at a time.
+        QTest::keyClick(f.window, Qt::Key_P, Qt::ControlModifier);
+        QCOMPARE(f.launcher.filter(), QString("text"));
+        QVERIFY(f.find("filterChip")->isVisible());
+        QTest::keyClick(f.window, Qt::Key_P, Qt::ControlModifier);
+        QCOMPARE(f.launcher.filter(), QString("image"));
+        QVERIFY(!f.launcher.detail().value("image").toString().isEmpty());
+        QTRY_VERIFY(f.find("clipboardImage")->isVisible());
+        for (int i = 0; i < 4; ++i)
+            QTest::keyClick(f.window, Qt::Key_P, Qt::ControlModifier);
+        QCOMPARE(f.launcher.filter(), QString("all"));
+        QVERIFY(!f.find("filterChip")->isVisible());
+
+        // Ctrl+Shift+P pins, Ctrl+D deletes, both in place.
+        const int before = int(f.clipboard->entries().size());
+        QTest::keyClick(f.window, Qt::Key_Down);
+        QTest::keyClick(f.window, Qt::Key_P, Qt::ControlModifier | Qt::ShiftModifier);
+        QCOMPARE(f.launcher.toastTitle(), QString("Pinned"));
+        QTest::keyClick(f.window, Qt::Key_D, Qt::ControlModifier);
+        QCOMPARE(f.clipboard->entries().size(), before - 1);
+        QVERIFY(f.launcher.shown());
+        // Going back leaves the filter behind.
+        QTest::keyClick(f.window, Qt::Key_P, Qt::ControlModifier);
+        QTest::keyClick(f.window, Qt::Key_Escape);
+        QTest::keyClick(f.window, Qt::Key_Escape);
+        QCOMPARE(f.launcher.viewKind(), QString("root"));
+        QCOMPARE(f.launcher.filter(), QString("all"));
         QVERIFY2(f.warnings.isEmpty(), qPrintable(f.warnings.join('\n')));
     }
 

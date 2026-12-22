@@ -74,8 +74,8 @@ ApplicationWindow {
     Shortcut { sequence: "Escape"; onActivated: launcher.escape() }
     Shortcut { sequence: "Shift+Escape"; onActivated: launcher.popToRoot() }
     Shortcut { sequence: "Ctrl+["; onActivated: launcher.popView() }
-    Shortcut { sequence: "Up"; onActivated: launcher.up() }
-    Shortcut { sequence: "Down"; onActivated: launcher.down() }
+    Shortcut { sequence: "Up"; onActivated: launcher.helpShown ? help.scroll(-1) : launcher.up() }
+    Shortcut { sequence: "Down"; onActivated: launcher.helpShown ? help.scroll(1) : launcher.down() }
     Shortcut { sequences: ["Meta+K"]; onActivated: launcher.move(-1) }
     Shortcut { sequences: ["Meta+J"]; onActivated: launcher.move(1) }
     Shortcut { sequence: "Ctrl+N"; enabled: !win.vim; onActivated: launcher.move(1) }
@@ -86,8 +86,8 @@ ApplicationWindow {
         // Emacs's up inside a panel; the root filter everywhere else.
         onActivated: launcher.panel !== "" && !win.vim ? launcher.move(-1) : launcher.cycleFilter()
     }
-    Shortcut { sequence: "PgUp"; onActivated: launcher.move(-8) }
-    Shortcut { sequence: "PgDown"; onActivated: launcher.move(8) }
+    Shortcut { sequence: "PgUp"; onActivated: launcher.helpShown ? help.scroll(-8) : launcher.move(-8) }
+    Shortcut { sequence: "PgDown"; onActivated: launcher.helpShown ? help.scroll(8) : launcher.move(8) }
     Shortcut { sequence: "Ctrl+Up"; onActivated: launcher.jumpSection(-1) }
     Shortcut { sequence: "Ctrl+Down"; onActivated: launcher.jumpSection(1) }
     Shortcut { sequences: ["Return", "Enter"]; onActivated: launcher.activate() }
@@ -105,8 +105,11 @@ ApplicationWindow {
     Shortcut { sequence: "Alt+Shift+D"; onActivated: launcher.runShortcut("disable") }
     // The calculator's: go on from the answer, and its history's deletes.
     Shortcut { sequences: ["Tab"]; enabled: win.listKeys; onActivated: launcher.runShortcut("keep-calculating") }
-    Shortcut { sequence: "Ctrl+D"; enabled: win.listKeys; onActivated: launcher.runShortcut("delete-entry") }
-    Shortcut { sequence: "Ctrl+Shift+D"; enabled: win.listKeys; onActivated: launcher.runShortcut("delete-all-entries") }
+    // The histories' and the pickers' own: delete, pin, open.
+    Shortcut { sequence: "Ctrl+D"; enabled: win.listKeys; onActivated: launcher.runKeys("Ctrl D") }
+    Shortcut { sequence: "Ctrl+Shift+D"; enabled: win.listKeys; onActivated: launcher.runKeys("Ctrl Shift D") }
+    Shortcut { sequence: "Ctrl+Shift+P"; enabled: win.listKeys; onActivated: launcher.runKeys("Ctrl Shift P") }
+    Shortcut { sequence: "Ctrl+O"; enabled: win.listKeys; onActivated: launcher.runKeys("Ctrl O") }
     Shortcut { sequence: "Ctrl+W"; enabled: win.listKeys; onActivated: launcher.runShortcut("close-window") }
     Shortcut { sequences: ["Ctrl+=", "Ctrl++", "Ctrl+Shift+="]; onActivated: launcher.zoomBy(1) }
     Shortcut { sequence: "Ctrl+-"; onActivated: launcher.zoomBy(-1) }
@@ -145,9 +148,10 @@ ApplicationWindow {
                 launcher.toggleActions()
             event.accepted = true
         }
-        // In Calculator History, Ctrl+D deletes the entry, not a character.
-        if (event.key === Qt.Key_D && ctrl && !shift && launcher.viewKind === "calculator-history") {
-            launcher.runShortcut("delete-entry")
+        // In the histories, Ctrl+D deletes the entry, not a character.
+        if (event.key === Qt.Key_D && ctrl && !shift
+                && (launcher.viewKind === "calculator-history" || launcher.viewKind === "clipboard")) {
+            launcher.runKeys("Ctrl D")
             event.accepted = true
         }
     }
@@ -304,11 +308,11 @@ ApplicationWindow {
                     }
                 }
 
-                // The root filter, when it narrows the list (Ctrl+P).
+                // The filter, when it narrows the list (Ctrl+P).
                 Rectangle {
                     id: filterChip
                     objectName: "filterChip"
-                    visible: launcher.filter !== "all" && launcher.viewKind === "root"
+                    visible: launcher.filter !== "all" && (launcher.viewKind === "root" || launcher.viewKind === "clipboard")
                     anchors.right: parent.right
                     anchors.rightMargin: win.px(16)
                     anchors.verticalCenter: parent.verticalCenter
@@ -378,11 +382,13 @@ ApplicationWindow {
                 }
             }
 
-            // Switch Theme's preview: the list takes 40 %, the picture the rest.
+            // Switch Theme's preview and Clipboard History's detail: the
+            // list takes 40 %, the pane the rest.
             Item {
                 id: detail
                 objectName: "detail"
-                readonly property bool shown: !launcher.compact && launcher.viewKind === "themes"
+                readonly property bool shown: !launcher.compact
+                                              && (launcher.viewKind === "themes" || launcher.viewKind === "clipboard")
                 visible: shown
                 anchors.right: parent.right
                 anchors.top: cardHeader.bottom
@@ -398,8 +404,16 @@ ApplicationWindow {
                     color: Qt.alpha(theme.foreground, 0.12)
                 }
 
+                ClipboardDetail {
+                    anchors.fill: parent
+                    visible: launcher.viewKind === "clipboard" && list.count > 0
+                    detail: launcher.detail
+                    unit: win.unit
+                }
+
                 Rectangle {
                     id: previewFrame
+                    visible: launcher.viewKind === "themes"
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.top: parent.top
@@ -430,6 +444,7 @@ ApplicationWindow {
                 }
 
                 Column {
+                    visible: launcher.viewKind === "themes"
                     anchors.left: previewFrame.left
                     anchors.right: previewFrame.right
                     anchors.top: previewFrame.bottom
@@ -465,7 +480,10 @@ ApplicationWindow {
                 width: list.width - win.px(48)
                 visible: !launcher.compact && list.count === 0
                 spacing: win.px(6)
-                readonly property bool noHistory: launcher.viewKind === "calculator-history" && launcher.query.length === 0
+                readonly property bool noCalculations: launcher.viewKind === "calculator-history" && launcher.query.length === 0
+                readonly property bool noClips: launcher.viewKind === "clipboard" && launcher.query.length === 0
+                                                && launcher.filter === "all"
+                readonly property bool noHistory: noCalculations || noClips
                 readonly property string nothing: launcher.query.length > 0 ? qsTr("No results")
                     : launcher.viewKind === "themes" ? qsTr("Loading themes…")
                     : launcher.viewKind === "windows" ? qsTr("No open windows")
@@ -475,7 +493,8 @@ ApplicationWindow {
                     width: parent.width
                     textFormat: Text.PlainText
                     horizontalAlignment: Text.AlignHCenter
-                    text: parent.noHistory ? qsTr("No Calculations Yet") : parent.nothing
+                    text: parent.noCalculations ? qsTr("No Calculations Yet")
+                          : parent.noClips ? qsTr("No Clipboard Entries") : parent.nothing
                     color: theme.foreground
                     opacity: parent.noHistory ? 0.8 : 0.55
                     font.pixelSize: win.px(14)
@@ -487,7 +506,9 @@ ApplicationWindow {
                     textFormat: Text.PlainText
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap
-                    text: qsTr("Type a calculation in the root search, then copy or paste the answer.")
+                    text: parent.noCalculations ? qsTr("Type a calculation in the root search, then copy or paste the answer.")
+                          : launcher.clipboardHistory ? qsTr("Copy something and it shows up here.")
+                          : qsTr("Recording is off: history = false under [clipboard] in config.toml.")
                     color: theme.foreground
                     opacity: 0.55
                     font.pixelSize: win.px(12)

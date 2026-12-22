@@ -1,5 +1,6 @@
 #include "backend.h"
 
+#include <QCryptographicHash>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -9,12 +10,14 @@
 #include <QJsonObject>
 #include <QLocale>
 #include <QPointer>
+#include <QRegularExpression>
 #include <QSaveFile>
 #include <QSet>
 #include <QUrl>
 #include <QUuid>
 
 #include "apps.h"
+#include "clipboardstore.h"
 #include "exchangerates.h"
 #include "hyprland.h"
 #include "omarchymenu.h"
@@ -87,6 +90,14 @@ Backend::Backend(const Sources &sources, Platform *platform, Hyprland *hyprland,
         connect(m_sources.themes, &ThemeSource::changed, this, &Backend::changed);
         connect(m_sources.themes, &ThemeSource::failed, this, &Backend::failed);
     }
+    if (m_sources.clipboard)
+        connect(m_sources.clipboard, &ClipboardStore::changed, this, &Backend::changed);
+    m_sequenceTimer.setSingleShot(true);
+    m_sequenceTimer.setInterval(PasteSequenceMs);
+    connect(&m_sequenceTimer, &QTimer::timeout, this, [this] {
+        m_sequence.clear();
+        m_sequenceNext = 0;
+    });
     rebuild();
 }
 
@@ -96,6 +107,8 @@ void Backend::setConfig(const Config &config) {
         m_sources.rates->setEnabled(m_config.exchangeRates);
     if (m_sources.windows)
         m_sources.windows->setGaps(m_config.screenGap, m_config.windowGap);
+    if (m_sources.clipboard)
+        m_sources.clipboard->setRetention(m_config.clipboardKeep);
     ++m_calculatorRevision;
     emit changed();
 }
@@ -134,6 +147,22 @@ void Backend::refresh() {
     // Cheap, and Switch Windows then opens on the windows as they are.
     if (m_sources.windows)
         m_sources.windows->refreshClients();
+    if (m_sources.clipboard)
+        m_sources.clipboard->prune(m_clock());
+    // The window behind Omago, which a paste goes to.
+    if (m_hyprland && m_hyprland->available()) {
+        QPointer<Backend> self(this);
+        m_hyprland->request("j/activewindow", [self](bool ok, const QByteArray &reply) {
+            if (!self)
+                return;
+            const QString active = ok ? QJsonDocument::fromJson(reply).object().value("class").toString() : QString();
+            // The answer comes after the window has shown; "Paste to …" names the app once it is known.
+            if (active != self->m_activeClass) {
+                self->m_activeClass = active;
+                emit self->changed();
+            }
+        });
+    }
 }
 
 const QList<Apps::Entry> &Backend::appEntries() const {
@@ -203,6 +232,9 @@ QList<RootSearch::Section> Backend::sections(const View &view, const QString &qu
     if (view.kind == "themes")
         return m_sources.themes ? RootSearch::themeSections(m_sources.themes->themes(), m_sources.themes->current(), query)
                                 : QList<RootSearch::Section>();
+    if (view.kind == "clipboard")
+        return m_sources.clipboard ? RootSearch::clipboardSections(m_sources.clipboard->entries(), query, filter, ctx.nowMs)
+                                   : QList<RootSearch::Section>();
     if (view.kind != "root")
         return {};
     QHash<QString, Flea::Hit> hits;
@@ -236,6 +268,11 @@ std::optional<RootSearch::Candidate> Backend::candidate(const QString &id, const
         const Themes::Theme *theme = m_sources.themes ? m_sources.themes->theme(id.mid(RootSearch::ThemePrefix.size())) : nullptr;
         return theme ? std::optional(RootSearch::themeCandidate(*theme, m_sources.themes->current())) : std::nullopt;
     }
+    if (id.startsWith(RootSearch::ClipboardPrefix)) {
+        const auto entry = m_sources.clipboard ? m_sources.clipboard->entry(id.mid(RootSearch::ClipboardPrefix.size()))
+                                               : std::nullopt;
+        return entry ? std::optional(RootSearch::clipboardCandidate(*entry, m_clock())) : std::nullopt;
+    }
     if (id.startsWith("fallback:")) {
         for (const RootSearch::Candidate &fallback : RootSearch::fallbacks(query.trimmed()))
             if (fallback.id == id)
@@ -249,13 +286,28 @@ std::optional<RootSearch::Candidate> Backend::candidate(const QString &id, const
 }
 
 QList<RootSearch::Action> Backend::actions(const QString &id, const QString &query) const {
+    if (id.startsWith(RootSearch::ClipboardPrefix)) {
+        const auto entry = m_sources.clipboard ? m_sources.clipboard->entry(id.mid(RootSearch::ClipboardPrefix.size()))
+                                               : std::nullopt;
+        return entry ? RootSearch::clipboardActions(*entry, RootSearch::appName(appEntries(), m_activeClass))
+                     : QList<RootSearch::Action>();
+    }
     const auto c = candidate(id, query);
     return c ? RootSearch::actionsFor(*c) : QList<RootSearch::Action>();
 }
 
 QList<QPair<QString, QString>> Backend::about(const QString &id, const QString &query) const {
+    if (const auto detail = clipboardDetail(id))
+        return detail->info;
     const auto c = candidate(id, query);
     return c ? RootSearch::aboutFor(*c, m_clock()) : QList<QPair<QString, QString>>();
+}
+
+std::optional<ClipboardHistory::Detail> Backend::clipboardDetail(const QString &id) const {
+    if (!id.startsWith(RootSearch::ClipboardPrefix) || !m_sources.clipboard)
+        return std::nullopt;
+    const auto entry = m_sources.clipboard->entry(id.mid(RootSearch::ClipboardPrefix.size()));
+    return entry ? std::optional(ClipboardHistory::detail(*entry)) : std::nullopt;
 }
 
 QStringList Backend::searchHistory() const {
@@ -301,6 +353,8 @@ Outcome Backend::perform(const QString &id, const QString &action, const QString
         return calculatorAction(c, action);
     if (c.kind == "window")
         return windowAction(c, action);
+    if (c.kind == "clipboard")
+        return clipboardAction(c, action);
     if (c.kind == "theme") {
         if (action != "open")
             return failure(tr("Unknown action %1").arg(action));
@@ -357,6 +411,16 @@ Outcome Backend::perform(const QString &id, const QString &action, const QString
             if (!c.view.isEmpty()) {
                 visit();
                 return openView(c);
+            }
+            if (id == "builtin:paste-plain-text") {
+                visit();
+                return pastePlainText();
+            }
+            if (id == "builtin:paste-next")
+                return pasteNext();
+            if (id == "builtin:pick-color") {
+                visit();
+                return pickColor();
             }
             if (!c.url.isEmpty()) {
                 const int missing = RootSearch::missingArgument(c.arguments, arguments);
@@ -736,50 +800,291 @@ void Backend::summon(const QString &plugin, const QString &payload) {
         emit failed(tr("omarchy-shell could not be started"));
 }
 
-void Backend::copy(const QString &text) {
-    if (!m_platform)
-        return;
-    QPointer<Backend> self(this);
-    m_platform->run("wl-copy", {}, text.toUtf8(), [self](int code, const QByteArray &, const QByteArray &errors) {
-        if (self && code != 0)
-            emit self->failed(tr("Copying failed: %1").arg(QString::fromUtf8(errors).trimmed()));
-    });
-}
+void Backend::copy(const QString &text) { copyData(text.toUtf8(), QString(), false); }
 
-void Backend::paste(const QString &text) {
+void Backend::paste(const QString &text) { copyData(text.toUtf8(), QString(), true); }
+
+void Backend::copyData(const QByteArray &data, const QString &mime, bool paste) {
     if (!m_platform)
         return;
+    // Omago's own copy comes back through the clipboard watcher; it moves
+    // the entry up without counting as one.
+    if (m_sources.clipboard)
+        m_sources.clipboard->markSelf(QString::fromLatin1(QCryptographicHash::hash(data, QCryptographicHash::Md5).toHex()),
+                                      m_clock());
+    QStringList arguments;
+    if (!mime.isEmpty())
+        arguments << "--type" << mime;
     QPointer<Backend> self(this);
-    m_platform->run("wl-copy", {}, text.toUtf8(), [self](int code, const QByteArray &, const QByteArray &errors) {
+    m_platform->run("wl-copy", arguments, data, [self, paste](int code, const QByteArray &, const QByteArray &errors) {
         if (!self)
             return;
         if (code != 0) {
             emit self->failed(tr("Copying failed: %1").arg(QString::fromUtf8(errors).trimmed()));
             return;
         }
-        // The keystroke goes to the window that has the keyboard once
-        // Omago's layer has let go of it.
-        self->m_release([self] {
+        if (paste)
+            self->pressPaste();
+    });
+}
+
+void Backend::pressPaste() {
+    // The keystroke goes to the window that has the keyboard once Omago's
+    // layer has let go of it.
+    QPointer<Backend> self(this);
+    m_release([self] {
+        if (!self)
+            return;
+        auto press = [self](const QString &windowClass) {
             if (!self)
                 return;
-            auto press = [self](const QString &windowClass) {
-                if (!self)
-                    return;
-                const QStringList keys = isTerminal(windowClass)
-                                             ? QStringList{"wtype", "-M", "ctrl", "-M", "shift", "-k", "v", "-m", "shift", "-m", "ctrl"}
-                                             : QStringList{"wtype", "-M", "shift", "-k", "Insert", "-m", "shift"};
-                if (!self->start(keys))
-                    emit self->failed(tr("wtype could not be started"));
-            };
-            if (!self->m_hyprland || !self->m_hyprland->available()) {
-                press(QString());
-                return;
-            }
-            self->m_hyprland->request("j/activewindow", [press](bool ok, const QByteArray &reply) {
-                press(ok ? QJsonDocument::fromJson(reply).object().value("class").toString() : QString());
-            });
+            const QStringList keys = isTerminal(windowClass)
+                                         ? QStringList{"wtype", "-M", "ctrl", "-M", "shift", "-k", "v", "-m", "shift", "-m", "ctrl"}
+                                         : QStringList{"wtype", "-M", "shift", "-k", "Insert", "-m", "shift"};
+            if (!self->start(keys))
+                emit self->failed(tr("wtype could not be started"));
+        };
+        if (!self->m_hyprland || !self->m_hyprland->available()) {
+            press(QString());
+            return;
+        }
+        self->m_hyprland->request("j/activewindow", [press](bool ok, const QByteArray &reply) {
+            press(ok ? QJsonDocument::fromJson(reply).object().value("class").toString() : QString());
         });
     });
+}
+
+void Backend::recordClipboard(const ClipboardHistory::Observation &observation) {
+    if (!m_sources.clipboard || !m_config.clipboardHistory)
+        return;
+    QPointer<Backend> self(this);
+    // The app in front made the copy; Omago's own window never takes that
+    // place, so a copy made while it is up counts for the window behind.
+    auto record = [self, observation](const QString &windowClass) {
+        if (!self || !self->m_sources.clipboard)
+            return;
+        ClipboardHistory::Observation seen = observation;
+        if (!windowClass.isEmpty())
+            seen.source = ClipboardHistory::Source{windowClass, RootSearch::appName(self->appEntries(), windowClass)};
+        self->m_sources.clipboard->record(seen, self->m_clock(), self->m_config.clipboardIgnore);
+    };
+    if (!m_hyprland || !m_hyprland->available()) {
+        record(QString());
+        return;
+    }
+    m_hyprland->request("j/activewindow", [record](bool ok, const QByteArray &reply) {
+        record(ok ? QJsonDocument::fromJson(reply).object().value("class").toString() : QString());
+    });
+}
+
+bool Backend::writeEntry(const ClipboardHistory::Entry &entry, bool paste, bool plain) {
+    const QStringList files = ClipboardHistory::filePaths(entry.text);
+    QByteArray data;
+    QString mime;
+    if (plain) {
+        data = (files.isEmpty() ? entry.text : files.join('\n')).toUtf8();
+        mime = QStringLiteral("text/plain");
+    } else if (!entry.path.isEmpty()) {
+        // Only a file of the history's own, whatever the store says.
+        QFile file(entry.path);
+        if (!m_sources.clipboard || !m_sources.clipboard->owns(entry.path) || !file.open(QIODevice::ReadOnly))
+            return false;
+        data = file.readAll();
+        mime = entry.mime;
+    } else {
+        data = entry.text.toUtf8();
+        if (entry.mime == "text/uri-list")
+            mime = entry.mime;
+    }
+    copyData(data, mime, paste);
+    return true;
+}
+
+Outcome Backend::clipboardAction(const RootSearch::Candidate &c, const QString &action) {
+    ClipboardStore *store = m_sources.clipboard;
+    if (!store)
+        return failure(tr("Clipboard History isn't available"));
+    const qint64 now = m_clock();
+    if (action == "delete-all-entries") {
+        store->clearUnpinned(now);
+        Outcome cleared;
+        cleared.toast = Toast{false, tr("History cleared"), {}, {}};
+        return cleared;
+    }
+    const auto entry = store->entry(c.id.mid(RootSearch::ClipboardPrefix.size()));
+    if (!entry)
+        return failure(tr("This entry is no longer in Clipboard History"));
+    Outcome done;
+    done.close = true;
+    if (action == "open" || action == "paste" || action == "copy" || action == "paste-plain") {
+        if (!writeEntry(*entry, action != "copy", action == "paste-plain"))
+            return failure(tr("The entry's file is missing"));
+        if (action == "copy")
+            done.hud = tr("Copied to Clipboard");
+        return done;
+    }
+    if (action == "open-link") {
+        QString error;
+        if (!openLink(*entry, &error))
+            return failure(tr("%1 could not be opened").arg(c.title), error);
+        return done;
+    }
+    if (action == "paste-sequence") {
+        // This entry and every one copied after it, oldest first.
+        const QList<ClipboardHistory::Entry> entries = store->entries();
+        m_sequence.clear();
+        for (qsizetype i = 0; i < entries.size(); ++i) {
+            m_sequence.prepend(entries[i].id);
+            if (entries[i].id == entry->id)
+                break;
+        }
+        m_sequenceNext = 0;
+        Outcome first = pasteNext();
+        if (first.close && m_sequenceNext < m_sequence.size())
+            first.hud = tr("%n more to paste with Paste Next", "", int(m_sequence.size() - m_sequenceNext));
+        return first;
+    }
+    if (action == "copy-image-text" || action == "copy-qr-code") {
+        if (ClipboardHistory::primaryCategory(*entry) != "image")
+            return failure(tr("%1 is not an image").arg(c.title));
+        copyFromImage(*entry, action == "copy-qr-code");
+        return done;
+    }
+    if (action == "pin" || action == "unpin") {
+        store->setPinned(entry->id, action == "pin", now);
+        Outcome toast;
+        toast.toast = Toast{false, action == "pin" ? tr("Pinned") : tr("Unpinned"), {}, {}};
+        return toast;
+    }
+    if (action == "delete-entry") {
+        store->remove(entry->id, now);
+        Outcome toast;
+        toast.toast = Toast{false, tr("Entry deleted"), {}, {}};
+        return toast;
+    }
+    return failure(tr("Unknown action %1").arg(action));
+}
+
+Outcome Backend::pasteNext() {
+    ClipboardStore *store = m_sources.clipboard;
+    while (store && m_sequenceNext < m_sequence.size()) {
+        const auto entry = store->entry(m_sequence[m_sequenceNext++]);
+        if (!entry || !writeEntry(*entry, true))
+            continue; // deleted since
+        Outcome done;
+        done.close = true;
+        if (m_sequenceNext >= m_sequence.size()) {
+            m_sequence.clear();
+            m_sequenceNext = 0;
+            m_sequenceTimer.stop();
+        } else {
+            m_sequenceTimer.start();
+        }
+        return done;
+    }
+    m_sequence.clear();
+    m_sequenceNext = 0;
+    return failure(tr("Nothing to paste next"), tr("Start a sequence with Paste Sequentially from Here in Clipboard History"));
+}
+
+Outcome Backend::pastePlainText() {
+    Outcome done;
+    done.close = true;
+    if (!m_platform)
+        return done;
+    QPointer<Backend> self(this);
+    m_platform->run("wl-paste", {"--no-newline", "--type", "text"}, QByteArray(),
+                    [self](int code, const QByteArray &output, const QByteArray &) {
+                        if (!self)
+                            return;
+                        if (code < 0)
+                            self->hud(tr("%1 could not be started").arg("wl-paste"), true);
+                        else if (code != 0 || output.isEmpty())
+                            self->hud(tr("There is no text on the clipboard"), true);
+                        else
+                            self->copyData(output, QStringLiteral("text/plain"), true);
+                    });
+    return done;
+}
+
+Outcome Backend::pickColor() {
+    Outcome done;
+    done.close = true;
+    if (!m_platform)
+        return done;
+    QPointer<Backend> self(this);
+    // Asked for once Omago is off the screen, or it would be in the picture.
+    m_release([self] {
+        if (!self)
+            return;
+        self->m_platform->later(250, [self] {
+            if (!self)
+                return;
+            self->m_platform->run("hyprpicker", {"--format=hex", "--no-fancy", "--quiet"}, QByteArray(),
+                                  [self](int code, const QByteArray &output, const QByteArray &) {
+                                      if (!self)
+                                          return;
+                                      if (code < 0) {
+                                          self->hud(tr("%1 could not be started").arg("hyprpicker"), true);
+                                          return;
+                                      }
+                                      // Escape in hyprpicker picks nothing.
+                                      static const QRegularExpression hex("#[0-9A-Fa-f]{6}");
+                                      const QRegularExpressionMatch found = hex.match(QString::fromUtf8(output));
+                                      if (found.hasMatch())
+                                          emit self->reopen(found.captured(0).toLower());
+                                  });
+        });
+    });
+    return done;
+}
+
+void Backend::copyFromImage(const ClipboardHistory::Entry &entry, bool qr) {
+    // A picture of the history's own, or a copied image file.
+    const QString path = entry.type == "image" ? entry.path : ClipboardHistory::filePaths(entry.text).value(0);
+    if (path.isEmpty() || (entry.type == "image" && !(m_sources.clipboard && m_sources.clipboard->owns(path)))
+        || !QFileInfo(path).isFile()) {
+        hud(tr("The image is missing"), true);
+        return;
+    }
+    const QString program = qr ? QStringLiteral("zbarimg") : QStringLiteral("tesseract");
+    const QStringList arguments = qr ? QStringList{"--raw", "-q", path} : QStringList{path, "stdout"};
+    QPointer<Backend> self(this);
+    m_platform->run(program, arguments, QByteArray(), [self, program, qr](int code, const QByteArray &output, const QByteArray &) {
+        if (!self)
+            return;
+        if (code < 0) {
+            self->hud(tr("%1 could not be started").arg(program), true);
+            return;
+        }
+        const QString text = QString::fromUtf8(output).trimmed();
+        if (text.isEmpty()) {
+            self->hud(qr ? tr("No QR code found") : tr("No text found in the image"), true);
+            return;
+        }
+        self->copy(text);
+        self->hud(tr("Copied to Clipboard"));
+    });
+}
+
+bool Backend::openLink(const ClipboardHistory::Entry &entry, QString *error) {
+    const QStringList files = ClipboardHistory::filePaths(entry.text);
+    if (files.isEmpty())
+        return openPrivately(entry.text.trimmed(), error);
+    // A copied file's path is the one piece of the clipboard that reaches
+    // another program's arguments: opening a file names it to its app
+    // whatever Omago does. It has to be there first.
+    if (!QFileInfo::exists(files.first())) {
+        if (error)
+            *error = tr("%1 no longer exists").arg(files.first());
+        return false;
+    }
+    if (!start({"xdg-open", files.first()})) {
+        if (error)
+            *error = tr("%1 could not be started").arg("xdg-open");
+        return false;
+    }
+    return true;
 }
 
 void Backend::hud(const QString &message, bool failure) {

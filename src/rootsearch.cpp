@@ -10,6 +10,7 @@
 #include <cmath>
 
 #include "windowmanagement.h"
+#include "clipboardhistory.h"
 
 namespace {
 
@@ -245,12 +246,44 @@ QList<RootSearch::Candidate> RootSearch::builtins() {
     // It is Omarchy's theme picker with previews, in the launcher.
     themes.supersedes = {"omarchy:appearance.theme"};
     out << themes;
+
+    auto command = [&](const QString &name, const QString &title, const QString &english, const QString &subtitle,
+                       const QString &glyph, const QStringList &keywords) -> Candidate & {
+        Candidate c;
+        c.id = "builtin:" + name;
+        c.type = "command";
+        c.kind = "builtin";
+        c.title = title;
+        c.subtitle = subtitle;
+        c.keywords = keywords;
+        keepEnglish(c, english);
+        c.typeLabel = Text::tr("Command");
+        c.glyph = glyph;
+        out << c;
+        return out.last();
+    };
+    command("clipboard-history", Text::tr("Clipboard History"), "Clipboard History", Text::tr("Clipboard"),
+            QStringLiteral(u"\uf0ea"), {"clipboard", "history", "paste", "copy", "pasteboard"})
+        .view = "clipboard";
+    command("paste-plain-text", Text::tr("Paste as Plain Text"), "Paste as Plain Text", Text::tr("Clipboard"),
+            QStringLiteral(u"\uf15c"), {"paste", "plain", "text", "formatting", "strip"});
+    command("paste-next", Text::tr("Paste Next"), "Paste Next", Text::tr("Clipboard"), QStringLiteral(u"\uf0ea"),
+            {"paste", "next", "sequentially", "sequence", "stack"})
+        .when = When::Searching;
+    command("emoji-picker", Text::tr("Search Emoji & Symbols"), "Search Emoji & Symbols", Text::tr("Emoji & Symbols"),
+            QStringLiteral(u"\uf118"), {"emoji", "emoticon", "smiley", "symbols", "picker"})
+        .view = "emoji";
+    Candidate &color = command("pick-color", Text::tr("Pick Color"), "Pick Color", Text::tr("Color"),
+                               QStringLiteral(u"\uf1fb"), {"color", "colour", "picker", "eyedropper", "hyprpicker", "hex"});
+    // It is Omarchy's colour picker, with the colour handed back as a row.
+    color.supersedes = {"omarchy:trigger.capture.color"};
     return out;
 }
 
 const QString RootSearch::WindowCommandPrefix = QStringLiteral("builtin:window-management.");
 const QString RootSearch::WindowPrefix = QStringLiteral("window:");
 const QString RootSearch::ThemePrefix = QStringLiteral("theme:");
+const QString RootSearch::ClipboardPrefix = QStringLiteral("clipboard:");
 
 QList<RootSearch::Candidate> RootSearch::windowCommandCandidates() {
     QList<Candidate> out;
@@ -284,6 +317,20 @@ QHash<QString, const Apps::Entry *> appsByWindowKey(const QList<Apps::Entry> &ap
                 out.insert(key, &entry);
     return out;
 }
+
+} // namespace
+
+QString RootSearch::appName(const QList<Apps::Entry> &apps, const QString &windowClass) {
+    if (windowClass.isEmpty())
+        return {};
+    const QHash<QString, const Apps::Entry *> byKey = appsByWindowKey(apps);
+    for (const QString &key : Apps::windowClassKeys(windowClass))
+        if (const Apps::Entry *app = byKey.value(key))
+            return app->name;
+    return windowClass;
+}
+
+namespace {
 
 RootSearch::Candidate windowRow(const QJsonObject &client, const QHash<QString, const Apps::Entry *> &apps, bool blocks) {
     RootSearch::Candidate c;
@@ -707,6 +754,10 @@ std::optional<RootSearch::Confirmation> RootSearch::confirmationFor(const QStrin
     if (action == "delete-all-entries" && id.startsWith(HistoryPrefix))
         return Confirmation{Text::tr("Delete All Entries?"), Text::tr("This removes every calculation from Calculator History."),
                             Text::tr("Delete All")};
+    if (action == "delete-all-entries" && id.startsWith(ClipboardPrefix))
+        return Confirmation{Text::tr("Delete All Entries?"),
+                            Text::tr("This removes every unpinned entry from Clipboard History. Pinned entries are kept."),
+                            Text::tr("Delete All")};
     // Raycast's System commands ask before they act; Omarchy's scripts don't.
     if (action != "open")
         return std::nullopt;
@@ -742,6 +793,8 @@ QList<QPair<QString, QString>> RootSearch::aboutFor(const Candidate &c, qint64 n
         add(Text::tr("Address"), c.address);
         return rows;
     }
+    if (c.kind == "clipboard")
+        return rows; // the detail pane says it all
     if (c.kind == "theme") {
         add(Text::tr("Theme"), c.title);
         if (c.checked)
@@ -826,4 +879,75 @@ QHash<QString, Flea::Hit> RootSearch::Index::hits(const QString &query, const QS
         if (it.key() >= 0 && it.key() < m_ids.size())
             out.insert(m_ids[it.key()], it.value());
     return out;
+}
+
+RootSearch::Candidate RootSearch::clipboardCandidate(const ClipboardHistory::Entry &entry, qint64 nowMs) {
+    const QString category = ClipboardHistory::primaryCategory(entry);
+    Candidate c;
+    c.id = ClipboardPrefix + entry.id;
+    c.type = "command";
+    c.kind = "clipboard";
+    c.title = ClipboardHistory::title(entry);
+    c.typeLabel = relativeTime(entry.updatedAt, nowMs);
+    c.glyph = ClipboardHistory::glyph(category);
+    return c;
+}
+
+QList<RootSearch::Section> RootSearch::clipboardSections(const QList<ClipboardHistory::Entry> &entries, const QString &query,
+                                                         const QString &filter, qint64 nowMs) {
+    const QString needle = query.trimmed();
+    const qint64 today = QDateTime::fromMSecsSinceEpoch(nowMs).date().startOfDay().toMSecsSinceEpoch();
+    const qint64 yesterday = QDateTime::fromMSecsSinceEpoch(nowMs).date().addDays(-1).startOfDay().toMSecsSinceEpoch();
+    QList<QPair<int, Candidate>> pinned;
+    QList<Candidate> todays, yesterdays, earlier;
+    for (const ClipboardHistory::Entry &e : entries) {
+        if (!ClipboardHistory::matches(e, needle, filter))
+            continue;
+        const Candidate c = clipboardCandidate(e, nowMs);
+        if (e.pinned)
+            pinned << qMakePair(*e.pinned, c);
+        else
+            (e.updatedAt >= today ? todays : e.updatedAt >= yesterday ? yesterdays : earlier) << c;
+    }
+    std::stable_sort(pinned.begin(), pinned.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
+    QList<Section> out;
+    if (!pinned.isEmpty()) {
+        Section section{"clipboard-pinned", Text::tr("Pinned"), {}};
+        for (const auto &p : pinned)
+            section.rows << p.second;
+        out << section;
+    }
+    if (!todays.isEmpty())
+        out << Section{"clipboard-today", Text::tr("Today"), todays};
+    if (!yesterdays.isEmpty())
+        out << Section{"clipboard-yesterday", Text::tr("Yesterday"), yesterdays};
+    if (!earlier.isEmpty())
+        out << Section{"clipboard-earlier", Text::tr("Earlier"), earlier};
+    return out;
+}
+
+QList<RootSearch::Action> RootSearch::clipboardActions(const ClipboardHistory::Entry &entry, const QString &appName) {
+    const QString category = ClipboardHistory::primaryCategory(entry);
+    const bool files = !ClipboardHistory::filePaths(entry.text).isEmpty();
+    QList<Action> list;
+    list << action("paste", appName.isEmpty() ? Text::tr("Paste to Active App") : Text::tr("Paste to %1").arg(appName), "↵",
+                    "primary", QStringLiteral(u"\uf0ea"));
+    list << action("copy", Text::tr("Copy to Clipboard"), "Ctrl ↵", "primary", QStringLiteral(u"\uf0c5"));
+    if (files)
+        list << action("paste-plain", Text::tr("Paste as Plain Text"), "Ctrl Shift ↵", "primary", QStringLiteral(u"\uf15c"));
+    if (category == "link" || category == "email")
+        list << action("open-link", category == "email" ? Text::tr("Compose Email") : Text::tr("Open in Browser"), "Ctrl O",
+                       "primary", QStringLiteral(u"\uf35d"));
+    else if (files)
+        list << action("open-link", Text::tr("Open File"), "Ctrl O", "primary", QStringLiteral(u"\uf35d"));
+    list << action("paste-sequence", Text::tr("Paste Sequentially from Here"), "", "paste", QStringLiteral(u"\uf0cb"));
+    if (category == "image") {
+        list << action("copy-image-text", Text::tr("Copy Text from Image"), "", "image", QStringLiteral(u"\uf031"));
+        list << action("copy-qr-code", Text::tr("Copy Text from QR Code"), "", "image", QStringLiteral(u"\uf029"));
+    }
+    list << action(entry.pinned ? "unpin" : "pin", entry.pinned ? Text::tr("Unpin Entry") : Text::tr("Pin Entry"),
+                   "Ctrl Shift P", "pin", QStringLiteral(u"\uf08d"));
+    list << action("delete-entry", Text::tr("Delete Entry"), "Ctrl D", "delete", QStringLiteral(u"\uf1f8"));
+    list << action("delete-all-entries", Text::tr("Delete All Entries"), "Ctrl Shift D", "delete", QStringLiteral(u"\uf1f8"));
+    return list;
 }
