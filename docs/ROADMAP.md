@@ -61,7 +61,7 @@ Beyond omacast: the display follows the Omarchy language (group separators, deci
 - [x] Colour picker through `hyprpicker`.
 - [x] `omago toggle clipboard|emoji|themes|windows` for bindings.
 - [x] `omago import omacast`: aliases, favourites, disabled commands, frecency, calculator and clipboard history, and emoji.
-- [ ] **M2** (ask first): offer to move the `CTRL + ALT` window bindings and the clipboard binding from omacast to Omago.
+- [x] **M2** (ask first): offer to move the `CTRL + ALT` window bindings and the clipboard binding from omacast to Omago. Moved on 2026-12-22 at the user's yes, and omacast's data imported.
 
 ## Phase 5: Scripts and the shell
 
