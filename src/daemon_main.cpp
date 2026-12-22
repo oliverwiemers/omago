@@ -204,6 +204,8 @@ int main(int argc, char *argv[]) {
     ScriptSource scripts(paths.scripts());
     Backend backend({&apps, &menu, &commands, &frecency, &calculator, &rates, &windows, &themes, &clipboard, &emoji, &scripts},
                     platform, &hyprland, runtime);
+    if (demo)
+        backend.setProgramPath(made.programs);
     QObject::connect(&backend, &Backend::failed, &app,
                      [](const QString &message) { qWarning("omago: %s", qPrintable(message)); });
     // The demo's history is made up and never watches the real clipboard.

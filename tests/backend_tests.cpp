@@ -1176,6 +1176,61 @@ private slots:
         QCOMPARE(failed.value(0).rows.value(0).subtitle, QString("ssh: no config"));
     }
 
+    void aShellCommandRunsInATerminalFromAPrivateFile() {
+        Desk desk;
+        Support::write(desk.dir.path() + "/bin/lsblk", "#!/bin/sh\n");
+        Support::makeExecutable(desk.dir.path() + "/bin/lsblk");
+        desk.backend->setProgramPath(desk.dir.path() + "/bin");
+        const auto sections = desk.backend->sections(View{}, "> lsb", "all");
+        QCOMPARE(sectionIds(sections), QStringList{"shell"});
+        QCOMPARE(sections[0].rows.size(), 2);
+        // Tab completes the program's name.
+        const Outcome completed = desk.backend->perform(Shell::RunId, "complete", "> lsb");
+        QCOMPARE(completed.query, std::optional<QString>("> lsblk "));
+
+        const QString secret = "echo 'my token' | wc -c";
+        QVERIFY(desk.backend->perform(Shell::RunId, "run-terminal", "> " + secret).close);
+        const Support::FakePlatform::Call call = desk.platform.lastStarted();
+        QCOMPARE(call.program, QString("omarchy-launch-terminal"));
+        QVERIFY(!call.arguments.join(' ').contains("token"));
+        // The file bash reads is the user's alone, and goes if bash never
+        // came for it.
+        const QString file = call.arguments.value(call.arguments.indexOf("--rcfile") + 1);
+        QVERIFY(file.startsWith(desk.dir.path() + "/runtime/omago/"));
+        QCOMPARE(QFile::permissions(file) & (QFileDevice::ReadGroup | QFileDevice::ReadOther), QFileDevice::Permissions());
+        QVERIFY(Support::read(file).endsWith((secret + "\n").toUtf8()));
+        desk.platform.flush();
+        QVERIFY(!QFile::exists(file));
+        // ↑ in an empty search brings it back.
+        QCOMPARE(desk.backend->searchHistory().value(0), "> " + secret);
+    }
+
+    void aShellCommandInTheBackgroundShowsItsOutput() {
+        Desk desk;
+        const Outcome outcome = desk.backend->perform(Shell::RunId, "run-background", "> uptime --pretty");
+        QVERIFY(outcome.push);
+        QCOMPARE(outcome.push->kind, QString("script-output"));
+        QCOMPARE(outcome.push->title, QString("uptime --pretty"));
+        const Support::FakePlatform::Stream &stream = desk.platform.streams.constLast();
+        QCOMPARE(stream.call.program, QString("bash"));
+        QCOMPARE(stream.call.arguments.value(0), QString("-l"));
+        QVERIFY(!stream.call.arguments.join(' ').contains("pretty"));
+        QVERIFY(Support::read(stream.call.arguments.value(1)).endsWith("uptime --pretty\n"));
+
+        const QString id = Backend::OutputPrefix + "shell";
+        desk.platform.send(desk.platform.lastStream(), "up 3 days\n");
+        desk.platform.end(desk.platform.lastStream(), 0);
+        QCOMPARE(desk.backend->outputStatus(), QString("Finished"));
+        QCOMPARE(desk.backend->candidate(id)->title, QString("uptime --pretty"));
+        QStringList actions;
+        for (const RootSearch::Action &action : desk.backend->actions(id))
+            actions << action.id;
+        QCOMPARE(actions, (QStringList{"copy-output", "paste-output", "run-again"}));
+        desk.backend->perform(id, "run-again", QString());
+        QCOMPARE(desk.platform.streams.size(), 2);
+        QVERIFY(desk.backend->outputRunning());
+    }
+
     void exchangeRatesCanBeTurnedOff() {
         Desk desk;
         desk.platform.answers["curl"] = {0, ecb, {}};

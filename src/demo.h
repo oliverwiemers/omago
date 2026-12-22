@@ -24,6 +24,7 @@ struct Files {
     MenuSource::Files menu;
     QString workspaces = {}; // Omarchy's monitor blocks
     QString themeName = {};  // Omarchy's current theme.name
+    QString programs = {};   // a $PATH of made-up programs, for `>`
 };
 
 // Writes the made-up desktop under `root`: a dozen apps as desktop entries,

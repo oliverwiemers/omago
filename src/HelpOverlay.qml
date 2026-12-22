@@ -93,6 +93,15 @@ Rectangle {
             ]
         },
         {
+            title: qsTr("Shell"),
+            keys: [
+                [">", qsTr("Run a shell command")],
+                ["Tab", qsTr("Complete the program's name")],
+                ["↵", qsTr("Run it in a terminal")],
+                ["Ctrl ↵", qsTr("Run it here and show its output")]
+            ]
+        },
+        {
             title: qsTr("Switch Windows"),
             keys: [
                 ["Ctrl W", qsTr("Close the window in Switch Windows")],

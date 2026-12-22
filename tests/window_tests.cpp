@@ -26,6 +26,7 @@
 #include "paths.h"
 #include "scripts.h"
 #include "scriptsource.h"
+#include "shell.h"
 #include "stores.h"
 #include "support.h"
 #include "surface.h"
@@ -150,6 +151,7 @@ struct Fixture {
                                                              calculator.get(), rates.get(), windows.get(), themes.get(),
                                                              clipboard.get(), emoji.get(), scripts.get()},
                                             &platform, hyprland, dir.path() + "/runtime");
+        backend->setProgramPath(files.programs);
         backend->rebuild();
         launcher.setBackend(backend.get());
         state = std::make_unique<JsonStore>(paths.data, paths.database() + "/state.json", 1);
@@ -1134,6 +1136,34 @@ private slots:
         QTest::keyClick(f.window, Qt::Key_Return);
         QTRY_VERIFY(!f.launcher.shown());
         QCOMPARE(f.platform.lastStarted().program, QString("omarchy-launch-browser"));
+        QVERIFY2(f.warnings.isEmpty(), qPrintable(f.warnings.join('\n')));
+    }
+
+    void aShellCommandCompletesOnTabAndShowsItsOutput() {
+        Fixture f;
+        QVERIFY(f.open());
+        type(f.window, "> up");
+        QTRY_COMPARE(f.row(f.launcher.selected()), Shell::RunId);
+        QCOMPARE(f.row(f.launcher.selected() + 1), Shell::ExecPrefix + "uptime");
+        QTest::keyClick(f.window, Qt::Key_Tab);
+        QTRY_COMPARE(f.search(), QString("> uptime "));
+
+        // Ctrl+↵ runs it in the background and shows what it prints.
+        QTest::keyClick(f.window, Qt::Key_Return, Qt::ControlModifier);
+        QTRY_COMPARE(f.launcher.viewKind(), QString("script-output"));
+        const Support::FakePlatform::Stream &stream = f.platform.streams.constLast();
+        f.platform.send(f.platform.lastStream(), Demo::output(stream.call.program, stream.call.arguments));
+        f.platform.end(f.platform.lastStream(), 0);
+        QTRY_COMPARE(f.find("outputLines")->property("count").toInt(), 1);
+        QCOMPARE(f.find("status")->property("text").toString(), QString("Finished"));
+        QCOMPARE(f.find("viewChip")->isVisible(), true);
+
+        // Back on the command, ↵ runs it in a terminal.
+        QTest::keyClick(f.window, Qt::Key_Escape);
+        QTRY_COMPARE(f.search(), QString("> uptime "));
+        QTest::keyClick(f.window, Qt::Key_Return);
+        QTRY_VERIFY(!f.launcher.shown());
+        QCOMPARE(f.platform.lastStarted().program, QString("omarchy-launch-terminal"));
         QVERIFY2(f.warnings.isEmpty(), qPrintable(f.warnings.join('\n')));
     }
 

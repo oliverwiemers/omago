@@ -790,21 +790,22 @@ void Launcher::runAction(int index) {
         perform(id, actions[index].id);
 }
 
-void Launcher::runShortcut(const QString &action) {
+bool Launcher::runShortcut(const QString &action) {
     if (!m_backend || m_alert || !m_panel.isEmpty())
-        return;
+        return false;
     const QString id = selectedId();
     if (id.isEmpty() || id == InputRow)
-        return;
+        return false;
     for (const RootSearch::Action &candidate : m_backend->actions(id, m_query)) {
         const bool matches = action == "copy"              ? candidate.id.startsWith("copy-")
                              : action == "favorite-toggle" ? candidate.id == "favorite-add" || candidate.id == "favorite-remove"
                                                            : candidate.id == action;
         if (matches) {
             perform(id, candidate.id);
-            return;
+            return true;
         }
     }
+    return false;
 }
 
 void Launcher::runKeys(const QString &keys) {
@@ -1311,8 +1312,9 @@ void Launcher::tab(bool back) {
     if (!m_panel.isEmpty() || m_alert || m_help)
         return;
     if (m_argumentList.isEmpty() || selectedId() != m_argumentsFor) {
-        if (!back)
-            runShortcut("keep-calculating");
+        // Keep calculating with an answer, or complete a program's name.
+        if (!back && !runShortcut("keep-calculating"))
+            runShortcut("complete");
         return;
     }
     // From the field into the first pill, then round the pills; back out

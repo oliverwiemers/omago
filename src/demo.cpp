@@ -309,6 +309,14 @@ Demo::Files Demo::populate(const QString &root, const Paths &paths) {
     }
     write(files.hides, QByteArray());
     write(files.menu.defaults, QByteArray(menu));
+    // Programs `>` completes, as empty files: none of them is run.
+    files.programs = root + "/bin";
+    for (const char *program : {"bat", "btop", "bash", "git", "grep", "htop", "journalctl", "ls", "lsblk", "lsof",
+                                "nvim", "systemctl", "uptime"}) {
+        const QString path = files.programs + "/" + program;
+        write(path, QByteArray());
+        QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
+    }
     for (const auto &script : scripts) {
         const QString path = paths.scripts() + "/" + script.file;
         write(path, QByteArray(script.script));
@@ -488,6 +496,20 @@ bool Demo::Stage::start(const QString &, const QStringList &, const QString &) {
 QByteArray Demo::output(const QString &program, const QStringList &arguments, const QByteArray &input) {
     if (const QString file = scriptFile(program, arguments); !file.isEmpty())
         return scriptOutput(file, arguments.mid(5), input);
+    // A `>` command run in the background: bash would read it from its
+    // file, and remove that; here it is only read.
+    if (program == "bash" && arguments.value(0) == "-l") {
+        QFile file(arguments.value(1));
+        const QString command = file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()).trimmed().section('\n', -1)
+                                                                : QString();
+        file.remove();
+        if (command.startsWith("uptime"))
+            return " 11:02:13 up 3 days,  2:41,  1 user,  load average: 0.42, 0.38, 0.35\n";
+        if (command.startsWith("ls"))
+            return "\x1b[1;34mDesktop\x1b[0m  \x1b[1;34mDocuments\x1b[0m  \x1b[1;34mDownloads\x1b[0m  "
+                   "\x1b[1;34mPictures\x1b[0m  \x1b[1;34mProjects\x1b[0m  notes.md  tide-tables.csv\n";
+        return (command + ": made-up output\n").toUtf8();
+    }
     if (program == "curl")
         return rates();
     if (program == "omarchy-theme-switcher")

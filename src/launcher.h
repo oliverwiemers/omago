@@ -246,7 +246,8 @@ public:
     Q_INVOKABLE void runAction(int index);
     // An action by its id, from its own shortcut: open-new, copy (the
     // row's copy action), favorite-toggle, favorite-up, favorite-down, disable.
-    Q_INVOKABLE void runShortcut(const QString &action);
+    // True when the selected row has the action, and it ran.
+    Q_INVOKABLE bool runShortcut(const QString &action);
     // The action whose shortcut is `keys` ("Ctrl D"), on the selected row.
     Q_INVOKABLE void runKeys(const QString &keys);
     // Ctrl+1…9: the nth row.

@@ -100,6 +100,7 @@ Backend::Backend(const Sources &sources, Platform *platform, Hyprland *hyprland,
         connect(m_sources.emoji, &EmojiStore::changed, this, &Backend::changed);
     if (m_sources.scripts)
         connect(m_sources.scripts, &ScriptSource::changed, &m_rebuild, qOverload<>(&QTimer::start));
+    m_programPath = qEnvironmentVariable("PATH");
     // Inline scripts are asked again while the window is up, never behind it.
     m_inlineTimer.setInterval(inlineCheckMs);
     connect(&m_inlineTimer, &QTimer::timeout, this, &Backend::refreshInline);
@@ -161,6 +162,8 @@ void Backend::refresh() {
     // Cheap, and Switch Windows then opens on the windows as they are.
     if (m_sources.windows)
         m_sources.windows->refreshClients();
+    // Programs installed since are found by the next `>`.
+    m_executables.reset();
     if (m_sources.clipboard)
         m_sources.clipboard->prune(m_clock());
     // The window behind Omago, which a paste goes to.
@@ -300,6 +303,11 @@ QList<RootSearch::Section> Backend::sections(const View &view, const QString &qu
     }
     if (view.kind != "root")
         return {};
+    if (const auto shell = Shell::command(query)) {
+        if (!m_executables)
+            m_executables = Shell::executables(m_programPath);
+        return Shell::sections(*shell, *m_executables);
+    }
     QHash<QString, Flea::Hit> hits;
     if (RootSearch::Index::usable(query)) {
         hits = m_index.hits(query, ctx.sensitivity);
@@ -341,7 +349,24 @@ std::optional<RootSearch::Candidate> Backend::candidate(const QString &id, const
         return item ? std::optional(RootSearch::emojiCandidate(*item, m_sources.emoji->state(m_clock()))) : std::nullopt;
     }
     if (id.startsWith(OutputPrefix))
-        return id == OutputPrefix + m_outputRun.path ? outputCandidate() : std::nullopt;
+        return id == outputId() ? outputCandidate() : std::nullopt;
+    if (id == Shell::RunId) {
+        const auto shell = Shell::command(query);
+        if (!shell)
+            return std::nullopt;
+        if (!m_executables)
+            m_executables = Shell::executables(m_programPath);
+        return Shell::runCandidate(*shell, *m_executables);
+    }
+    if (id.startsWith(Shell::ExecPrefix)) {
+        const QString name = id.mid(Shell::ExecPrefix.size());
+        if (!m_executables)
+            m_executables = Shell::executables(m_programPath);
+        for (const Shell::Executable &executable : *m_executables)
+            if (executable.name == name)
+                return Shell::executableCandidate(executable);
+        return std::nullopt;
+    }
     if (id.startsWith(Scripts::ItemPrefix))
         return itemCandidate(id);
     if (id.startsWith("fallback:")) {
@@ -371,27 +396,32 @@ QList<RootSearch::Action> Backend::actions(const QString &id, const QString &que
     }
     if (id.startsWith(OutputPrefix)) {
         const Scripts::Command *command = m_sources.scripts ? m_sources.scripts->command(m_outputRun.path) : nullptr;
-        if (!command || id != OutputPrefix + m_outputRun.path)
+        if ((!command && m_outputRun.shell.isEmpty()) || id != outputId())
             return {};
         const QString app = RootSearch::appName(appEntries(), m_activeClass);
         const RootSearch::Action copy{"copy-output", tr("Copy Output"), "", "primary", QStringLiteral(u"\uf0c5")};
         const RootSearch::Action paste{"paste-output", app.isEmpty() ? tr("Paste to Active App") : tr("Paste to %1").arg(app), "",
                                        "primary", QStringLiteral(u"\uf0ea")};
         // Text to use pastes first; a report is copied first.
-        QList<RootSearch::Action> list = command->output == "text" ? QList<RootSearch::Action>{paste, copy}
-                                                                    : QList<RootSearch::Action>{copy, paste};
+        QList<RootSearch::Action> list = command && command->output == "text" ? QList<RootSearch::Action>{paste, copy}
+                                                                               : QList<RootSearch::Action>{copy, paste};
         list[0].shortcut = QStringLiteral("↵");
         list[1].shortcut = QStringLiteral("Ctrl ↵");
         if (m_outputRun.running)
             list << RootSearch::Action{"stop", tr("Stop Script"), "Ctrl .", "primary", QStringLiteral(u"\uf04d")};
         else
             list << RootSearch::Action{"run-again", tr("Run Again"), "Ctrl R", "primary", QStringLiteral(u"\uf01e")};
-        list << RootSearch::Action{"edit-script", tr("Edit Script"), "", "configure", QStringLiteral(u"\uf044")};
+        if (command)
+            list << RootSearch::Action{"edit-script", tr("Edit Script"), "", "configure", QStringLiteral(u"\uf044")};
         return list;
     }
     if (id.startsWith(Scripts::ItemPrefix)) {
         const auto c = itemCandidate(id);
         return c ? itemActions(*c) : QList<RootSearch::Action>();
+    }
+    if (id == Shell::RunId || id.startsWith(Shell::ExecPrefix)) {
+        const auto c = candidate(id, query);
+        return c ? Shell::actions(*c) : QList<RootSearch::Action>();
     }
     const auto c = candidate(id, query);
     return c ? RootSearch::actionsFor(*c) : QList<RootSearch::Action>();
@@ -470,6 +500,8 @@ Outcome Backend::perform(const QString &id, const QString &action, const QString
         return outputAction(action);
     if (c.kind == "script-item")
         return itemAction(c, action);
+    if (c.kind == "shell")
+        return shellAction(c, action);
     if (c.kind == "theme") {
         if (action != "open")
             return failure(tr("Unknown action %1").arg(action));
@@ -1435,14 +1467,20 @@ void Backend::runScript(const Scripts::Command &command, const Scripts::Run &run
 }
 
 void Backend::startOutput(const Scripts::Command &command, const Scripts::Run &run) {
+    beginOutput(OutputRun{command.path, QString(), run, 0, false, 0, 0}, Scripts::commandLine(command, run.arguments),
+                run.input);
+}
+
+void Backend::beginOutput(OutputRun next, const QStringList &line, const QByteArray &input) {
     stopOutput();
     m_output.clear();
     const int generation = m_outputRun.generation + 1;
-    m_outputRun = OutputRun{command.path, run, 0, true, 0, generation};
-    const QStringList line = Scripts::commandLine(command, run.arguments);
+    next.running = true;
+    next.generation = generation;
+    m_outputRun = next;
     QPointer<Backend> self(this);
     const int job = m_platform->stream(
-        line.first(), line.mid(1), run.input,
+        line.first(), line.mid(1), input,
         [self, generation](const QByteArray &data) {
             if (self && self->m_outputRun.generation == generation)
                 self->m_output.append(data);
@@ -1466,7 +1504,7 @@ void Backend::stopOutput() {
 }
 
 QString Backend::outputStatus() const {
-    if (m_outputRun.path.isEmpty())
+    if (m_outputRun.path.isEmpty() && m_outputRun.shell.isEmpty())
         return QString();
     if (m_outputRun.running)
         return tr("Running…");
@@ -1477,12 +1515,23 @@ QString Backend::outputStatus() const {
     return tr("Failed with exit code %1").arg(m_outputRun.exitCode);
 }
 
+QString Backend::outputId() const { return OutputPrefix + (m_outputRun.shell.isEmpty() ? m_outputRun.path : "shell"); }
+
 std::optional<RootSearch::Candidate> Backend::outputCandidate() const {
+    if (!m_outputRun.shell.isEmpty()) {
+        RootSearch::Candidate c;
+        c.id = outputId();
+        c.kind = QStringLiteral("script-output");
+        c.title = m_outputRun.shell;
+        c.subtitle = outputStatus();
+        c.glyph = QStringLiteral(u"\uf120");
+        return c;
+    }
     const Scripts::Command *command = m_sources.scripts ? m_sources.scripts->command(m_outputRun.path) : nullptr;
     if (!command)
         return std::nullopt;
     RootSearch::Candidate c;
-    c.id = OutputPrefix + command->path;
+    c.id = outputId();
     c.kind = QStringLiteral("script-output");
     c.title = command->title;
     c.subtitle = outputStatus();
@@ -1493,7 +1542,7 @@ std::optional<RootSearch::Candidate> Backend::outputCandidate() const {
 
 Outcome Backend::outputAction(const QString &action) {
     const Scripts::Command *command = m_sources.scripts ? m_sources.scripts->command(m_outputRun.path) : nullptr;
-    if (!command)
+    if (!command && m_outputRun.shell.isEmpty())
         return failure(tr("The script is gone"));
     Outcome done;
     done.close = true;
@@ -1510,6 +1559,12 @@ Outcome Backend::outputAction(const QString &action) {
         return done;
     }
     if (action == "run-again") {
+        QString error;
+        if (!command) {
+            if (!startShell(m_outputRun.shell, &error))
+                return failure(error);
+            return Outcome();
+        }
         startOutput(*command, m_outputRun.run);
         return Outcome();
     }
@@ -1517,7 +1572,7 @@ Outcome Backend::outputAction(const QString &action) {
         stopOutput();
         return Outcome();
     }
-    if (action == "edit-script") {
+    if (action == "edit-script" && command) {
         if (!start({"omarchy-launch-editor", command->path}))
             return failure(tr("%1 could not be started").arg("omarchy-launch-editor"));
         return done;
@@ -1722,6 +1777,87 @@ Outcome Backend::itemAction(const RootSearch::Candidate &c, const QString &actio
         if (!start({"omarchy-launch-editor", command.path}))
             return failure(tr("%1 could not be started").arg("omarchy-launch-editor"));
         return done;
+    }
+    return failure(tr("Unknown action %1").arg(action));
+}
+
+void Backend::setProgramPath(const QString &path) {
+    m_programPath = path;
+    m_executables.reset();
+}
+
+QString Backend::shellFile(const QString &command, bool terminal, QString *error) {
+    // Where only the user can read it; bash removes it as it starts, and
+    // Omago after a minute if bash never came.
+    const QString folder = m_runtime + "/omago";
+    if (!Private::makeDirectory(m_runtime, folder, error))
+        return QString();
+    const QString path = folder + "/shell-" + QUuid::createUuid().toString(QUuid::WithoutBraces) + ".sh";
+    if (!Private::makeFile(path, error))
+        return QString();
+    QSaveFile file(path);
+    file.setDirectWriteFallback(false);
+    const QByteArray script = terminal ? Shell::terminalScript(path, command) : Shell::backgroundScript(path, command);
+    if (!file.open(QIODevice::WriteOnly) || file.write(script) != script.size() || !file.commit()) {
+        if (error)
+            *error = file.errorString();
+        QFile::remove(path);
+        return QString();
+    }
+    Private::tighten(path);
+    if (m_platform)
+        m_platform->later(redirectLifetimeMs, [path] { QFile::remove(path); });
+    return path;
+}
+
+bool Backend::startShell(const QString &command, QString *error) {
+    const QString file = shellFile(command, false, error);
+    if (file.isEmpty())
+        return false;
+    beginOutput(OutputRun{QString(), command, {}, 0, false, 0, 0}, Shell::backgroundLine(file), QByteArray());
+    return true;
+}
+
+Outcome Backend::shellAction(const RootSearch::Candidate &c, const QString &action) {
+    const QString command = c.target;
+    if (command.isEmpty())
+        return failure(tr("Type a command after >"));
+    Outcome done;
+    done.close = true;
+    if (action == "complete") {
+        Outcome completed;
+        completed.query = Shell::Prefix + " " + (c.payload.isEmpty() ? command : c.payload) + " ";
+        return completed;
+    }
+    if (action == "copy-command") {
+        copy(command);
+        done.hud = tr("Copied to Clipboard");
+        return done;
+    }
+    // What ran comes back with ↑ in an empty search.
+    if ((action == "run-terminal" || action == "run-background") && m_sources.frecency)
+        m_sources.frecency->recordVisit(Shell::RunId, Shell::Prefix + " " + command, m_clock());
+    QString error;
+    if (action == "run-terminal") {
+        const QString file = shellFile(command, true, &error);
+        if (file.isEmpty())
+            return failure(error);
+        if (!start(Shell::terminalLine(file, QDir::homePath()))) {
+            QFile::remove(file);
+            return failure(tr("%1 could not be started").arg("omarchy-launch-terminal"));
+        }
+        return done;
+    }
+    if (action == "run-background") {
+        if (!startShell(command, &error))
+            return failure(error);
+        View view;
+        view.kind = QStringLiteral("script-output");
+        view.title = command;
+        view.commandId = outputId();
+        Outcome push;
+        push.push = view;
+        return push;
     }
     return failure(tr("Unknown action %1").arg(action));
 }

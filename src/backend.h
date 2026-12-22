@@ -13,6 +13,7 @@
 #include "config.h"
 #include "rootsearch.h"
 #include "scripts.h"
+#include "shell.h"
 #include "terminal.h"
 
 class AppSource;
@@ -186,6 +187,9 @@ public:
     bool filterRunning() const { return m_filter.running; }
     static constexpr int FilterDebounceMs = 120;
 
+    // Where `>` finds programs to complete ($PATH, unless a test says).
+    void setProgramPath(const QString &path);
+
     // Where the redirect pages for web searches are written.
     QString runtimeDirectory() const { return m_runtime; }
     static constexpr int redirectLifetimeMs = 60000;
@@ -279,7 +283,8 @@ private:
     // The script whose output is shown.
     TerminalModel m_output;
     struct OutputRun {
-        QString path;
+        QString path;  // a script command's
+        QString shell; // or a `>` command's text
         Scripts::Run run;
         int job = 0;
         bool running = false;
@@ -308,6 +313,15 @@ private:
     };
     FilterRun m_filter;
     void startFilter(int generation);
+    // The output view's run: a script's, or a `>` command's.
+    void beginOutput(OutputRun run, const QStringList &line, const QByteArray &input);
+    QString outputId() const;
+    // `>`: the command into a private file bash reads, and how it runs.
+    QString shellFile(const QString &command, bool terminal, QString *error);
+    bool startShell(const QString &command, QString *error);
+    Outcome shellAction(const RootSearch::Candidate &c, const QString &action);
+    QString m_programPath;
+    mutable std::optional<QList<Shell::Executable>> m_executables;
     std::optional<RootSearch::Candidate> itemCandidate(const QString &id) const;
     QList<RootSearch::Action> itemActions(const RootSearch::Candidate &c) const;
     Outcome itemAction(const RootSearch::Candidate &c, const QString &action);
