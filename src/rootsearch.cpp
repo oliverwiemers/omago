@@ -2,11 +2,14 @@
 
 #include <QCoreApplication>
 #include <QDateTime>
+#include <QJsonObject>
 #include <QRegularExpression>
 #include <QSet>
 #include <QUrl>
 #include <algorithm>
 #include <cmath>
+
+#include "windowmanagement.h"
 
 namespace {
 
@@ -214,7 +217,160 @@ QList<RootSearch::Candidate> RootSearch::builtins() {
     history.glyph = QStringLiteral(u"\uf1da");
     history.view = "calculator-history";
     out << history;
+
+    Candidate windows;
+    windows.id = "builtin:switch-windows";
+    windows.type = "command";
+    windows.kind = "builtin";
+    windows.title = Text::tr("Switch Windows");
+    windows.subtitle = Text::tr("Window Management");
+    windows.keywords = {"windows", "window", "switch", "focus", "close", "workspace", "alt tab"};
+    keepEnglish(windows, "Switch Windows");
+    windows.typeLabel = Text::tr("Command");
+    windows.glyph = QStringLiteral(u"\uf2d2");
+    windows.view = "windows";
+    out << windows;
+
+    Candidate themes;
+    themes.id = "builtin:switch-theme";
+    themes.type = "command";
+    themes.kind = "builtin";
+    themes.title = Text::tr("Switch Theme");
+    themes.subtitle = Text::tr("Omarchy");
+    themes.keywords = {"theme", "themes", "appearance", "colors", "colours", "dark", "light", "omarchy"};
+    keepEnglish(themes, "Switch Theme");
+    themes.typeLabel = Text::tr("Command");
+    themes.glyph = QStringLiteral(u"\uf1fc");
+    themes.view = "themes";
+    // It is Omarchy's theme picker with previews, in the launcher.
+    themes.supersedes = {"omarchy:appearance.theme"};
+    out << themes;
     return out;
+}
+
+const QString RootSearch::WindowCommandPrefix = QStringLiteral("builtin:window-management.");
+const QString RootSearch::WindowPrefix = QStringLiteral("window:");
+const QString RootSearch::ThemePrefix = QStringLiteral("theme:");
+
+QList<RootSearch::Candidate> RootSearch::windowCommandCandidates() {
+    QList<Candidate> out;
+    for (const WindowManagement::Command &command : WindowManagement::commands()) {
+        Candidate c;
+        c.id = WindowCommandPrefix + command.name;
+        c.type = "command";
+        c.kind = "builtin";
+        c.title = WindowManagement::title(command.name);
+        c.subtitle = Text::tr("Window Management");
+        c.keywords = QStringList{"window"} + command.keywords;
+        keepEnglish(c, command.title);
+        c.typeLabel = Text::tr("Command");
+        c.glyph = QStringLiteral(u"\uf2d0");
+        c.windowCommand = command.name;
+        // 67 of them would bury the empty root.
+        c.when = When::Searching;
+        out << c;
+    }
+    return out;
+}
+
+namespace {
+
+// The app a window belongs to, by the keys its class stands for.
+QHash<QString, const Apps::Entry *> appsByWindowKey(const QList<Apps::Entry> &apps) {
+    QHash<QString, const Apps::Entry *> out;
+    for (const Apps::Entry &entry : apps)
+        for (const QString &key : Apps::windowKeys(entry))
+            if (!out.contains(key))
+                out.insert(key, &entry);
+    return out;
+}
+
+RootSearch::Candidate windowRow(const QJsonObject &client, const QHash<QString, const Apps::Entry *> &apps, bool blocks) {
+    RootSearch::Candidate c;
+    const QString windowClass = client.value("class").toString();
+    const Apps::Entry *app = nullptr;
+    for (const QString &key : Apps::windowClassKeys(windowClass))
+        if ((app = apps.value(key)))
+            break;
+    c.address = client.value("address").toString();
+    c.id = RootSearch::WindowPrefix + c.address;
+    c.type = "command";
+    c.kind = "window";
+    const QString title = client.value("title").toString().trimmed();
+    const QString appName = app ? app->name : windowClass;
+    c.title = title.isEmpty() ? appName : title;
+    c.subtitle = appName == c.title ? QString() : appName;
+    c.icon = app && !app->icon.isEmpty() ? app->icon : windowClass.toLower();
+    c.glyph = QStringLiteral(u"\uf2d0");
+    c.appId = app ? app->id : QString();
+    c.keywords = {windowClass};
+    c.workspace = client.value("workspace").toObject().value("name").toString();
+    const int id = client.value("workspace").toObject().value("id").toInt();
+    if (c.workspace.startsWith("special:minimized"))
+        c.typeLabel = Text::tr("Minimized");
+    else if (c.workspace.startsWith("special:"))
+        c.typeLabel = c.workspace.mid(QStringLiteral("special:").size());
+    else if (blocks && id > 0 && c.workspace == QString::number(id))
+        // As Omarchy's bar numbers it: each monitor's block of ten from 1.
+        c.typeLabel = Text::tr("Workspace %1").arg((id - 1) % 10 + 1);
+    else if (!c.workspace.isEmpty())
+        c.typeLabel = Text::tr("Workspace %1").arg(c.workspace);
+    return c;
+}
+
+} // namespace
+
+QList<RootSearch::Section> RootSearch::windowSections(const QJsonArray &clients, const QList<Apps::Entry> &apps,
+                                                      const QString &query, bool blocks) {
+    const QHash<QString, const Apps::Entry *> byKey = appsByWindowKey(apps);
+    const QStringList words = Ranker::transliterate(query.trimmed().toLower()).split(' ', Qt::SkipEmptyParts);
+    QList<Candidate> rows;
+    for (const QJsonValue &value : clients) {
+        const Candidate c = windowRow(value.toObject(), byKey, blocks);
+        const QString haystack = Ranker::transliterate(QStringList{c.title, c.subtitle, c.keywords.join(' ')}.join(' ').toLower());
+        bool matches = true;
+        for (const QString &word : words)
+            matches = matches && haystack.contains(word);
+        if (matches)
+            rows << c;
+    }
+    if (rows.isEmpty())
+        return {};
+    return {Section{"windows", QString(), rows}};
+}
+
+std::optional<RootSearch::Candidate> RootSearch::windowCandidate(const QJsonArray &clients, const QList<Apps::Entry> &apps,
+                                                                 const QString &address, bool blocks) {
+    for (const QJsonValue &value : clients)
+        if (value.toObject().value("address").toString() == address)
+            return windowRow(value.toObject(), appsByWindowKey(apps), blocks);
+    return std::nullopt;
+}
+
+RootSearch::Candidate RootSearch::themeCandidate(const Themes::Theme &theme, const QString &current) {
+    Candidate c;
+    c.id = ThemePrefix + theme.slug;
+    c.type = "command";
+    c.kind = "theme";
+    c.title = theme.name;
+    c.keywords = {theme.slug};
+    c.checked = theme.slug == current;
+    c.typeLabel = c.checked ? Text::tr("Current") : QString();
+    c.glyph = QStringLiteral(u"\uf1fc");
+    c.image = theme.image;
+    return c;
+}
+
+QList<RootSearch::Section> RootSearch::themeSections(const QList<Themes::Theme> &themes, const QString &current,
+                                                     const QString &query) {
+    const QString needle = query.trimmed().toLower();
+    QList<Candidate> rows;
+    for (const Themes::Theme &theme : themes)
+        if (needle.isEmpty() || theme.name.toLower().contains(needle) || theme.slug.contains(needle))
+            rows << themeCandidate(theme, current);
+    if (rows.isEmpty())
+        return {};
+    return {Section{"themes", QString(), rows}};
 }
 
 QList<RootSearch::Candidate> RootSearch::fallbacks(const QString &query) {
@@ -425,6 +581,30 @@ QList<RootSearch::Action> RootSearch::actionsFor(const Candidate &candidate) {
         }
         return list;
     }
+    if (kind == "window") {
+        list << action("open", Text::tr("Switch to Window"), "↵", "primary", QStringLiteral(u"\uf2d2"));
+        list << action("close-window", Text::tr("Close Window"), "Ctrl W", "primary", QStringLiteral(u"\uf00d"));
+        // Every command of Window Management on this window: Omago's own
+        // (monitors, Minimize, Fullscreen, Always on Top), the workspaces,
+        // then omacast's layouts.
+        const QList<WindowManagement::Command> &commands = WindowManagement::commands();
+        for (int i = WindowManagement::LayoutCount; i < commands.size(); ++i)
+            if (!WindowManagement::workspaceSlot(commands[i].name))
+                list << action("window:" + commands[i].name, WindowManagement::title(commands[i].name), "", "window",
+                               QStringLiteral(u"\uf2d0"));
+        for (int slot = 1; slot <= 10; ++slot)
+            list << action("window:" + WindowManagement::workspace(slot), WindowManagement::title(WindowManagement::workspace(slot)),
+                           "", "workspaces", QStringLiteral(u"\uf24d"));
+        for (int i = 0; i < WindowManagement::LayoutCount; ++i)
+            list << action("window:" + commands[i].name, WindowManagement::title(commands[i].name), "", "layouts",
+                           QStringLiteral(u"\uf2d0"));
+        return list;
+    }
+    if (kind == "theme") {
+        list << action("open", candidate.checked ? Text::tr("Reapply Theme") : Text::tr("Apply Theme"), "↵", "primary",
+                       QStringLiteral(u"\uf1fc"));
+        return list;
+    }
     if (kind == "app" || kind == "app-action")
         list << action("open", Text::tr("Open Application"), "↵", "primary", QStringLiteral(u"\uf35d"));
     else if (kind == "omarchy-action")
@@ -552,6 +732,21 @@ QList<QPair<QString, QString>> RootSearch::aboutFor(const Candidate &c, qint64 n
             add(Text::tr("Type"), c.answerCaption);
         else
             add(Text::tr("Saved"), c.typeLabel);
+        return rows;
+    }
+    if (c.kind == "window") {
+        add(Text::tr("Title"), c.title);
+        add(Text::tr("Application"), c.subtitle);
+        add(Text::tr("Workspace"), c.workspace);
+        add(Text::tr("Class"), c.keywords.value(0));
+        add(Text::tr("Address"), c.address);
+        return rows;
+    }
+    if (c.kind == "theme") {
+        add(Text::tr("Theme"), c.title);
+        if (c.checked)
+            add(Text::tr("Status"), Text::tr("Current theme"));
+        add(Text::tr("Preview"), c.image);
         return rows;
     }
     add(Text::tr("Title"), c.title);

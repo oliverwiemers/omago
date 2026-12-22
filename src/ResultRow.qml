@@ -251,6 +251,8 @@ Item {
             anchors.right: trailing.left
             anchors.rightMargin: row.px(12)
             anchors.verticalCenter: parent.verticalCenter
+            // Beside the title in every language, whatever its own script.
+            horizontalAlignment: Text.AlignLeft
             textFormat: Text.PlainText
             text: row.subtitle
             color: theme.foreground

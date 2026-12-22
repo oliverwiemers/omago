@@ -1,9 +1,13 @@
 // Adapted from the Tuna-style Omago's demo.cpp.
 #include "demo.h"
 
+#include <QColor>
 #include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
+#include <QImage>
+#include <QLinearGradient>
+#include <QPainter>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -94,6 +98,63 @@ const char *menu = R"jsonc({
 }
 )jsonc";
 
+// Made-up themes, each drawn as a small desktop in its colours: the rows
+// `omarchy-theme-switcher --print-rows` prints, once populate() has drawn
+// them.
+struct DemoTheme {
+    const char *slug;
+    const char *background;
+    const char *foreground;
+    const char *accent;
+};
+
+const DemoTheme themes[] = {
+    {"tokyo-night", "#1a1b26", "#a9b1d6", "#7aa2f7"},  {"catppuccin", "#1e1e2e", "#cdd6f4", "#89b4fa"},
+    {"catppuccin-latte", "#eff1f5", "#4c4f69", "#1e66f5"}, {"gruvbox", "#282828", "#ebdbb2", "#d79921"},
+    {"nord", "#2e3440", "#d8dee9", "#88c0d0"},         {"everforest", "#2d353b", "#d3c6aa", "#a7c080"},
+    {"kanagawa", "#1f1f28", "#dcd7ba", "#7e9cd8"},     {"rose-pine", "#faf4ed", "#575279", "#d7827e"},
+    {"matte-black", "#121212", "#bebebe", "#e68e0d"},  {"osaka-jade", "#111c18", "#c1c497", "#509475"},
+};
+
+QByteArray themeRows;
+
+QImage preview(const DemoTheme &theme) {
+    const QColor background(theme.background), foreground(theme.foreground), accent(theme.accent);
+    const bool light = background.lightnessF() > 0.5;
+    QImage image(640, 360, QImage::Format_RGB32);
+    QPainter painter(&image);
+    painter.setRenderHint(QPainter::Antialiasing);
+    // A wallpaper: the background, lit by the accent from one corner.
+    QLinearGradient wallpaper(0, 0, 640, 360);
+    wallpaper.setColorAt(0, light ? background.darker(108) : background.lighter(140));
+    wallpaper.setColorAt(0.6, background);
+    wallpaper.setColorAt(1, QColor::fromHsvF(accent.hsvHueF(), accent.hsvSaturationF() * 0.6, light ? 0.85 : 0.35));
+    painter.fillRect(image.rect(), wallpaper);
+    // The bar.
+    painter.fillRect(QRect(0, 0, 640, 18), background);
+    painter.setPen(Qt::NoPen);
+    for (int i = 0; i < 5; ++i) {
+        painter.setBrush(i == 0 ? accent : QColor(foreground.red(), foreground.green(), foreground.blue(), 90));
+        painter.drawEllipse(QPointF(14 + i * 14, 9), 3.5, 3.5);
+    }
+    // Two windows, the focused one with the accent border, and lines of text.
+    auto window = [&](const QRect &rect, bool focused) {
+        painter.setPen(QPen(focused ? accent : QColor(foreground.red(), foreground.green(), foreground.blue(), 60), 2));
+        painter.setBrush(light ? background.lighter(104) : background);
+        painter.drawRect(rect);
+        painter.setPen(Qt::NoPen);
+        for (int line = 0; line < (rect.height() - 30) / 18; ++line) {
+            const int width = (rect.width() - 40) * (line % 3 == 2 ? 55 : line % 2 ? 80 : 95) / 100;
+            painter.setBrush(line % 4 == 0 ? accent : QColor(foreground.red(), foreground.green(), foreground.blue(), 150));
+            painter.drawRoundedRect(QRect(rect.x() + 20, rect.y() + 20 + line * 18, width, 7), 3, 3);
+        }
+    };
+    window(QRect(14, 32, 360, 314), true);
+    window(QRect(388, 32, 238, 150), false);
+    window(QRect(388, 196, 238, 150), false);
+    return image;
+}
+
 bool write(const QString &path, const QByteArray &contents) {
     QDir().mkpath(QFileInfo(path).absolutePath());
     QSaveFile file(path);
@@ -122,12 +183,27 @@ Demo::Files Demo::populate(const QString &root, const Paths &paths) {
     write(files.hides, QByteArray());
     write(files.menu.defaults, QByteArray(menu));
 
+    // Omarchy's state: a block of workspaces for each monitor, and the
+    // theme in use.
+    files.workspaces = root + "/omarchy/state/monitors/workspaces";
+    write(files.workspaces, "0\tDP-1\tMade-up Display 1\n1\tHDMI-A-1\tMade-up Display 2\n");
+    files.themeName = root + "/omarchy/state/current/theme.name";
+    write(files.themeName, "tokyo-night\n");
+    const QString previews = root + "/theme-previews";
+    QDir().mkpath(previews);
+    themeRows.clear();
+    for (const DemoTheme &theme : themes) {
+        const QString path = previews + "/" + theme.slug + ".png";
+        preview(theme).save(path);
+        themeRows += (path + '\t' + path + '\n').toUtf8();
+    }
+
     // What a few weeks of use would have taught it: two favourites, an
     // alias, and the commands opened most.
     CommandStore commands(paths.config);
     commands.update("omarchy:system.lock", [](RootSearch::Settings &s) { s.favoriteOrder = 0; });
     commands.update("app:omawrite", [](RootSearch::Settings &s) { s.favoriteOrder = 1; });
-    commands.update("omarchy:appearance.theme", [](RootSearch::Settings &s) { s.alias = "th"; });
+    commands.update("builtin:switch-theme", [](RootSearch::Settings &s) { s.alias = "th"; });
     commands.flush();
     FrecencyStore frecency(paths.data);
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
@@ -137,7 +213,7 @@ Demo::Files Demo::populate(const QString &root, const Paths &paths) {
         int times;
     } visits[] = {
         {"app:chromium", "ch", 9}, {"app:foot", "te", 6}, {"app:folio", "fo", 4},
-        {"omarchy:appearance.theme", "theme", 3}, {"app:omacalc", "calc", 2},
+        {"builtin:switch-theme", "theme", 3}, {"app:omacalc", "calc", 2},
     };
     for (const auto &visit : visits)
         for (int i = 0; i < visit.times; ++i)
@@ -173,20 +249,28 @@ std::unique_ptr<FakeHyprland> Demo::hyprland(const QString &directory) {
     auto hyprland = std::make_unique<FakeHyprland>(directory);
     hyprland->answers["monitors"] = QJsonDocument(QJsonArray{
         QJsonObject{{"id", 0}, {"name", "DP-1"}, {"width", 2560}, {"height", 1440}, {"x", 0}, {"y", 0},
-                    {"scale", 1.25}, {"transform", 0}, {"focused", true}},
+                    {"scale", 1.25}, {"transform", 0}, {"focused", true}, {"reserved", QJsonArray{0, 26, 0, 0}},
+                    {"activeWorkspace", QJsonObject{{"id", 1}, {"name", "1"}}}},
         QJsonObject{{"id", 1}, {"name", "HDMI-A-1"}, {"width", 1920}, {"height", 1080}, {"x", 2048}, {"y", 0},
-                    {"scale", 1.0}, {"transform", 0}, {"focused", false}},
+                    {"scale", 1.0}, {"transform", 0}, {"focused", false}, {"reserved", QJsonArray{0, 26, 0, 0}},
+                    {"activeWorkspace", QJsonObject{{"id", 13}, {"name", "13"}}}},
     }).toJson(QJsonDocument::Compact);
+    auto client = [](const char *address, const char *windowClass, const char *title, int workspace, const char *name,
+                     int monitor, QJsonArray at, QJsonArray size, bool floating, int focus) {
+        return QJsonObject{{"address", address},   {"class", windowClass}, {"title", title},
+                           {"workspace", QJsonObject{{"id", workspace}, {"name", name}}},
+                           {"monitor", monitor},   {"mapped", true},       {"hidden", false},
+                           {"at", at},             {"size", size},         {"floating", floating},
+                           {"fullscreen", 0},      {"pinned", false},      {"tags", QJsonArray()},
+                           {"focusHistoryID", focus}};
+    };
     const QJsonArray clients{
-        QJsonObject{{"address", "0xdeadbeef01"}, {"class", "chromium"}, {"title", "Tide tables — Chromium"},
-                    {"workspace", QJsonObject{{"id", 1}, {"name", "1"}}}, {"monitor", 0}, {"mapped", true},
-                    {"hidden", false}, {"focusHistoryID", 0}},
-        QJsonObject{{"address", "0xdeadbeef02"}, {"class", "omawrite"}, {"title", "Trip to Lisbon"},
-                    {"workspace", QJsonObject{{"id", 2}, {"name", "2"}}}, {"monitor", 0}, {"mapped", true},
-                    {"hidden", false}, {"focusHistoryID", 1}},
-        QJsonObject{{"address", "0xdeadbeef03"}, {"class", "foot"}, {"title", "~/Projects/tide-tables"},
-                    {"workspace", QJsonObject{{"id", 3}, {"name", "3"}}}, {"monitor", 1}, {"mapped", true},
-                    {"hidden", false}, {"focusHistoryID", 2}},
+        client("0xdeadbeef01", "chromium", "Tide tables — Chromium", 1, "1", 0, {10, 36}, {2028, 1106}, false, 0),
+        client("0xdeadbeef02", "omawrite", "Trip to Lisbon", 2, "2", 0, {10, 36}, {1009, 1106}, false, 1),
+        client("0xdeadbeef03", "foot", "~/Projects/tide-tables", 13, "13", 1, {2058, 36}, {1900, 1034}, false, 2),
+        client("0xdeadbeef04", "folio", "Pictures", 2, "2", 0, {1029, 36}, {1009, 1106}, false, 3),
+        client("0xdeadbeef05", "omacut", "harbour-timelapse.mp4", -99, "special:minimized", 0, {424, 240}, {1200, 700},
+               true, 4),
     };
     hyprland->answers["clients"] = QJsonDocument(clients).toJson(QJsonDocument::Compact);
     hyprland->answers["activewindow"] = QJsonDocument(clients.first().toObject()).toJson(QJsonDocument::Compact);
@@ -198,6 +282,8 @@ bool Demo::Stage::start(const QString &, const QStringList &, const QString &) {
 QByteArray Demo::output(const QString &program, const QStringList &arguments) {
     if (program == "curl")
         return rates();
+    if (program == "omarchy-theme-switcher")
+        return themeRows;
     QByteArray output;
     const QString script = program == "bash" ? arguments.value(1) : QString();
     // The menu's guards, each `true` or `false`, answered as the shell would.

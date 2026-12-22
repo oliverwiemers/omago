@@ -25,7 +25,9 @@
 #include "support.h"
 #include "surface.h"
 #include "theme.h"
+#include "themes.h"
 #include "translator.h"
+#include "windowmanager.h"
 
 namespace {
 
@@ -84,6 +86,8 @@ struct Fixture {
     std::unique_ptr<FrecencyStore> frecency;
     std::unique_ptr<CalculatorStore> calculator;
     std::unique_ptr<ExchangeRates> rates;
+    std::unique_ptr<WindowManager> windows;
+    std::unique_ptr<ThemeSource> themes;
     std::unique_ptr<Backend> backend;
     std::unique_ptr<JsonStore> state;
     Launcher launcher;
@@ -102,7 +106,7 @@ struct Fixture {
 
         // The made-up desktop's programs answer as the demo's do.
         platform.respond = [](const Support::FakePlatform::Call &call) -> std::optional<Support::FakePlatform::Answer> {
-            if (call.program != "bash")
+            if (call.program != "bash" && call.program != "omarchy-theme-switcher")
                 return std::nullopt;
             return Support::FakePlatform::Answer{0, Demo::output(call.program, call.arguments), {}};
         };
@@ -122,8 +126,10 @@ struct Fixture {
         frecency = std::make_unique<FrecencyStore>(paths.data);
         calculator = std::make_unique<CalculatorStore>(paths.data);
         rates = std::make_unique<ExchangeRates>(&platform, paths.cache);
+        windows = std::make_unique<WindowManager>(hyprland, files.workspaces);
+        themes = std::make_unique<ThemeSource>(&platform, files.themeName);
         backend = std::make_unique<Backend>(Backend::Sources{apps.get(), menu.get(), commands.get(), frecency.get(),
-                                                             calculator.get(), rates.get()},
+                                                             calculator.get(), rates.get(), windows.get(), themes.get()},
                                             &platform, hyprland, dir.path() + "/runtime");
         backend->rebuild();
         launcher.setBackend(backend.get());
@@ -331,7 +337,7 @@ private slots:
         QCOMPARE(f.row(0, RowsModel::KindRole), QString("section"));
         // The alias as a chip on its row.
         type(f.window, "th");
-        QCOMPARE(f.launcher.selectedId(), QString("omarchy:appearance.theme"));
+        QCOMPARE(f.launcher.selectedId(), QString("builtin:switch-theme"));
         QCOMPARE(f.row(f.launcher.selected(), RowsModel::AccessoryRole), QString("th"));
         QVERIFY2(f.warnings.isEmpty(), qPrintable(f.warnings.join('\n')));
     }
@@ -750,6 +756,87 @@ private slots:
         QVERIFY(search->mapToItem(card, QPointF(0, 0)).x() > 10);
         QCoreApplication::processEvents();
         QVERIFY2(f.warnings.isEmpty(), qPrintable(f.warnings.join('\n')));
+    }
+
+    void switchThemeShowsThePreviewBesideTheListAndApplies() {
+        Fixture f;
+        QVERIFY(f.open());
+        type(f.window, "switch theme");
+        QCOMPARE(f.launcher.selectedId(), QString("builtin:switch-theme"));
+        QTest::keyClick(f.window, Qt::Key_Return);
+        QCOMPARE(f.launcher.viewKind(), QString("themes"));
+        // It opens on the theme in use, its picture beside the list.
+        QTRY_COMPARE(f.launcher.selectedId(), QString("theme:tokyo-night"));
+        QQuickItem *detail = f.find("detail");
+        QVERIFY(detail && detail->isVisible());
+        QVERIFY(f.find("rows")->width() < detail->width());
+        QVERIFY(f.launcher.preview().endsWith("/tokyo-night.png"));
+        QCOMPARE(f.find("previewTitle")->property("text").toString(), QString("Tokyo Night"));
+        QVERIFY(f.launcher.previewCurrent());
+        QTest::keyClick(f.window, Qt::Key_Up);
+        QVERIFY(f.launcher.preview().endsWith("/rose-pine.png"));
+        QVERIFY(!f.launcher.previewCurrent());
+        QTest::keyClick(f.window, Qt::Key_Return);
+        QCOMPARE(f.platform.lastStarted().program, QString("omarchy-theme-set"));
+        QCOMPARE(f.platform.lastStarted().arguments, QStringList({"rose-pine"}));
+        QVERIFY(!f.launcher.shown());
+        QVERIFY2(f.warnings.isEmpty(), qPrintable(f.warnings.join('\n')));
+    }
+
+    void switchThemeWaitsForTheListThenOpensOnTheCurrentTheme() {
+        Fixture f;
+        f.surface->prepare();
+        f.platform.holdRuns = true;
+        QCOMPARE(f.launcher.run("builtin:switch-theme"), QString());
+        QCOMPARE(f.launcher.rows()->rowCount(), 0);
+        QTRY_VERIFY(f.find("empty")->isVisible());
+        f.platform.answerPending();
+        QTRY_COMPARE(f.launcher.selectedId(), QString("theme:tokyo-night"));
+        QVERIFY(!f.find("empty")->isVisible());
+        QVERIFY2(f.warnings.isEmpty(), qPrintable(f.warnings.join('\n')));
+    }
+
+    void switchWindowsListsEveryWindowAndCtrlWClosesOne() {
+        QTemporaryDir hypr;
+        const std::unique_ptr<FakeHyprland> fake = Demo::hyprland(hypr.path());
+        Hyprland hyprland(hypr.path());
+        Fixture f(Surface::Mode::KeepMapped, false, "en", &hyprland);
+        f.surface->prepare();
+        // From a key binding, straight into the view.
+        QCOMPARE(f.launcher.run("builtin:switch-windows"), QString());
+        QVERIFY(f.launcher.shown());
+        QVERIFY(QTest::qWaitForWindowActive(f.window));
+        QCOMPARE(f.launcher.viewKind(), QString("windows"));
+        QTRY_COMPARE(f.launcher.selectedId(), QString("window:0xdeadbeef01"));
+        QCOMPARE(f.launcher.rows()->rowCount(), 5);
+        QCOMPARE(f.row(4, RowsModel::TypeRole), QString("Minimized"));
+        QVERIFY(!f.find("detail")->isVisible());
+        QTest::keyClick(f.window, Qt::Key_W, Qt::ControlModifier);
+        QTRY_VERIFY(fake->received.contains("/dispatch hl.dsp.window.close({ window = \"address:0xdeadbeef01\" })"));
+        QVERIFY(f.launcher.shown());
+        QVERIFY(f.launcher.toastShown());
+        QVERIFY(f.search().isEmpty());
+        QVERIFY2(f.warnings.isEmpty(), qPrintable(f.warnings.join('\n')));
+    }
+
+    void runDoesWhatItCanWithoutTheWindow() {
+        Fixture f;
+        f.surface->prepare();
+        // No Hyprland here: a window command fails, in the OSD, hidden.
+        QCOMPARE(f.launcher.run("builtin:window-management.leftHalf"), QString());
+        QVERIFY(!f.launcher.shown());
+        const QJsonObject osd = QJsonDocument::fromJson(f.platform.lastStarted().arguments.value(2).toUtf8()).object();
+        QCOMPARE(osd.value("message").toString(), QString("Hyprland can't be reached"));
+        QCOMPARE(f.launcher.run("builtin:nothing-like-it"), QString("There is no command builtin:nothing-like-it"));
+        QVERIFY(!f.launcher.shown());
+        // An app starts, hidden.
+        QCOMPARE(f.launcher.run("app:omacalc"), QString());
+        QVERIFY(!f.launcher.shown());
+        QCOMPARE(f.platform.lastStarted().arguments, (QStringList{"--", "gtk-launch", "--", "omacalc.desktop"}));
+        // A view opens the launcher on it.
+        QCOMPARE(f.launcher.run("builtin:calculator-history"), QString());
+        QVERIFY(f.launcher.shown());
+        QCOMPARE(f.launcher.viewKind(), QString("calculator-history"));
     }
 
     void theSurfaceGoesToTheFocusedMonitor() {

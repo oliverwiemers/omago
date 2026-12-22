@@ -40,7 +40,9 @@
 #include "submap.h"
 #include "surface.h"
 #include "theme.h"
+#include "themes.h"
 #include "translator.h"
+#include "windowmanager.h"
 
 namespace {
 
@@ -187,7 +189,10 @@ int main(int argc, char *argv[]) {
     JsonStore state(paths.data, paths.database() + "/state.json", 1);
     const QString runtime = demo ? demoDirectory.path() + "/runtime"
                                  : QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
-    Backend backend({&apps, &menu, &commands, &frecency, &calculator, &rates}, platform, &hyprland, runtime);
+    WindowManager windows(&hyprland, demo ? made.workspaces : WindowManager::defaultWorkspacesFile());
+    ThemeSource themes(platform, demo ? made.themeName : ThemeSource::defaultCurrentFile());
+    Backend backend({&apps, &menu, &commands, &frecency, &calculator, &rates, &windows, &themes}, platform, &hyprland,
+                    runtime);
     QObject::connect(&backend, &Backend::failed, &app,
                      [](const QString &message) { qWarning("omago: %s", qPrintable(message)); });
 
@@ -239,6 +244,8 @@ int main(int argc, char *argv[]) {
     Submap submap(demo ? nullptr : &hyprland);
     QObject::connect(&launcher, &Launcher::shownChanged, &submap,
                      [&launcher, &submap] { launcher.shown() ? submap.enter() : submap.leave(); });
+    // Switch Windows follows Hyprland's events only while it can be seen.
+    QObject::connect(&launcher, &Launcher::shownChanged, &windows, [&launcher, &windows] { windows.setWatching(launcher.shown()); });
     // A window focused from the launcher keeps the keyboard only once
     // Omago's layer has let go of it.
     backend.setKeyboardRelease([&surface](std::function<void()> then) { surface.whenKeyboardReleased(std::move(then)); });
@@ -256,6 +263,10 @@ int main(int argc, char *argv[]) {
 
     auto handle = [&](const Ipc::Request &request) -> Ipc::Reply {
         const QString what = request.words.value(0);
+        if (what == "run") {
+            const QString error = launcher.run(request.words.value(1), request.clock);
+            return {error.isEmpty(), error};
+        }
         if (what == "toggle")
             launcher.toggle(request.clock);
         else if (what == "show")
@@ -286,7 +297,19 @@ int main(int argc, char *argv[]) {
     };
 
     Ipc ipc(Client::socketPath(demo));
-    if (!looking && !ipc.serve([&](const Ipc::Request &request, const Ipc::Respond &respond) { respond(handle(request)); })) {
+    auto serve = [&](const Ipc::Request &request, const Ipc::Respond &respond) {
+        // A window command answers once Hyprland has taken it, so a key
+        // binding's script learns what went wrong; the OSD says it too.
+        const QString id = request.words.value(1);
+        if (request.words.value(0) == "run" && id.startsWith(RootSearch::WindowCommandPrefix)) {
+            backend.runWindowCommand(id.mid(RootSearch::WindowCommandPrefix.size()), [respond](const QString &error) {
+                respond({error.isEmpty(), error});
+            });
+            return;
+        }
+        respond(handle(request));
+    };
+    if (!looking && !ipc.serve(serve)) {
         std::fprintf(stderr, "omago: could not listen on %s\n", qPrintable(ipc.path()));
         return 1;
     }

@@ -19,6 +19,8 @@
 #include "paths.h"
 #include "stores.h"
 #include "support.h"
+#include "themes.h"
+#include "windowmanager.h"
 
 namespace {
 
@@ -29,6 +31,8 @@ const char *menu = "{\n"
                    "  \"appearance\": {\"icon\":\"x\",\"label\":\"Appearance\"},\n"
                    "  \"appearance.theme\": {\"icon\":\"x\",\"label\":\"Theme\",\"action\":\"omarchy-shell shell summon "
                    "omarchy.image-picker '{\\\"source\\\":\\\"themes\\\"}'\"},\n"
+                   "  \"appearance.background\": {\"icon\":\"x\",\"label\":\"Background\",\"action\":\"omarchy-shell shell summon "
+                   "omarchy.image-picker '{\\\"source\\\":\\\"backgrounds\\\"}'\"},\n"
                    "  \"appearance.apps\": {\"icon\":\"x\",\"label\":\"Apps\",\"provider\":\"apps\"},\n"
                    "  \"appearance.look\": {\"icon\":\"x\",\"label\":\"Look\",\"target\":\"appearance\"}\n"
                    "}\n";
@@ -47,6 +51,8 @@ struct Desk {
     std::unique_ptr<FrecencyStore> frecency;
     std::unique_ptr<CalculatorStore> calculator;
     std::unique_ptr<ExchangeRates> rates;
+    std::unique_ptr<WindowManager> windows;
+    std::unique_ptr<ThemeSource> themes;
     std::unique_ptr<Backend> backend;
     // Until a test lets go, the keyboard stays with Omago.
     QList<std::function<void()>> released;
@@ -78,8 +84,12 @@ struct Desk {
         frecency = std::make_unique<FrecencyStore>(paths.data);
         calculator = std::make_unique<CalculatorStore>(paths.data);
         rates = std::make_unique<ExchangeRates>(&platform, paths.cache);
+        windows = std::make_unique<WindowManager>(hyprland.get(), dir.path() + "/workspaces");
+        Support::write(dir.path() + "/theme.name", "nord\n");
+        platform.answers["omarchy-theme-switcher"] = {0, "/p/nord.png\t/p/nord.png\n/p/gruvbox.png\t/p/gruvbox.png\n", {}};
+        themes = std::make_unique<ThemeSource>(&platform, dir.path() + "/theme.name");
         backend = std::make_unique<Backend>(Backend::Sources{apps.get(), menuSource.get(), commands.get(), frecency.get(),
-                                                             calculator.get(), rates.get()},
+                                                             calculator.get(), rates.get(), windows.get(), themes.get()},
                                             &platform, hyprland.get(), dir.path() + "/runtime");
         backend->setKeyboardRelease([this](std::function<void()> then) {
             if (holdKeyboard)
@@ -114,7 +124,9 @@ QStringList sectionIds(const QList<RootSearch::Section> &sections) {
 
 QJsonObject window(const QString &address, const QString &windowClass, const QString &workspace, int focus = 0) {
     return QJsonObject{{"address", address}, {"class", windowClass}, {"title", "Made up"},
-                       {"workspace", QJsonObject{{"id", 1}, {"name", workspace}}}, {"mapped", true},
+                       {"workspace", QJsonObject{{"id", workspace.startsWith("special:") ? -98 : workspace.toInt()},
+                                                 {"name", workspace}}},
+                       {"mapped", true},
                        {"hidden", false}, {"focusHistoryID", focus}};
 }
 
@@ -245,10 +257,13 @@ private slots:
 
     void aShellSummonGoesStraightToTheShell() {
         Desk desk;
-        desk.backend->perform("omarchy:appearance.theme", "open", QString());
+        desk.backend->perform("omarchy:appearance.background", "open", QString());
         QCOMPARE(desk.platform.lastStarted().program, QString("omarchy-shell"));
         QCOMPARE(desk.platform.lastStarted().arguments,
-                 (QStringList{"shell", "summon", "omarchy.image-picker", "{\"source\":\"themes\"}"}));
+                 (QStringList{"shell", "summon", "omarchy.image-picker", "{\"source\":\"backgrounds\"}"}));
+        // Omarchy's theme row is Switch Theme's now.
+        QVERIFY(!desk.backend->candidate("omarchy:appearance.theme"));
+        QVERIFY(desk.backend->candidate("builtin:switch-theme"));
     }
 
     void menusOpenInPlaceAndOmarchysOwnGoToItsMenu() {
@@ -308,6 +323,137 @@ private slots:
         QCOMPARE(call.arguments.mid(0, 2), (QStringList{"osd", "show"}));
         const QJsonObject osd = QJsonDocument::fromJson(call.arguments.value(2).toUtf8()).object();
         QCOMPARE(osd.value("message").toString(), QString("Copied to Clipboard"));
+    }
+
+    void windowCommandsAreSearchableAndRunOnTheWindowInFront() {
+        Desk desk;
+        desk.fake->answers["monitors"] = "[{\"id\":0,\"name\":\"DP-1\",\"x\":0,\"y\":0,\"width\":2560,\"height\":1440,"
+                                         "\"scale\":1,\"transform\":0,\"reserved\":[0,40,0,0],\"focused\":true}]";
+        desk.fake->answers["activewindow"] = "{\"address\":\"0xabc\",\"at\":[100,140],\"size\":[800,600],"
+                                             "\"floating\":true,\"fullscreen\":0,\"monitor\":0}";
+        // Searching only: 67 of them would bury the empty root.
+        const auto empty = desk.backend->sections(View(), QString(), "all");
+        for (const RootSearch::Section &section : empty)
+            for (const RootSearch::Candidate &c : section.rows)
+                QVERIFY2(!c.id.startsWith(RootSearch::WindowCommandPrefix), qPrintable(c.id));
+        const auto found = desk.backend->sections(View(), "left half", "all");
+        QVERIFY(!found.isEmpty());
+        QCOMPARE(found.value(0).rows.value(0).id, QString("builtin:window-management.leftHalf"));
+
+        QVERIFY(desk.backend->perform("builtin:window-management.leftHalf", "open", "left half").close);
+        QTRY_COMPARE(desk.dispatches().size(), 2);
+        QCOMPARE(desk.dispatches().value(0), QString("hl.dsp.window.resize({ x = 1280, y = 1400, window = \"address:0xabc\" })"));
+        QCOMPARE(desk.frecency->items().value("builtin:window-management.leftHalf").searchTerms.value(0).term, QString("left half"));
+    }
+
+    void aWindowCommandThatFailsSaysSoInTheOsd() {
+        Desk desk;
+        desk.fake->answers["activewindow"] = "{}";
+        QString error;
+        bool finished = false;
+        desk.backend->runWindowCommand("leftHalf", [&](const QString &e) {
+            error = e;
+            finished = true;
+        });
+        QTRY_VERIFY(finished);
+        QCOMPARE(error, QString("No focused window"));
+        const QJsonObject osd = QJsonDocument::fromJson(desk.platform.lastStarted().arguments.value(2).toUtf8()).object();
+        QCOMPARE(osd.value("message").toString(), QString("No focused window"));
+        QCOMPARE(osd.value("icon").toString(), QString(QChar(0xf071)));
+        QVERIFY(desk.dispatches().isEmpty());
+    }
+
+    void switchWindowsListsEveryWindowWithItsActions() {
+        QJsonObject foot = window("0xdeadbeef03", "foot", "special:minimized", 0);
+        foot["title"] = "~/tide-tables";
+        QJsonObject chromium = window("0xdeadbeef01", "chromium", "1", 1);
+        chromium["at"] = QJsonArray{0, 0};
+        chromium["size"] = QJsonArray{1280, 1440};
+        chromium["monitor"] = 0;
+        Desk desk(QJsonArray{chromium, foot});
+        desk.fake->answers["monitors"] = "[{\"id\":0,\"name\":\"DP-1\",\"x\":0,\"y\":0,\"width\":2560,\"height\":1440,"
+                                         "\"scale\":1,\"transform\":0,\"reserved\":[0,0,0,0],\"focused\":true}]";
+        const Outcome opened = desk.backend->perform("builtin:switch-windows", "open", QString());
+        QVERIFY(opened.push);
+        QCOMPARE(opened.push->kind, QString("windows"));
+        QTRY_COMPARE(desk.windows->clients().size(), 2);
+
+        const auto sections = desk.backend->sections(*opened.push, QString(), "all");
+        QCOMPARE(sections.size(), 1);
+        const QList<RootSearch::Candidate> rows = sections[0].rows;
+        // Most recently focused first, with the app found by its class.
+        QCOMPARE(rows.value(0).id, QString("window:0xdeadbeef03"));
+        QCOMPARE(rows.value(0).typeLabel, QString("Minimized"));
+        QCOMPARE(rows.value(1).subtitle, QString("Chromium"));
+        QCOMPARE(rows.value(1).typeLabel, QString("Workspace 1"));
+        QCOMPARE(desk.backend->sections(*opened.push, "chrom", "all").value(0).rows.size(), 1);
+
+        const QList<RootSearch::Action> actions = desk.backend->actions("window:0xdeadbeef01");
+        QCOMPARE(actions.value(0).title, QString("Switch to Window"));
+        QCOMPARE(actions.value(1).id, QString("close-window"));
+        // Omago's own commands, then the workspaces, then omacast's layouts.
+        QCOMPARE(actions.value(2).id, QString("window:nextMonitor"));
+        QCOMPARE(actions.value(7).title, QString("Move to Workspace 1"));
+        QCOMPARE(actions.value(17).id, QString("window:maximize"));
+        QVERIFY(std::any_of(actions.begin(), actions.end(), [](const RootSearch::Action &a) { return a.id == "window:leftHalf"; }));
+        QCOMPARE(actions.size(), 2 + 5 + 10 + 52);
+
+        // Switching brings a minimized window to the workspace in front.
+        QVERIFY(desk.backend->perform("window:0xdeadbeef03", "open", QString()).close);
+        QTRY_COMPARE(desk.dispatches().size(), 3);
+        QCOMPARE(desk.dispatches().value(0),
+                 QString("hl.dsp.window.move({ workspace = \"3\", window = \"address:0xdeadbeef03\" })"));
+
+        // Closing stays in the list; Hyprland's event takes the row away.
+        const Outcome closing = desk.backend->perform("window:0xdeadbeef01", "close-window", QString());
+        QVERIFY(!closing.close);
+        QVERIFY(closing.toast);
+        QTRY_VERIFY(desk.dispatches().contains("hl.dsp.window.close({ window = \"address:0xdeadbeef01\" })"));
+
+        // A layout places that window, then brings it to the front.
+        desk.fake->received.clear();
+        QVERIFY(desk.backend->perform("window:0xdeadbeef01", "window:maximize", QString()).close);
+        QTRY_VERIFY(desk.dispatches().contains("hl.dsp.focus({ window = \"address:0xdeadbeef01\" })"));
+        QCOMPARE(desk.dispatches().value(0), QString("hl.dsp.window.float({ action = \"on\", window = \"address:0xdeadbeef01\" })"));
+    }
+
+    void switchWindowsNumbersWorkspacesAsOmarchysBarDoes() {
+        QJsonObject foot = window("0xdeadbeef03", "foot", "13", 0);
+        QJsonObject chromium = window("0xdeadbeef01", "chromium", "1", 1);
+        Desk desk(QJsonArray{foot, chromium});
+        const View view = *desk.backend->perform("builtin:switch-windows", "open", QString()).push;
+        QTRY_COMPARE(desk.windows->clients().size(), 2);
+        // Without Omarchy's blocks, the workspace as Hyprland names it.
+        QCOMPARE(desk.backend->sections(view, QString(), "all").value(0).rows.value(0).typeLabel, QString("Workspace 13"));
+
+        // With them, each monitor's block of ten counts from 1.
+        QFile blocks(desk.dir.path() + "/workspaces");
+        QVERIFY(blocks.open(QIODevice::WriteOnly));
+        blocks.write("0\tDP-1\tdp\n1\tHDMI-A-1\thdmi\n");
+        blocks.close();
+        desk.windows->refreshClients();
+        QCOMPARE(desk.backend->sections(view, QString(), "all").value(0).rows.value(0).typeLabel, QString("Workspace 3"));
+        QCOMPARE(desk.backend->sections(view, QString(), "all").value(0).rows.value(1).typeLabel, QString("Workspace 1"));
+    }
+
+    void switchThemeOpensOnTheCurrentThemeAndApplies() {
+        Desk desk;
+        const Outcome opened = desk.backend->perform("builtin:switch-theme", "open", QString());
+        QVERIFY(opened.push);
+        QCOMPARE(opened.push->kind, QString("themes"));
+        QCOMPARE(opened.push->select, QString("theme:nord"));
+        QCOMPARE(desk.platform.ran.constLast().program, QString("omarchy-theme-switcher"));
+        const auto rows = desk.backend->sections(*opened.push, QString(), "all").value(0).rows;
+        QCOMPARE(rows.size(), 2);
+        QCOMPARE(rows.value(0).title, QString("Gruvbox"));
+        QCOMPARE(rows.value(1).typeLabel, QString("Current"));
+        QCOMPARE(rows.value(1).image, QString("/p/nord.png"));
+
+        QVERIFY(desk.backend->perform("theme:gruvbox", "open", QString()).close);
+        QCOMPARE(desk.platform.lastStarted().program, QString("omarchy-theme-set"));
+        QCOMPARE(desk.platform.lastStarted().arguments, QStringList({"gruvbox"}));
+        // Omarchy's own theme row isn't listed beside it.
+        QVERIFY(!desk.backend->candidate("omarchy:appearance.theme"));
     }
 
     void favoritesAliasesAndRankingAreKept() {

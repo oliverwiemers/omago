@@ -20,11 +20,13 @@ class FrecencyStore;
 class Hyprland;
 class MenuSource;
 class Platform;
+class ThemeSource;
+class WindowManager;
 
 // A list the launcher shows: the root search, an Omarchy submenu, or a field
 // that asks for one text (an alias, a web search's query).
 struct View {
-    QString kind = QStringLiteral("root"); // root, menu, input or calculator-history
+    QString kind = QStringLiteral("root"); // root, menu, input, calculator-history, windows or themes
     QString title;
     QString menuId;
     // An input view's: the command it is for, what it asks and does.
@@ -33,6 +35,9 @@ struct View {
     QString argument;
     QString placeholder;
     QString value;
+    // The row to select once it is listed (the current theme), which may be
+    // after the view opens.
+    QString select = {};
 };
 
 // A message at the bottom of the card. Its actions are reached with Ctrl+T.
@@ -76,6 +81,8 @@ public:
         FrecencyStore *frecency = nullptr;
         CalculatorStore *calculator = nullptr;
         ExchangeRates *rates = nullptr;
+        WindowManager *windows = nullptr;
+        ThemeSource *themes = nullptr;
     };
 
     Backend(const Sources &sources, Platform *platform, Hyprland *hyprland, const QString &runtimeDirectory,
@@ -116,7 +123,11 @@ public:
     // the keyboard back: Ctrl+Shift+V in a terminal, Shift+Insert elsewhere.
     void paste(const QString &text);
     // Shows a message in Omarchy's OSD.
-    void hud(const QString &message);
+    void hud(const QString &message, bool failure = false);
+    // Runs a Window Management command on the window in front, from a key
+    // binding (`omago run builtin:window-management.leftHalf`): `done` gets
+    // the error, which is shown in the OSD too.
+    void runWindowCommand(const QString &name, std::function<void(const QString &error)> done = {});
 
     // Where the redirect pages for web searches are written.
     QString runtimeDirectory() const { return m_runtime; }
@@ -130,8 +141,11 @@ signals:
 
 private:
     RootSearch::Context context() const;
+    const QList<Apps::Entry> &appEntries() const;
     Calculator::Env calculatorEnv() const;
     Outcome calculatorAction(const RootSearch::Candidate &candidate, const QString &action);
+    Outcome windowAction(const RootSearch::Candidate &candidate, const QString &action);
+    Outcome openView(const RootSearch::Candidate &candidate);
     Outcome openMenu(const QString &menuId);
     Outcome failure(const QString &title, const QString &message = QString()) const;
     void launch(const RootSearch::Candidate &candidate);

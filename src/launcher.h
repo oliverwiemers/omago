@@ -36,6 +36,7 @@ struct Row {
     QString questionCaption = {};
     QString answerCaption = {};
     QString swatch = {}; // a colour answer's
+    QString image = {};  // a theme's preview, shown beside the list
 
     static Row section(const QString &name, const QString &title = QString());
 };
@@ -97,6 +98,10 @@ class Launcher : public QObject {
     Q_PROPERTY(QString viewTitle READ viewTitle NOTIFY viewChanged)
     Q_PROPERTY(QString viewKind READ viewKind NOTIFY viewChanged)
     Q_PROPERTY(QString placeholder READ placeholder NOTIFY viewChanged)
+    // The selected row's picture, as a URL (Switch Theme's previews).
+    Q_PROPERTY(QString preview READ preview NOTIFY selectedChanged)
+    Q_PROPERTY(QString previewTitle READ previewTitle NOTIFY selectedChanged)
+    Q_PROPERTY(bool previewCurrent READ previewCurrent NOTIFY selectedChanged)
     // The root filter (Ctrl+P): all, applications or commands.
     Q_PROPERTY(QString filter READ filter NOTIFY filterChanged)
     Q_PROPERTY(QString filterTitle READ filterTitle NOTIFY filterChanged)
@@ -146,6 +151,9 @@ public:
     QString viewTitle() const { return current().view.title; }
     QString viewKind() const { return current().view.kind; }
     QString placeholder() const;
+    QString preview() const;
+    QString previewTitle() const;
+    bool previewCurrent() const;
     int depth() const { return int(m_stack.size()) - 1; }
     QString filter() const { return m_filter; }
     QString filterTitle() const;
@@ -176,6 +184,9 @@ public:
     Q_INVOKABLE void show(qint64 clientClock = 0);
     Q_INVOKABLE void hide();
     Q_INVOKABLE void toggle(qint64 clientClock = 0);
+    // Runs a row's command from outside (`omago run <id>`): shown only when
+    // it needs the window (a view, a question). The error, or empty.
+    QString run(const QString &id, qint64 clientClock = 0);
     // Moves the selection by `delta` rows, past the headings, stopping at
     // the ends; in a panel, its selection.
     Q_INVOKABLE void move(int delta);
@@ -246,6 +257,8 @@ private:
         View view;
         QString query;
         QString selectedId;
+        // The row the view opens on, until it is there or the user moves.
+        QString pendingSelect = {};
     };
     struct Alert {
         RootSearch::Confirmation confirmation;
@@ -260,6 +273,7 @@ private:
     Row rowFor(const RootSearch::Candidate &candidate) const;
     int firstSelectable() const;
     void setSelected(int row);
+    void selectPending();
     void setQueryInternally(const QString &query);
     void perform(const QString &id, const QString &action);
     void apply(const Outcome &outcome);

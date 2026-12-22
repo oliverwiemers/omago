@@ -10,6 +10,7 @@
 #include <QLocale>
 #include <QPointer>
 #include <QSaveFile>
+#include <QSet>
 #include <QUrl>
 #include <QUuid>
 
@@ -20,6 +21,8 @@
 #include "paths.h"
 #include "platform.h"
 #include "stores.h"
+#include "themes.h"
+#include "windowmanager.h"
 
 namespace {
 
@@ -74,6 +77,16 @@ Backend::Backend(const Sources &sources, Platform *platform, Hyprland *hyprland,
         });
         connect(m_sources.rates, &ExchangeRates::failed, this, &Backend::failed);
     }
+    if (m_sources.windows) {
+        connect(m_sources.windows, &WindowManager::clientsChanged, this, &Backend::changed);
+        // A command runs with the launcher gone, so what went wrong is said
+        // in the OSD, as omacast does.
+        connect(m_sources.windows, &WindowManager::failed, this, [this](const QString &message) { hud(message, true); });
+    }
+    if (m_sources.themes) {
+        connect(m_sources.themes, &ThemeSource::changed, this, &Backend::changed);
+        connect(m_sources.themes, &ThemeSource::failed, this, &Backend::failed);
+    }
     rebuild();
 }
 
@@ -81,6 +94,8 @@ void Backend::setConfig(const Config &config) {
     m_config = config;
     if (m_sources.rates)
         m_sources.rates->setEnabled(m_config.exchangeRates);
+    if (m_sources.windows)
+        m_sources.windows->setGaps(m_config.screenGap, m_config.windowGap);
     ++m_calculatorRevision;
     emit changed();
 }
@@ -96,7 +111,15 @@ void Backend::rebuild() {
     }
     if (m_sources.menu)
         next += RootSearch::menuCandidates(m_sources.menu->tree(), m_sources.menu->guards(), m_sources.menu->providerRows());
-    next += RootSearch::builtins();
+    const QList<RootSearch::Candidate> builtins = RootSearch::builtins();
+    next += builtins;
+    next += RootSearch::windowCommandCandidates();
+    // Omago's own picker stands in for the menu row it replaces.
+    QSet<QString> superseded;
+    for (const RootSearch::Candidate &builtin : builtins)
+        for (const QString &id : builtin.supersedes)
+            superseded << id;
+    next.removeIf([&superseded](const RootSearch::Candidate &c) { return superseded.contains(c.id); });
     m_candidates = next;
     m_byId.clear();
     for (int i = 0; i < m_candidates.size(); ++i)
@@ -108,6 +131,14 @@ void Backend::rebuild() {
 void Backend::refresh() {
     if (m_sources.menu)
         m_sources.menu->refresh();
+    // Cheap, and Switch Windows then opens on the windows as they are.
+    if (m_sources.windows)
+        m_sources.windows->refreshClients();
+}
+
+const QList<Apps::Entry> &Backend::appEntries() const {
+    static const QList<Apps::Entry> none;
+    return m_sources.apps ? m_sources.apps->entries() : none;
 }
 
 RootSearch::Context Backend::context() const {
@@ -165,6 +196,13 @@ QList<RootSearch::Section> Backend::sections(const View &view, const QString &qu
         return RootSearch::historySections(m_sources.calculator ? m_sources.calculator->history()
                                                                 : QList<Calculator::HistoryEntry>(),
                                            query, ctx.nowMs);
+    if (view.kind == "windows")
+        return m_sources.windows ? RootSearch::windowSections(m_sources.windows->clients(), appEntries(), query,
+                                                              m_sources.windows->blocks())
+                                 : QList<RootSearch::Section>();
+    if (view.kind == "themes")
+        return m_sources.themes ? RootSearch::themeSections(m_sources.themes->themes(), m_sources.themes->current(), query)
+                                : QList<RootSearch::Section>();
     if (view.kind != "root")
         return {};
     QHash<QString, Flea::Hit> hits;
@@ -189,6 +227,14 @@ std::optional<RootSearch::Candidate> Backend::candidate(const QString &id, const
         const auto entry = m_sources.calculator ? m_sources.calculator->entry(id.mid(RootSearch::HistoryPrefix.size()))
                                                 : std::nullopt;
         return entry ? std::optional(RootSearch::historyCandidate(*entry, m_clock())) : std::nullopt;
+    }
+    if (id.startsWith(RootSearch::WindowPrefix))
+        return m_sources.windows ? RootSearch::windowCandidate(m_sources.windows->clients(), appEntries(),
+                                                               id.mid(RootSearch::WindowPrefix.size()), m_sources.windows->blocks())
+                                 : std::nullopt;
+    if (id.startsWith(RootSearch::ThemePrefix)) {
+        const Themes::Theme *theme = m_sources.themes ? m_sources.themes->theme(id.mid(RootSearch::ThemePrefix.size())) : nullptr;
+        return theme ? std::optional(RootSearch::themeCandidate(*theme, m_sources.themes->current())) : std::nullopt;
     }
     if (id.startsWith("fallback:")) {
         for (const RootSearch::Candidate &fallback : RootSearch::fallbacks(query.trimmed()))
@@ -253,6 +299,15 @@ Outcome Backend::perform(const QString &id, const QString &action, const QString
 
     if (c.kind == "calculator" || c.kind == "calculator-history")
         return calculatorAction(c, action);
+    if (c.kind == "window")
+        return windowAction(c, action);
+    if (c.kind == "theme") {
+        if (action != "open")
+            return failure(tr("Unknown action %1").arg(action));
+        if (!m_sources.themes || !m_sources.themes->apply(c.id.mid(RootSearch::ThemePrefix.size())))
+            return failure(tr("omarchy-theme-set could not be started"));
+        return done;
+    }
 
     if (action == "open") {
         if (c.kind == "app") {
@@ -292,14 +347,16 @@ Outcome Backend::perform(const QString &id, const QString &action, const QString
             return openMenu(c.target);
         }
         if (c.kind == "builtin") {
+            if (!c.windowCommand.isEmpty()) {
+                visit();
+                if (!m_sources.windows)
+                    return failure(tr("Window Management isn't available"));
+                m_sources.windows->run(c.windowCommand);
+                return done;
+            }
             if (!c.view.isEmpty()) {
                 visit();
-                View view;
-                view.kind = c.view;
-                view.title = c.title;
-                Outcome push;
-                push.push = view;
-                return push;
+                return openView(c);
             }
             if (!c.url.isEmpty()) {
                 const int missing = RootSearch::missingArgument(c.arguments, arguments);
@@ -485,6 +542,80 @@ Outcome Backend::calculatorAction(const RootSearch::Candidate &c, const QString 
     return failure(tr("Unknown action %1").arg(action));
 }
 
+Outcome Backend::openView(const RootSearch::Candidate &c) {
+    View view;
+    view.kind = c.view;
+    view.title = c.title;
+    // Both lists are asked for again as they open; what was there shows
+    // meanwhile, and the view opens on the current theme.
+    if (view.kind == "windows" && m_sources.windows)
+        m_sources.windows->refreshClients();
+    if (view.kind == "themes" && m_sources.themes) {
+        m_sources.themes->refresh();
+        if (!m_sources.themes->current().isEmpty())
+            view.select = RootSearch::ThemePrefix + m_sources.themes->current();
+    }
+    Outcome push;
+    push.push = view;
+    return push;
+}
+
+Outcome Backend::windowAction(const RootSearch::Candidate &c, const QString &action) {
+    if (!m_sources.windows)
+        return failure(tr("Window Management isn't available"));
+    Outcome done;
+    done.close = true;
+    if (action == "open") {
+        // Once Omago's layer has let go of the keyboard; before, Hyprland
+        // gives it straight back to the layer.
+        QPointer<Backend> self(this);
+        const QString address = c.address, workspace = c.workspace;
+        m_release([self, address, workspace] {
+            if (self)
+                self->focus(address, workspace);
+        });
+        return done;
+    }
+    if (action == "close-window") {
+        // The list follows by itself: Hyprland tells of the closed window.
+        m_sources.windows->close(c.address);
+        Outcome toast;
+        toast.toast = Toast{false, tr("Closing %1").arg(c.title), {}, {}};
+        return toast;
+    }
+    if (action.startsWith("window:")) {
+        const QString name = action.mid(QStringLiteral("window:").size());
+        if (!WindowManagement::command(name))
+            return failure(tr("Unknown action %1").arg(action));
+        QPointer<Backend> self(this);
+        const QString address = c.address;
+        // Placed where it goes, then brought to the front, unless it went
+        // out of sight.
+        const bool raise = name != "minimize";
+        m_sources.windows->run(name, address, [self, address, raise](const QString &error) {
+            if (self && error.isEmpty() && raise)
+                self->m_release([self, address] {
+                    if (self)
+                        self->focus(address, QString());
+                });
+        });
+        return done;
+    }
+    return failure(tr("Unknown action %1").arg(action));
+}
+
+void Backend::runWindowCommand(const QString &name, std::function<void(const QString &error)> done) {
+    if (!m_sources.windows) {
+        const QString error = tr("Window Management isn't available");
+        hud(error, true);
+        if (done)
+            done(error);
+        return;
+    }
+    // A failure reaches the OSD through WindowManager::failed.
+    m_sources.windows->run(name, QString(), std::move(done));
+}
+
 Outcome Backend::saveAlias(const QString &id, const QString &alias) {
     const QString value = alias.trimmed().toLower();
     if (!m_sources.commands)
@@ -651,8 +782,10 @@ void Backend::paste(const QString &text) {
     });
 }
 
-void Backend::hud(const QString &message) {
-    const QJsonObject osd{{"icon", QStringLiteral(u"\uf00c")}, {"message", message}, {"duration", 1500}};
+void Backend::hud(const QString &message, bool failure) {
+    const QJsonObject osd{{"icon", failure ? QStringLiteral(u"\uf071") : QStringLiteral(u"\uf00c")},
+                          {"message", message},
+                          {"duration", failure ? 2500 : 1500}};
     start({"omarchy-shell", "osd", "show", QString::fromUtf8(QJsonDocument(osd).toJson(QJsonDocument::Compact))});
 }
 

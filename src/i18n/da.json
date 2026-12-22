@@ -44,12 +44,15 @@
   "Add to Favorites": "Føj til favoritter",
   "Add to or remove from Favorites": "Føj til eller fjern fra favoritter",
   "Added to Favorites": "Føjet til favoritter",
+  "Address": "Adresse",
   "Alias": "Alias",
   "Alias for %1": "Alias for %1",
   "Alias removed": "Alias fjernet",
   "Alias saved": "Alias gemt",
   "All": "Alle",
   "All actions": "Alle handlinger",
+  "Almost Maximize": "Næsten maksimer",
+  "Always on Top": "Altid øverst",
   "Amperes": {
     "one": "Ampere",
     "other": "Ampere"
@@ -57,6 +60,7 @@
   "Answer": "Svar",
   "Application": "Program",
   "Applications": "Programmer",
+  "Apply Theme": "Anvend tema",
   "Arcminutes": {
     "one": "Bueminut",
     "other": "Bueminutter"
@@ -91,6 +95,16 @@
     "one": "Bit",
     "other": "Bit"
   },
+  "Bottom Center Sixth": "Nederste midterste sjettedel",
+  "Bottom Center Two Thirds": "Nederste midterste to tredjedele",
+  "Bottom Half": "Nederste halvdel",
+  "Bottom Left Quarter": "Nederste venstre fjerdedel",
+  "Bottom Left Sixth": "Nederste venstre sjettedel",
+  "Bottom Right Quarter": "Nederste højre fjerdedel",
+  "Bottom Right Sixth": "Nederste højre sjettedel",
+  "Bottom Third": "Nederste tredjedel",
+  "Bottom Three Fourths": "Nederste tre fjerdedele",
+  "Bottom Two Thirds": "Nederste to tredjedele",
   "Brazilian Real": "Brasiliansk real",
   "British Pound": "Britisk pund",
   "British Thermal Units": {
@@ -122,6 +136,11 @@
     "one": "Grad celsius",
     "other": "Grader celsius"
   },
+  "Center": "Centrer",
+  "Center Half": "Midterste halvdel",
+  "Center Third": "Midterste tredjedel",
+  "Center Three Fourths": "Midterste tre fjerdedele",
+  "Center Two Thirds": "Midterste to tredjedele",
   "Centiliters": {
     "one": "Centiliter",
     "other": "Centiliter"
@@ -138,6 +157,10 @@
   },
   "Change Alias": "Skift alias",
   "China": "Kina",
+  "Class": "Klasse",
+  "Close Window": "Luk vindue",
+  "Close the window in Switch Windows": "Luk vinduet i Skift vindue",
+  "Closing %1": "Lukker %1",
   "Color": "Farve",
   "Command": "Kommando",
   "Commands": "Kommandoer",
@@ -171,7 +194,9 @@
     "one": "Kop",
     "other": "Kopper"
   },
+  "Current": "Nuværende",
   "Current Time": "Aktuelt klokkeslæt",
+  "Current theme": "Nuværende tema",
   "Czech Koruna": "Tjekkisk koruna",
   "Danish Krone": "Dansk krone",
   "Date": "Dato",
@@ -235,6 +260,10 @@
     "one": "Fod i sekundet",
     "other": "Fod i sekundet"
   },
+  "First Fourth": "Første fjerdedel",
+  "First Third": "Første tredjedel",
+  "First Three Fourths": "Første tre fjerdedele",
+  "First Two Thirds": "Første to tredjedele",
   "Fluid Ounces": {
     "one": "Flydende unse",
     "other": "Flydende unser"
@@ -305,6 +334,8 @@
     "one": "Time",
     "other": "Timer"
   },
+  "Hyprland can't be reached": "Hyprland kan ikke nås",
+  "Hyprland refused %1": "Hyprland afviste %1",
   "ID": "Id",
   "Icelandic Krona": "Islandsk krone",
   "Imperial Gallons": {
@@ -402,7 +433,12 @@
     "other": "Knob"
   },
   "Korean Won": "Sydkoreansk won",
+  "Last Fourth": "Sidste fjerdedel",
   "Last Opened": "Sidst åbnet",
+  "Last Third": "Sidste tredjedel",
+  "Last Three Fourths": "Sidste tre fjerdedele",
+  "Last Two Thirds": "Sidste to tredjedele",
+  "Left Half": "Venstre halvdel",
   "Light Years": {
     "one": "Lysår",
     "other": "Lysår"
@@ -412,9 +448,13 @@
     "one": "Liter",
     "other": "Liter"
   },
+  "Loading themes…": "Indlæser temaer…",
   "Local Time": "Lokal tid",
   "Location": "Placering",
   "Log Out": "Log ud",
+  "Maximize": "Maksimer",
+  "Maximize Height": "Maksimer højden",
+  "Maximize Width": "Maksimer bredden",
   "Mebibytes": {
     "one": "Mebibyte",
     "other": "Mebibyte"
@@ -474,6 +514,7 @@
     "one": "Mikrosekund",
     "other": "Mikrosekunder"
   },
+  "Middle Third": "Midterste tredjedel (vandret)",
   "Milan": "Milano",
   "Miles": {
     "one": "Engelsk mil",
@@ -519,6 +560,8 @@
     "one": "Milliwatt",
     "other": "Milliwatt"
   },
+  "Minimize": "Minimer",
+  "Minimized": "Minimeret",
   "Minutes": {
     "one": "Minut",
     "other": "Minutter"
@@ -530,10 +573,16 @@
   "Moscow": "Moskva",
   "Mountain Time": "Mountain-tid (USA)",
   "Move": "Flyt",
+  "Move Bottom": "Flyt nederst",
   "Move Down in Favorites": "Flyt ned i favoritter",
+  "Move Left": "Flyt til venstre",
+  "Move Right": "Flyt til højre",
+  "Move Top": "Flyt øverst",
   "Move Up in Favorites": "Flyt op i favoritter",
   "Move a favorite": "Flyt en favorit",
   "Move eight rows": "Flyt otte rækker",
+  "Move or lay out the window": "Flyt eller placér vinduet",
+  "Move to Workspace %1": "Flyt til arbejdsområde %1",
   "Moved Down": "Flyttet ned",
   "Moved Up": "Flyttet op",
   "Moving": "Navigation",
@@ -554,16 +603,25 @@
     "one": "Newton",
     "other": "Newton"
   },
+  "Next Monitor": "Næste skærm",
   "No Calculations Yet": "Ingen beregninger endnu",
   "No actions": "Ingen handlinger",
   "No alias": "Intet alias",
+  "No focused window": "Intet vindue i fokus",
+  "No monitor for the focused window": "Ingen skærm til vinduet i fokus",
+  "No open windows": "Ingen åbne vinduer",
   "No results": "Ingen resultater",
+  "No room on the monitor": "Ingen plads på skærmen",
   "Norwegian Krone": "Norsk krone",
+  "Nothing to restore": "Intet at gendanne",
   "Number": "Tal",
   "Octal": "Oktal",
+  "Omago isn't ready": "Omago er ikke klar endnu",
+  "Omarchy": "Omarchy",
   "Omarchy Menu": "Omarchy-menu",
   "Omarchy's menu can't be read: %1": "Omarchys menu kan ikke læses: %1",
   "Omarchy's menu isn't at %1": "Omarchys menu findes ikke i %1",
+  "Only a window on a workspace can be minimized": "Kun et vindue på et arbejdsområde kan minimeres",
   "Open Application": "Åbn program",
   "Open Calculator History": "Åbn lommeregnerhistorik",
   "Open Command": "Åbn kommando",
@@ -627,6 +685,8 @@
     "other": "Pund-kraft"
   },
   "Prague": "Prag",
+  "Preview": "Forhåndsvisning",
+  "Previous Monitor": "Forrige skærm",
   "Psi": {
     "one": "Psi",
     "other": "Psi"
@@ -643,6 +703,8 @@
     "other": "Radianer"
   },
   "Ranking reset": "Rangering nulstillet",
+  "Reapply Theme": "Anvend tema igen",
+  "Reasonable Size": "Passende størrelse",
   "Remove Alias": "Fjern alias",
   "Remove from Favorites": "Fjern fra favoritter",
   "Removed from Favorites": "Fjernet fra favoritter",
@@ -652,7 +714,9 @@
   },
   "Reset Ranking": "Nulstil rangering",
   "Restart": "Genstart",
+  "Restore": "Gendan",
   "Results": "Resultater",
+  "Right Half": "Højre halvdel",
   "Ringgit": "Ringgit",
   "Romanian Leu": "Rumænsk leu",
   "Rome": "Rom",
@@ -669,6 +733,9 @@
   "Search actions…": "Søg i handlinger…",
   "Search calculations…": "Søg i beregninger…",
   "Search for apps and commands…": "Søg efter apps og kommandoer…",
+  "Search themes…": "Søg i temaer…",
+  "Search windows…": "Søg i vinduer…",
+  "Second Fourth": "Anden fjerdedel",
   "Seconds": {
     "one": "Sekund",
     "other": "Sekunder"
@@ -712,6 +779,7 @@
     "one": "Kvadratyard",
     "other": "Kvadratyards"
   },
+  "Status": "Status",
   "Stones": {
     "one": "Stone",
     "other": "Stone"
@@ -719,6 +787,9 @@
   "Suggestions": "Forslag",
   "Swedish Krona": "Svensk krone",
   "Swiss Franc": "Schweizerfranc",
+  "Switch Theme": "Skift tema",
+  "Switch Windows": "Skift vindue",
+  "Switch to Window": "Skift til vinduet",
   "Tablespoons": {
     "one": "Spiseske",
     "other": "Spiseskeer"
@@ -751,11 +822,18 @@
   "The exchange rates could not be fetched: %1": "Valutakurserne kunne ikke hentes: %1",
   "The exchange rates could not be kept: %1": "Valutakurserne kunne ikke gemmes: %1",
   "The file manager could not be opened": "Filhåndteringen kunne ikke åbnes",
+  "The themes could not be listed: %1": "Temaerne kunne ikke vises: %1",
   "The toast's actions": "Meddelelsens handlinger",
+  "The window has closed": "Vinduet er lukket",
+  "Theme": "Tema",
+  "There is no command %1": "Der er ingen kommando %1",
+  "There is no other monitor": "Der er ingen anden skærm",
+  "Third Fourth": "Tredje fjerdedel",
   "This overview": "Denne oversigt",
   "This removes every calculation from Calculator History.": "Dette fjerner alle beregninger fra lommeregnerhistorikken.",
   "Title": "Titel",
   "Today": "I dag",
+  "Toggle Fullscreen": "Slå fuld skærm til/fra",
   "Tomorrow": "I morgen",
   "Tonnes": {
     "one": "Ton",
@@ -765,6 +843,20 @@
     "one": "Short ton",
     "other": "Short tons"
   },
+  "Top Center Sixth": "Øverste midterste sjettedel",
+  "Top Center Two Thirds": "Øverste midterste to tredjedele",
+  "Top First Fourth": "Første fjerdedel fra oven",
+  "Top Half": "Øverste halvdel",
+  "Top Last Fourth": "Sidste fjerdedel fra oven",
+  "Top Left Quarter": "Øverste venstre fjerdedel",
+  "Top Left Sixth": "Øverste venstre sjettedel",
+  "Top Right Quarter": "Øverste højre fjerdedel",
+  "Top Right Sixth": "Øverste højre sjettedel",
+  "Top Second Fourth": "Anden fjerdedel fra oven",
+  "Top Third": "Øverste tredjedel",
+  "Top Third Fourth": "Tredje fjerdedel fra oven",
+  "Top Three Fourths": "Øverste tre fjerdedele",
+  "Top Two Thirds": "Øverste to tredjedele",
   "Torr": {
     "one": "Torr",
     "other": "Torr"
@@ -784,6 +876,7 @@
   "Unix Timestamp": "Unix-tidsstempel",
   "Unknown action %1": "Ukendt handling %1",
   "Unknown command %1": "Ukendt kommando %1",
+  "Unknown window command %1": "Ukendt vindueskommando %1",
   "Use “%1” with…": "Brug “%1” med…",
   "Vienna": "Wien",
   "Volts": {
@@ -804,6 +897,8 @@
     "other": "Uger"
   },
   "Window": "Vindue",
+  "Window Management": "Vinduesstyring",
+  "Window Management isn't available": "Vinduesstyring er ikke tilgængelig",
   "Work Days": {
     "one": "Arbejdsdag",
     "other": "Arbejdsdage"
@@ -812,6 +907,8 @@
     "one": "Arbejdsuge",
     "other": "Arbejdsuger"
   },
+  "Workspace": "Arbejdsområde",
+  "Workspace %1": "Arbejdsområde %1",
   "Yards": {
     "one": "Yard",
     "other": "Yards"
@@ -858,6 +955,8 @@
   },
   "omarchy-launch-browser could not be started": "omarchy-launch-browser kunne ikke startes",
   "omarchy-shell could not be started": "omarchy-shell kunne ikke startes",
+  "omarchy-theme-set could not be started": "omarchy-theme-set kunne ikke startes",
+  "omarchy-theme-switcher could not be started": "omarchy-theme-switcher kunne ikke startes",
   "pints": {
     "one": "pint",
     "other": "pints"

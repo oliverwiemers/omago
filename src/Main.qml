@@ -107,6 +107,7 @@ ApplicationWindow {
     Shortcut { sequences: ["Tab"]; enabled: win.listKeys; onActivated: launcher.runShortcut("keep-calculating") }
     Shortcut { sequence: "Ctrl+D"; enabled: win.listKeys; onActivated: launcher.runShortcut("delete-entry") }
     Shortcut { sequence: "Ctrl+Shift+D"; enabled: win.listKeys; onActivated: launcher.runShortcut("delete-all-entries") }
+    Shortcut { sequence: "Ctrl+W"; enabled: win.listKeys; onActivated: launcher.runShortcut("close-window") }
     Shortcut { sequences: ["Ctrl+=", "Ctrl++", "Ctrl+Shift+="]; onActivated: launcher.zoomBy(1) }
     Shortcut { sequence: "Ctrl+-"; onActivated: launcher.zoomBy(-1) }
     Shortcut { sequence: "Ctrl+0"; onActivated: launcher.zoomReset() }
@@ -351,7 +352,7 @@ ApplicationWindow {
                 objectName: "rows"
                 visible: !launcher.compact
                 anchors.left: parent.left
-                anchors.right: parent.right
+                anchors.right: detail.shown ? detail.left : parent.right
                 anchors.top: cardHeader.bottom
                 anchors.bottom: cardFooter.top
                 anchors.margins: win.px(8)
@@ -377,6 +378,86 @@ ApplicationWindow {
                 }
             }
 
+            // Switch Theme's preview: the list takes 40 %, the picture the rest.
+            Item {
+                id: detail
+                objectName: "detail"
+                readonly property bool shown: !launcher.compact && launcher.viewKind === "themes"
+                visible: shown
+                anchors.right: parent.right
+                anchors.top: cardHeader.bottom
+                anchors.bottom: cardFooter.top
+                anchors.margins: 1
+                width: shown ? Math.round((card.width - 2) * 0.6) : 0
+
+                Rectangle {
+                    anchors.left: parent.left
+                    anchors.top: parent.top
+                    anchors.bottom: parent.bottom
+                    width: 1
+                    color: Qt.alpha(theme.foreground, 0.12)
+                }
+
+                Rectangle {
+                    id: previewFrame
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.margins: win.px(16)
+                    height: Math.round(width * 9 / 16)
+                    radius: Math.min(6, theme.radius)
+                    color: Qt.alpha(theme.foreground, 0.06)
+                    clip: true
+
+                    Image {
+                        objectName: "preview"
+                        anchors.fill: parent
+                        anchors.margins: 1
+                        source: launcher.preview
+                        asynchronous: true
+                        fillMode: Image.PreserveAspectCrop
+                        sourceSize.width: width * Screen.devicePixelRatio
+                        // Pictures don't turn round for right to left.
+                        mirror: false
+                    }
+                    Rectangle {
+                        anchors.fill: parent
+                        color: "transparent"
+                        radius: parent.radius
+                        border.width: 1
+                        border.color: Qt.alpha(theme.foreground, 0.15)
+                    }
+                }
+
+                Column {
+                    anchors.left: previewFrame.left
+                    anchors.right: previewFrame.right
+                    anchors.top: previewFrame.bottom
+                    anchors.topMargin: win.px(12)
+                    spacing: win.px(4)
+                    Text {
+                        objectName: "previewTitle"
+                        width: parent.width
+                        textFormat: Text.PlainText
+                        horizontalAlignment: Text.AlignLeft
+                        text: launcher.previewTitle
+                        elide: Text.ElideRight
+                        color: theme.foreground
+                        font.pixelSize: win.px(15)
+                        font.weight: Font.DemiBold
+                    }
+                    Text {
+                        visible: launcher.previewCurrent
+                        width: parent.width
+                        textFormat: Text.PlainText
+                        horizontalAlignment: Text.AlignLeft
+                        text: qsTr("Current theme")
+                        color: theme.accent
+                        font.pixelSize: win.px(12)
+                    }
+                }
+            }
+
             // Nothing to list: the history says how it fills.
             Column {
                 objectName: "empty"
@@ -385,12 +466,16 @@ ApplicationWindow {
                 visible: !launcher.compact && list.count === 0
                 spacing: win.px(6)
                 readonly property bool noHistory: launcher.viewKind === "calculator-history" && launcher.query.length === 0
+                readonly property string nothing: launcher.query.length > 0 ? qsTr("No results")
+                    : launcher.viewKind === "themes" ? qsTr("Loading themes…")
+                    : launcher.viewKind === "windows" ? qsTr("No open windows")
+                    : qsTr("No results")
 
                 Text {
                     width: parent.width
                     textFormat: Text.PlainText
                     horizontalAlignment: Text.AlignHCenter
-                    text: parent.noHistory ? qsTr("No Calculations Yet") : qsTr("No results")
+                    text: parent.noHistory ? qsTr("No Calculations Yet") : parent.nothing
                     color: theme.foreground
                     opacity: parent.noHistory ? 0.8 : 0.55
                     font.pixelSize: win.px(14)

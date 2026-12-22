@@ -44,12 +44,15 @@
   "Add to Favorites": "Zu Favoriten hinzufügen",
   "Add to or remove from Favorites": "Favorit hinzufügen oder entfernen",
   "Added to Favorites": "Zu Favoriten hinzugefügt",
+  "Address": "Adresse",
   "Alias": "Alias",
   "Alias for %1": "Alias für %1",
   "Alias removed": "Alias entfernt",
   "Alias saved": "Alias gespeichert",
   "All": "Alle",
   "All actions": "Alle Aktionen",
+  "Almost Maximize": "Fast maximieren",
+  "Always on Top": "Immer im Vordergrund",
   "Amperes": {
     "one": "Ampere",
     "other": "Ampere"
@@ -57,6 +60,7 @@
   "Answer": "Antwort",
   "Application": "Anwendung",
   "Applications": "Anwendungen",
+  "Apply Theme": "Design anwenden",
   "Arcminutes": {
     "one": "Bogenminute",
     "other": "Bogenminuten"
@@ -92,6 +96,16 @@
     "one": "Bit",
     "other": "Bit"
   },
+  "Bottom Center Sixth": "Unteres mittleres Sechstel",
+  "Bottom Center Two Thirds": "Untere mittlere zwei Drittel",
+  "Bottom Half": "Untere Hälfte",
+  "Bottom Left Quarter": "Unteres linkes Viertel",
+  "Bottom Left Sixth": "Unteres linkes Sechstel",
+  "Bottom Right Quarter": "Unteres rechtes Viertel",
+  "Bottom Right Sixth": "Unteres rechtes Sechstel",
+  "Bottom Third": "Unteres Drittel",
+  "Bottom Three Fourths": "Untere drei Viertel",
+  "Bottom Two Thirds": "Untere zwei Drittel",
   "Brazilian Real": "Brasilianischer Real",
   "British Pound": "Britisches Pfund",
   "British Thermal Units": {
@@ -123,6 +137,11 @@
     "one": "Grad Celsius",
     "other": "Grad Celsius"
   },
+  "Center": "Zentrieren",
+  "Center Half": "Mittlere Hälfte",
+  "Center Third": "Mittleres Drittel",
+  "Center Three Fourths": "Mittlere drei Viertel",
+  "Center Two Thirds": "Mittlere zwei Drittel",
   "Centiliters": {
     "one": "Zentiliter",
     "other": "Zentiliter"
@@ -138,6 +157,10 @@
     "other": "Jahrhunderte"
   },
   "Change Alias": "Alias ändern",
+  "Class": "Klasse",
+  "Close Window": "Fenster schließen",
+  "Close the window in Switch Windows": "Fenster in „Fenster wechseln“ schließen",
+  "Closing %1": "%1 wird geschlossen",
   "Color": "Farbe",
   "Command": "Befehl",
   "Commands": "Befehle",
@@ -171,7 +194,9 @@
     "one": "Tasse",
     "other": "Tassen"
   },
+  "Current": "Aktuell",
   "Current Time": "Aktuelle Uhrzeit",
+  "Current theme": "Aktuelles Design",
   "Czech Koruna": "Tschechische Krone",
   "Danish Krone": "Dänische Krone",
   "Date": "Datum",
@@ -235,6 +260,10 @@
     "one": "Fuß pro Sekunde",
     "other": "Fuß pro Sekunde"
   },
+  "First Fourth": "Erstes Viertel",
+  "First Third": "Erstes Drittel",
+  "First Three Fourths": "Erste drei Viertel",
+  "First Two Thirds": "Erste zwei Drittel",
   "Fluid Ounces": {
     "one": "Flüssigunze",
     "other": "Flüssigunzen"
@@ -305,6 +334,8 @@
     "one": "Stunde",
     "other": "Stunden"
   },
+  "Hyprland can't be reached": "Hyprland ist nicht erreichbar",
+  "Hyprland refused %1": "Hyprland hat %1 abgelehnt",
   "ID": "ID",
   "Icelandic Krona": "Isländische Krone",
   "Imperial Gallons": {
@@ -403,7 +434,12 @@
   },
   "Korean Won": "Südkoreanischer Won",
   "Kyiv": "Kiew",
+  "Last Fourth": "Letztes Viertel",
   "Last Opened": "Zuletzt geöffnet",
+  "Last Third": "Letztes Drittel",
+  "Last Three Fourths": "Letzte drei Viertel",
+  "Last Two Thirds": "Letzte zwei Drittel",
+  "Left Half": "Linke Hälfte",
   "Light Years": {
     "one": "Lichtjahr",
     "other": "Lichtjahre"
@@ -413,9 +449,13 @@
     "one": "Liter",
     "other": "Liter"
   },
+  "Loading themes…": "Designs werden geladen…",
   "Local Time": "Ortszeit",
   "Location": "Ort",
   "Log Out": "Abmelden",
+  "Maximize": "Maximieren",
+  "Maximize Height": "Höhe maximieren",
+  "Maximize Width": "Breite maximieren",
   "Mebibytes": {
     "one": "Mebibyte",
     "other": "Mebibyte"
@@ -476,6 +516,7 @@
     "one": "Mikrosekunde",
     "other": "Mikrosekunden"
   },
+  "Middle Third": "Mittleres Drittel (waagerecht)",
   "Milan": "Mailand",
   "Miles": {
     "one": "Meile",
@@ -521,6 +562,8 @@
     "one": "Milliwatt",
     "other": "Milliwatt"
   },
+  "Minimize": "Minimieren",
+  "Minimized": "Minimiert",
   "Minutes": {
     "one": "Minute",
     "other": "Minuten"
@@ -532,10 +575,16 @@
   "Moscow": "Moskau",
   "Mountain Time": "US-Gebirgszeit",
   "Move": "Bewegen",
+  "Move Bottom": "Nach unten",
   "Move Down in Favorites": "In Favoriten nach unten",
+  "Move Left": "Nach links",
+  "Move Right": "Nach rechts",
+  "Move Top": "Nach oben",
   "Move Up in Favorites": "In Favoriten nach oben",
   "Move a favorite": "Favoriten verschieben",
   "Move eight rows": "Acht Zeilen weiter",
+  "Move or lay out the window": "Fenster verschieben oder anordnen",
+  "Move to Workspace %1": "Auf Arbeitsbereich %1 verschieben",
   "Moved Down": "Nach unten verschoben",
   "Moved Up": "Nach oben verschoben",
   "Moving": "Bewegen",
@@ -558,16 +607,25 @@
     "one": "Newton",
     "other": "Newton"
   },
+  "Next Monitor": "Nächster Monitor",
   "No Calculations Yet": "Noch keine Rechnungen",
   "No actions": "Keine Aktionen",
   "No alias": "Kein Alias",
+  "No focused window": "Kein Fenster im Fokus",
+  "No monitor for the focused window": "Kein Monitor für das Fenster im Fokus",
+  "No open windows": "Keine offenen Fenster",
   "No results": "Keine Treffer",
+  "No room on the monitor": "Kein Platz auf dem Monitor",
   "Norwegian Krone": "Norwegische Krone",
+  "Nothing to restore": "Nichts wiederherzustellen",
   "Number": "Zahl",
   "Octal": "Oktal",
+  "Omago isn't ready": "Omago ist noch nicht bereit",
+  "Omarchy": "Omarchy",
   "Omarchy Menu": "Omarchy-Menü",
   "Omarchy's menu can't be read: %1": "Omarchys Menü kann nicht gelesen werden: %1",
   "Omarchy's menu isn't at %1": "Omarchys Menü fehlt unter %1",
+  "Only a window on a workspace can be minimized": "Nur ein Fenster auf einem Arbeitsbereich lässt sich minimieren",
   "Open Application": "Anwendung öffnen",
   "Open Calculator History": "Rechnerverlauf öffnen",
   "Open Command": "Befehl öffnen",
@@ -631,6 +689,8 @@
     "other": "Pfundkraft"
   },
   "Prague": "Prag",
+  "Preview": "Vorschau",
+  "Previous Monitor": "Vorheriger Monitor",
   "Psi": {
     "one": "Psi",
     "other": "Psi"
@@ -647,6 +707,8 @@
     "other": "Radiant"
   },
   "Ranking reset": "Rangfolge zurückgesetzt",
+  "Reapply Theme": "Design erneut anwenden",
+  "Reasonable Size": "Angemessene Größe",
   "Remove Alias": "Alias entfernen",
   "Remove from Favorites": "Aus Favoriten entfernen",
   "Removed from Favorites": "Aus Favoriten entfernt",
@@ -656,7 +718,9 @@
   },
   "Reset Ranking": "Rangfolge zurücksetzen",
   "Restart": "Neu starten",
+  "Restore": "Wiederherstellen",
   "Results": "Ergebnisse",
+  "Right Half": "Rechte Hälfte",
   "Ringgit": "Ringgit",
   "Riyadh": "Riad",
   "Romanian Leu": "Rumänischer Leu",
@@ -674,6 +738,9 @@
   "Search actions…": "Aktionen durchsuchen…",
   "Search calculations…": "Rechnungen durchsuchen…",
   "Search for apps and commands…": "Apps und Befehle suchen…",
+  "Search themes…": "Designs durchsuchen…",
+  "Search windows…": "Fenster durchsuchen…",
+  "Second Fourth": "Zweites Viertel",
   "Seconds": {
     "one": "Sekunde",
     "other": "Sekunden"
@@ -718,6 +785,7 @@
     "one": "Quadratyard",
     "other": "Quadratyards"
   },
+  "Status": "Status",
   "Stones": {
     "one": "Stone",
     "other": "Stone"
@@ -725,6 +793,9 @@
   "Suggestions": "Vorschläge",
   "Swedish Krona": "Schwedische Krone",
   "Swiss Franc": "Schweizer Franken",
+  "Switch Theme": "Design wechseln",
+  "Switch Windows": "Fenster wechseln",
+  "Switch to Window": "Zum Fenster wechseln",
   "Tablespoons": {
     "one": "Esslöffel",
     "other": "Esslöffel"
@@ -758,11 +829,18 @@
   "The exchange rates could not be fetched: %1": "Die Wechselkurse konnten nicht abgerufen werden: %1",
   "The exchange rates could not be kept: %1": "Die Wechselkurse konnten nicht gespeichert werden: %1",
   "The file manager could not be opened": "Der Dateimanager konnte nicht geöffnet werden",
+  "The themes could not be listed: %1": "Die Designs konnten nicht aufgelistet werden: %1",
   "The toast's actions": "Aktionen der Meldung",
+  "The window has closed": "Das Fenster wurde geschlossen",
+  "Theme": "Design",
+  "There is no command %1": "Es gibt keinen Befehl %1",
+  "There is no other monitor": "Es gibt keinen anderen Monitor",
+  "Third Fourth": "Drittes Viertel",
   "This overview": "Diese Übersicht",
   "This removes every calculation from Calculator History.": "Damit werden alle Rechnungen aus dem Rechnerverlauf entfernt.",
   "Title": "Titel",
   "Today": "Heute",
+  "Toggle Fullscreen": "Vollbild umschalten",
   "Tokyo": "Tokio",
   "Tomorrow": "Morgen",
   "Tonnes": {
@@ -773,6 +851,20 @@
     "one": "Short Ton",
     "other": "Short Tons"
   },
+  "Top Center Sixth": "Oberes mittleres Sechstel",
+  "Top Center Two Thirds": "Obere mittlere zwei Drittel",
+  "Top First Fourth": "Erstes Viertel von oben",
+  "Top Half": "Obere Hälfte",
+  "Top Last Fourth": "Letztes Viertel von oben",
+  "Top Left Quarter": "Oberes linkes Viertel",
+  "Top Left Sixth": "Oberes linkes Sechstel",
+  "Top Right Quarter": "Oberes rechtes Viertel",
+  "Top Right Sixth": "Oberes rechtes Sechstel",
+  "Top Second Fourth": "Zweites Viertel von oben",
+  "Top Third": "Oberes Drittel",
+  "Top Third Fourth": "Drittes Viertel von oben",
+  "Top Three Fourths": "Obere drei Viertel",
+  "Top Two Thirds": "Obere zwei Drittel",
   "Torr": {
     "one": "Torr",
     "other": "Torr"
@@ -792,6 +884,7 @@
   "Unix Timestamp": "Unix-Zeitstempel",
   "Unknown action %1": "Unbekannte Aktion %1",
   "Unknown command %1": "Unbekannter Befehl %1",
+  "Unknown window command %1": "Unbekannter Fensterbefehl %1",
   "Use “%1” with…": "„%1“ verwenden mit…",
   "Vienna": "Wien",
   "Volts": {
@@ -812,6 +905,8 @@
     "other": "Wochen"
   },
   "Window": "Fenster",
+  "Window Management": "Fensterverwaltung",
+  "Window Management isn't available": "Die Fensterverwaltung ist nicht verfügbar",
   "Work Days": {
     "one": "Arbeitstag",
     "other": "Arbeitstage"
@@ -820,6 +915,8 @@
     "one": "Arbeitswoche",
     "other": "Arbeitswochen"
   },
+  "Workspace": "Arbeitsbereich",
+  "Workspace %1": "Arbeitsbereich %1",
   "Yards": {
     "one": "Yard",
     "other": "Yards"
@@ -866,6 +963,8 @@
   },
   "omarchy-launch-browser could not be started": "omarchy-launch-browser konnte nicht gestartet werden",
   "omarchy-shell could not be started": "omarchy-shell konnte nicht gestartet werden",
+  "omarchy-theme-set could not be started": "omarchy-theme-set konnte nicht gestartet werden",
+  "omarchy-theme-switcher could not be started": "omarchy-theme-switcher konnte nicht gestartet werden",
   "pints": {
     "one": "Pint",
     "other": "Pints"

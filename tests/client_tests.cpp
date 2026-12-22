@@ -30,6 +30,7 @@ class ClientTests : public QObject {
 
     QString runtime() const { return m_home.path() + "/run"; }
     QString uwsmLog() const { return m_home.path() + "/uwsm.log"; }
+    QString osdLog() const { return m_home.path() + "/osd.log"; }
 
     Result omago(const QStringList &arguments, int timeoutMs = 15000) {
         QProcess process;
@@ -79,6 +80,9 @@ private slots:
         QVERIFY(Support::write(m_home.path() + "/bin/uwsm-app",
                                "#!/bin/bash\necho \"$$ $*\" >> '" + uwsmLog().toUtf8() + "'\nshift\nexec \"$@\"\n"));
         QVERIFY(Support::makeExecutable(m_home.path() + "/bin/uwsm-app"));
+        // The OSD's: it notes what it was asked to show, and shows nothing.
+        QVERIFY(Support::write(m_home.path() + "/bin/omarchy-shell", "#!/bin/bash\necho \"$*\" >> '" + osdLog().toUtf8() + "'\n"));
+        QVERIFY(Support::makeExecutable(m_home.path() + "/bin/omarchy-shell"));
 
         m_environment = QProcessEnvironment::systemEnvironment();
         for (const char *name : {"HYPRLAND_INSTANCE_SIGNATURE", "WAYLAND_DISPLAY", "DISPLAY", "OMARCHY_LOOK_SCREENSHOT",
@@ -115,6 +119,8 @@ private slots:
         QVERIFY(unknown.errors.contains("there is no command 'stage'"));
         QCOMPARE(omago({"call"}).exitCode, 2);
         QCOMPARE(omago({"show", "extra"}).exitCode, 2);
+        QCOMPARE(omago({"run"}).exitCode, 2);
+        QCOMPARE(omago({"run", "a", "b"}).exitCode, 2);
         QVERIFY(started().isEmpty());
     }
 
@@ -218,6 +224,21 @@ private slots:
         QCOMPARE(omago({"quit"}).exitCode, 0);
         QVERIFY(daemon.waitForFinished(5000));
         QCOMPARE(daemon.exitCode(), 0);
+    }
+
+    void aWindowCommandRunsHiddenAndSaysWhatWentWrong() {
+        QCOMPARE(omago({"show"}).exitCode, 0);
+        QCOMPARE(omago({"hide"}).exitCode, 0);
+        // No Hyprland here: the reason comes back, and goes to the OSD.
+        const Result result = omago({"run", "builtin:window-management.leftHalf"});
+        QCOMPARE(result.exitCode, 1);
+        QCOMPARE(result.errors, QString("omago: Hyprland can't be reached"));
+        QVERIFY(!state().value("shown").toBool());
+        QTRY_VERIFY(Support::read(osdLog()).contains("Hyprland can't be reached"));
+        const Result unknown = omago({"run", "builtin:sideways"});
+        QCOMPARE(unknown.exitCode, 1);
+        QVERIFY(unknown.errors.contains("There is no command builtin:sideways"));
+        QVERIFY(!state().value("shown").toBool());
     }
 
     void theDemoRunsApartFromTheRealOne() {

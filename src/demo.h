@@ -22,18 +22,21 @@ struct Files {
     QStringList applications;
     QString hides;
     MenuSource::Files menu;
+    QString workspaces = {}; // Omarchy's monitor blocks
+    QString themeName = {};  // Omarchy's current theme.name
 };
 
 // Writes the made-up desktop under `root`: a dozen apps as desktop entries,
-// a small Omarchy menu, and what use would have taught Omago (favourites,
-// an alias, frecency, exchange rates, Calculator History) into `paths`.
+// a small Omarchy menu, themes with previews drawn from their colours, and
+// what use would have taught Omago (favourites, an alias, frecency,
+// exchange rates, Calculator History) into `paths`.
 Files populate(const QString &root, const Paths &paths);
 
 // The made-up Hyprland: two monitors, a few windows, listening in `directory`.
 std::unique_ptr<FakeHyprland> hyprland(const QString &directory);
 
 // What the made-up desktop's programs print: the menu's guards, the font
-// list and the bank's rates.
+// list, the bank's rates, and the themes populate() drew.
 QByteArray output(const QString &program, const QStringList &arguments);
 
 // Starts nothing and runs nothing.

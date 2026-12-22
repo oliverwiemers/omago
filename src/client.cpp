@@ -29,6 +29,9 @@ const char *usage = "Usage: omago [command]\n"
                     "  show, hide            Show it, or hide it\n"
                     "  daemon                Start without showing it; the key binding finds it running\n"
                     "  quit                  Stop the running Omago\n"
+                    "  run <id>              Run a command without showing the launcher, or open its\n"
+                    "                        view: builtin:window-management.leftHalf,\n"
+                    "                        builtin:switch-windows, builtin:switch-theme, app:<desktop id>\n"
                     "  call <method> [json]  Call a method of the running Omago and print its answer\n"
                     "\n"
                     "Options:\n"
@@ -37,7 +40,7 @@ const char *usage = "Usage: omago [command]\n"
                     "  -h, --help     Show this\n"
                     "  -v, --version  Show the version\n";
 
-const QStringList commands{"toggle", "show", "hide", "daemon", "quit", "call"};
+const QStringList commands{"toggle", "show", "hide", "daemon", "quit", "call", "run"};
 
 QString runtimeDirectory() {
     // An XDG directory counts only when it is absolute, as the spec says.
@@ -186,7 +189,11 @@ int Client::main(int argc, char **argv, Options options) {
         std::fputs("omago: call needs a method, such as: omago call ping\n", stderr);
         return 2;
     }
-    if (command != "call" && words.size() > 1) {
+    if (command == "run" && words.size() != 2) {
+        std::fputs("omago: run needs one command id, such as: omago run builtin:window-management.leftHalf\n", stderr);
+        return 2;
+    }
+    if (command != "call" && command != "run" && words.size() > 1) {
         std::fprintf(stderr, "omago: %s takes no arguments\n", qPrintable(command));
         return 2;
     }
@@ -199,7 +206,7 @@ int Client::main(int argc, char **argv, Options options) {
 
     const QString socket = options.socket.isEmpty() ? socketPath(demo) : options.socket;
     Reply reply;
-    if (send(socket, words, &reply, command == "call" ? 10000 : 3000, started))
+    if (send(socket, words, &reply, command == "call" || command == "run" ? 10000 : 3000, started))
         return answer(reply);
 
     // Nothing is running.

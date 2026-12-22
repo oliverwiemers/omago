@@ -62,6 +62,13 @@ Rectangle {
             ]
         },
         {
+            title: qsTr("Switch Windows"),
+            keys: [
+                ["Ctrl W", qsTr("Close the window in Switch Windows")],
+                ["Ctrl K", qsTr("Move or lay out the window")]
+            ]
+        },
+        {
             title: qsTr("Window"),
             keys: [
                 ["Esc", qsTr("Back one step")],

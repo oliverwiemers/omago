@@ -2,6 +2,7 @@
 
 #include <QCoreApplication>
 #include <QJsonObject>
+#include <QUrl>
 #include <cmath>
 
 #include "jsonstore.h"
@@ -34,7 +35,7 @@ bool same(const Row &a, const Row &b) {
            && a.type == b.type && a.action == b.action && a.glyph == b.glyph && a.glyphFont == b.glyphFont
            && a.accessory == b.accessory && a.checked == b.checked && a.disabled == b.disabled
            && a.calculator == b.calculator && a.questionCaption == b.questionCaption
-           && a.answerCaption == b.answerCaption && a.swatch == b.swatch;
+           && a.answerCaption == b.answerCaption && a.swatch == b.swatch && a.image == b.image;
 }
 
 const QString InputRow = QStringLiteral("input:submit");
@@ -168,8 +169,11 @@ void Launcher::setQuery(const QString &query) {
         emit queryChanged();
         return;
     }
-    if (!m_settingQuery)
+    if (!m_settingQuery) {
         m_historyIndex = -1;
+        // Typing picks rows of its own.
+        m_stack.last().pendingSelect.clear();
+    }
     m_query = query;
     emit queryChanged();
     refresh();
@@ -215,7 +219,26 @@ QString Launcher::placeholder() const {
         return tr("Search %1…").arg(view.title);
     if (view.kind == "calculator-history")
         return tr("Search calculations…");
+    if (view.kind == "windows")
+        return tr("Search windows…");
+    if (view.kind == "themes")
+        return tr("Search themes…");
     return tr("Search for apps and commands…");
+}
+
+QString Launcher::preview() const {
+    if (m_selected < 0 || m_selected >= m_rows.rows().size())
+        return QString();
+    const QString image = m_rows.rows().at(m_selected).image;
+    return image.isEmpty() ? QString() : QUrl::fromLocalFile(image).toString();
+}
+
+QString Launcher::previewTitle() const {
+    return m_selected >= 0 && m_selected < m_rows.rows().size() ? m_rows.rows().at(m_selected).title : QString();
+}
+
+bool Launcher::previewCurrent() const {
+    return m_selected >= 0 && m_selected < m_rows.rows().size() && m_rows.rows().at(m_selected).checked;
 }
 
 QString Launcher::filterTitle() const {
@@ -330,6 +353,7 @@ Row Launcher::rowFor(const RootSearch::Candidate &c) const {
         row.answerCaption = c.answerCaption;
         row.swatch = c.swatch;
     }
+    row.image = c.image;
     return row;
 }
 
@@ -362,8 +386,22 @@ void Launcher::refresh() {
         }
     }
     setRowsKeepingSelection(rows);
+    selectPending();
     if (!m_panel.isEmpty())
         emit panelChanged();
+}
+
+void Launcher::selectPending() {
+    Frame &frame = m_stack.last();
+    if (frame.pendingSelect.isEmpty())
+        return;
+    for (int i = 0; i < m_rows.rows().size(); ++i) {
+        if (m_rows.rows()[i].kind == Row::Item && m_rows.rows()[i].id == frame.pendingSelect) {
+            frame.pendingSelect.clear();
+            setSelected(i);
+            return;
+        }
+    }
 }
 
 void Launcher::show(qint64 clientClock) {
@@ -406,6 +444,41 @@ void Launcher::hide() {
 
 void Launcher::toggle(qint64 clientClock) { m_shown ? hide() : show(clientClock); }
 
+QString Launcher::run(const QString &id, qint64 clientClock) {
+    if (!m_backend)
+        return tr("Omago isn't ready");
+    if (!m_backend->candidate(id)) {
+        const QString error = tr("There is no command %1").arg(id);
+        m_backend->hud(error, true);
+        return error;
+    }
+    const Outcome outcome = m_backend->perform(id, "open", QString());
+    if (outcome.toast && outcome.toast->failure) {
+        const QString message = outcome.toast->message.isEmpty() ? outcome.toast->title
+                                                                 : outcome.toast->title + ": " + outcome.toast->message;
+        if (m_shown)
+            apply(outcome);
+        else
+            m_backend->hud(message, true);
+        return message;
+    }
+    if (outcome.close && !outcome.push) {
+        apply(outcome);
+        return QString();
+    }
+    // A view, a question or a message needs the window.
+    show(clientClock);
+    popToRoot();
+    if (outcome.confirm) {
+        m_alert = Alert{*outcome.confirm, id, "open", QString()};
+        emit alertChanged();
+        updateCompact();
+        return QString();
+    }
+    apply(outcome);
+    return QString();
+}
+
 void Launcher::move(int delta) {
     if (m_alert || delta == 0)
         return;
@@ -433,6 +506,7 @@ void Launcher::move(int delta) {
             --remaining;
         }
     }
+    m_stack.last().pendingSelect.clear();
     setSelected(target);
 }
 
@@ -489,8 +563,10 @@ void Launcher::jumpSection(int direction) {
 }
 
 void Launcher::select(int row) {
-    if (row >= 0 && row < m_rows.rows().size() && m_rows.rows().at(row).kind == Row::Item)
+    if (row >= 0 && row < m_rows.rows().size() && m_rows.rows().at(row).kind == Row::Item) {
+        m_stack.last().pendingSelect.clear();
         setSelected(row);
+    }
 }
 
 void Launcher::activate() {
@@ -714,11 +790,13 @@ void Launcher::cancelAlert() {
 void Launcher::push(const View &view) {
     m_stack.last().query = m_query;
     m_stack.last().selectedId = selectedId();
-    m_stack << Frame{view, view.value, {}};
+    m_stack << Frame{view, view.value, {}, view.select};
     setQueryInternally(view.value);
     emit viewChanged();
+    // Opens on the row asked for when it is listed already; later otherwise.
     refresh();
-    setSelected(firstSelectable());
+    if (view.select.isEmpty() || selectedId() != view.select)
+        setSelected(firstSelectable());
     updateCompact();
     emit querySelected();
 }

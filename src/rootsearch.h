@@ -7,11 +7,14 @@
 #include <QStringList>
 #include <optional>
 
+#include <QJsonArray>
+
 #include "apps.h"
 #include "calculator.h"
 #include "flea.h"
 #include "omarchymenu.h"
 #include "ranker.h"
+#include "themes.h"
 
 // What the root search lists and what can be done with each row: a port of
 // omacast's core/RootSearch.js (MIT, (c) 2026 typecraft and omacast
@@ -35,7 +38,7 @@ enum class When { Always, Searching, Empty };
 
 struct Candidate : Ranker::Candidate {
     QString kind;      // app, app-action, omarchy-action, omarchy-menu, omarchy-link, builtin, fallback,
-                       // calculator, calculator-history
+                       // calculator, calculator-history, window, theme
     QString typeLabel; // shown on the right: Application, Command, Menu
     QString icon;      // an icon theme name or a path
     QString glyph;     // characters from a Nerd Font, for rows without an icon
@@ -64,6 +67,12 @@ struct Candidate : Ranker::Candidate {
     QString copy = {};      // the answer as copied
     QString swatch = {};    // a colour answer's, "#ff8800"
     QString historyId = {}; // a Calculator History entry's
+    QString windowCommand = {}; // a Window Management command's name (leftHalf)
+    QString address = {};       // a window's in Switch Windows ("0x…")
+    QString workspace = {};     // the name of its workspace
+    QString image = {};         // a theme's preview
+    // Rows of Omarchy's menu this one stands in for, left out of the list.
+    QStringList supersedes = {};
 };
 
 // What the user set for one command in commands.json.
@@ -100,6 +109,22 @@ QList<Candidate> menuCandidates(const OmarchyMenu::Tree &tree, const OmarchyMenu
                                 const QHash<QString, QList<OmarchyMenu::Item>> &providerRows);
 // Omago's own commands.
 QList<Candidate> builtins();
+// Window Management's commands, shown while searching.
+extern const QString WindowCommandPrefix;
+QList<Candidate> windowCommandCandidates();
+// Switch Windows: every window, most recently focused first, with the app
+// it belongs to found by its class.
+extern const QString WindowPrefix;
+// `blocks`: Omarchy gives each monitor a block of ten workspaces, and its
+// bar numbers each block from 1, so workspace 13 shows as 3.
+QList<Section> windowSections(const QJsonArray &clients, const QList<Apps::Entry> &apps, const QString &query,
+                              bool blocks = false);
+std::optional<Candidate> windowCandidate(const QJsonArray &clients, const QList<Apps::Entry> &apps, const QString &address,
+                                         bool blocks = false);
+// Switch Theme: Omarchy's themes, the current one checked.
+extern const QString ThemePrefix;
+Candidate themeCandidate(const Themes::Theme &theme, const QString &current);
+QList<Section> themeSections(const QList<Themes::Theme> &themes, const QString &current, const QString &query);
 // "Search Google" and "Search DuckDuckGo" for what was typed.
 QList<Candidate> fallbacks(const QString &query);
 

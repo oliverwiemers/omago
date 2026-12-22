@@ -44,6 +44,7 @@
   "Add to Favorites": "Add to Favorites",
   "Add to or remove from Favorites": "Add to or remove from Favorites",
   "Added to Favorites": "Added to Favorites",
+  "Address": "Address",
   "Adelaide": "Adelaide",
   "Alaska": "Alaska",
   "Alias": "Alias",
@@ -52,6 +53,8 @@
   "Alias saved": "Alias saved",
   "All": "All",
   "All actions": "All actions",
+  "Almost Maximize": "Almost Maximize",
+  "Always on Top": "Always on Top",
   "Amperes": {
     "one": "Ampere",
     "other": "Amperes"
@@ -61,6 +64,7 @@
   "Answer": "Answer",
   "Application": "Application",
   "Applications": "Applications",
+  "Apply Theme": "Apply Theme",
   "Arcminutes": {
     "one": "Arcminute",
     "other": "Arcminutes"
@@ -106,6 +110,16 @@
   },
   "Bogotá": "Bogotá",
   "Boston": "Boston",
+  "Bottom Center Sixth": "Bottom Center Sixth",
+  "Bottom Center Two Thirds": "Bottom Center Two Thirds",
+  "Bottom Half": "Bottom Half",
+  "Bottom Left Quarter": "Bottom Left Quarter",
+  "Bottom Left Sixth": "Bottom Left Sixth",
+  "Bottom Right Quarter": "Bottom Right Quarter",
+  "Bottom Right Sixth": "Bottom Right Sixth",
+  "Bottom Third": "Bottom Third",
+  "Bottom Three Fourths": "Bottom Three Fourths",
+  "Bottom Two Thirds": "Bottom Two Thirds",
   "Brazilian Real": "Brazilian Real",
   "Brisbane": "Brisbane",
   "British Pound": "British Pound",
@@ -140,6 +154,11 @@
     "one": "Celsius",
     "other": "Celsius"
   },
+  "Center": "Center",
+  "Center Half": "Center Half",
+  "Center Third": "Center Third",
+  "Center Three Fourths": "Center Three Fourths",
+  "Center Two Thirds": "Center Two Thirds",
   "Centiliters": {
     "one": "Centiliter",
     "other": "Centiliters"
@@ -157,6 +176,10 @@
   "Change Alias": "Change Alias",
   "Chicago": "Chicago",
   "China": "China",
+  "Class": "Class",
+  "Close Window": "Close Window",
+  "Close the window in Switch Windows": "Close the window in Switch Windows",
+  "Closing %1": "Closing %1",
   "Color": "Color",
   "Command": "Command",
   "Commands": "Commands",
@@ -190,7 +213,9 @@
     "one": "Cup",
     "other": "Cups"
   },
+  "Current": "Current",
   "Current Time": "Current Time",
+  "Current theme": "Current theme",
   "Czech Koruna": "Czech Koruna",
   "Dallas": "Dallas",
   "Danish Krone": "Danish Krone",
@@ -260,6 +285,10 @@
     "one": "Foot Per Second",
     "other": "Feet Per Second"
   },
+  "First Fourth": "First Fourth",
+  "First Third": "First Third",
+  "First Three Fourths": "First Three Fourths",
+  "First Two Thirds": "First Two Thirds",
   "Fluid Ounces": {
     "one": "Fluid Ounce",
     "other": "Fluid Ounces"
@@ -336,6 +365,8 @@
     "other": "Hours"
   },
   "Houston": "Houston",
+  "Hyprland can't be reached": "Hyprland can't be reached",
+  "Hyprland refused %1": "Hyprland refused %1",
   "ID": "ID",
   "Icelandic Krona": "Icelandic Krona",
   "Imperial Gallons": {
@@ -443,7 +474,12 @@
   "Kuala Lumpur": "Kuala Lumpur",
   "Kyiv": "Kyiv",
   "Lagos": "Lagos",
+  "Last Fourth": "Last Fourth",
   "Last Opened": "Last Opened",
+  "Last Third": "Last Third",
+  "Last Three Fourths": "Last Three Fourths",
+  "Last Two Thirds": "Last Two Thirds",
+  "Left Half": "Left Half",
   "Light Years": {
     "one": "Light Year",
     "other": "Light Years"
@@ -454,6 +490,7 @@
     "one": "Liter",
     "other": "Liters"
   },
+  "Loading themes…": "Loading themes…",
   "Local Time": "Local Time",
   "Location": "Location",
   "Log Out": "Log Out",
@@ -461,6 +498,9 @@
   "Los Angeles": "Los Angeles",
   "Madrid": "Madrid",
   "Manila": "Manila",
+  "Maximize": "Maximize",
+  "Maximize Height": "Maximize Height",
+  "Maximize Width": "Maximize Width",
   "Mebibytes": {
     "one": "Mebibyte",
     "other": "Mebibytes"
@@ -523,6 +563,7 @@
     "one": "Microsecond",
     "other": "Microseconds"
   },
+  "Middle Third": "Middle Third",
   "Milan": "Milan",
   "Miles": {
     "one": "Mile",
@@ -568,6 +609,8 @@
     "one": "Milliwatt",
     "other": "Milliwatts"
   },
+  "Minimize": "Minimize",
+  "Minimized": "Minimized",
   "Minutes": {
     "one": "Minute",
     "other": "Minutes"
@@ -580,10 +623,16 @@
   "Moscow": "Moscow",
   "Mountain Time": "Mountain Time",
   "Move": "Move",
+  "Move Bottom": "Move Bottom",
   "Move Down in Favorites": "Move Down in Favorites",
+  "Move Left": "Move Left",
+  "Move Right": "Move Right",
+  "Move Top": "Move Top",
   "Move Up in Favorites": "Move Up in Favorites",
   "Move a favorite": "Move a favorite",
   "Move eight rows": "Move eight rows",
+  "Move or lay out the window": "Move or lay out the window",
+  "Move to Workspace %1": "Move to Workspace %1",
   "Moved Down": "Moved Down",
   "Moved Up": "Moved Up",
   "Moving": "Moving",
@@ -609,16 +658,25 @@
     "one": "Newton",
     "other": "Newtons"
   },
+  "Next Monitor": "Next Monitor",
   "No Calculations Yet": "No Calculations Yet",
   "No actions": "No actions",
   "No alias": "No alias",
+  "No focused window": "No focused window",
+  "No monitor for the focused window": "No monitor for the focused window",
+  "No open windows": "No open windows",
   "No results": "No results",
+  "No room on the monitor": "No room on the monitor",
   "Norwegian Krone": "Norwegian Krone",
+  "Nothing to restore": "Nothing to restore",
   "Number": "Number",
   "Octal": "Octal",
+  "Omago isn't ready": "Omago isn't ready",
+  "Omarchy": "Omarchy",
   "Omarchy Menu": "Omarchy Menu",
   "Omarchy's menu can't be read: %1": "Omarchy's menu can't be read: %1",
   "Omarchy's menu isn't at %1": "Omarchy's menu isn't at %1",
+  "Only a window on a workspace can be minimized": "Only a window on a workspace can be minimized",
   "Open Application": "Open Application",
   "Open Calculator History": "Open Calculator History",
   "Open Command": "Open Command",
@@ -688,6 +746,8 @@
     "other": "Pounds Force"
   },
   "Prague": "Prague",
+  "Preview": "Preview",
+  "Previous Monitor": "Previous Monitor",
   "Psi": {
     "one": "Psi",
     "other": "Psi"
@@ -704,6 +764,8 @@
     "other": "Radians"
   },
   "Ranking reset": "Ranking reset",
+  "Reapply Theme": "Reapply Theme",
+  "Reasonable Size": "Reasonable Size",
   "Remove Alias": "Remove Alias",
   "Remove from Favorites": "Remove from Favorites",
   "Removed from Favorites": "Removed from Favorites",
@@ -713,8 +775,10 @@
   },
   "Reset Ranking": "Reset Ranking",
   "Restart": "Restart",
+  "Restore": "Restore",
   "Results": "Results",
   "Reykjavík": "Reykjavík",
+  "Right Half": "Right Half",
   "Ringgit": "Ringgit",
   "Rio de Janeiro": "Rio de Janeiro",
   "Riyadh": "Riyadh",
@@ -735,7 +799,10 @@
   "Search actions…": "Search actions…",
   "Search calculations…": "Search calculations…",
   "Search for apps and commands…": "Search for apps and commands…",
+  "Search themes…": "Search themes…",
+  "Search windows…": "Search windows…",
   "Seattle": "Seattle",
+  "Second Fourth": "Second Fourth",
   "Seconds": {
     "one": "Second",
     "other": "Seconds"
@@ -782,6 +849,7 @@
     "one": "Square Yard",
     "other": "Square Yards"
   },
+  "Status": "Status",
   "Stockholm": "Stockholm",
   "Stones": {
     "one": "Stone",
@@ -790,6 +858,9 @@
   "Suggestions": "Suggestions",
   "Swedish Krona": "Swedish Krona",
   "Swiss Franc": "Swiss Franc",
+  "Switch Theme": "Switch Theme",
+  "Switch Windows": "Switch Windows",
+  "Switch to Window": "Switch to Window",
   "Sydney": "Sydney",
   "São Paulo": "São Paulo",
   "Tablespoons": {
@@ -826,11 +897,18 @@
   "The exchange rates could not be fetched: %1": "The exchange rates could not be fetched: %1",
   "The exchange rates could not be kept: %1": "The exchange rates could not be kept: %1",
   "The file manager could not be opened": "The file manager could not be opened",
+  "The themes could not be listed: %1": "The themes could not be listed: %1",
   "The toast's actions": "The toast's actions",
+  "The window has closed": "The window has closed",
+  "Theme": "Theme",
+  "There is no command %1": "There is no command %1",
+  "There is no other monitor": "There is no other monitor",
+  "Third Fourth": "Third Fourth",
   "This overview": "This overview",
   "This removes every calculation from Calculator History.": "This removes every calculation from Calculator History.",
   "Title": "Title",
   "Today": "Today",
+  "Toggle Fullscreen": "Toggle Fullscreen",
   "Tokyo": "Tokyo",
   "Tomorrow": "Tomorrow",
   "Tonnes": {
@@ -841,6 +919,20 @@
     "one": "Ton",
     "other": "Tons"
   },
+  "Top Center Sixth": "Top Center Sixth",
+  "Top Center Two Thirds": "Top Center Two Thirds",
+  "Top First Fourth": "Top First Fourth",
+  "Top Half": "Top Half",
+  "Top Last Fourth": "Top Last Fourth",
+  "Top Left Quarter": "Top Left Quarter",
+  "Top Left Sixth": "Top Left Sixth",
+  "Top Right Quarter": "Top Right Quarter",
+  "Top Right Sixth": "Top Right Sixth",
+  "Top Second Fourth": "Top Second Fourth",
+  "Top Third": "Top Third",
+  "Top Third Fourth": "Top Third Fourth",
+  "Top Three Fourths": "Top Three Fourths",
+  "Top Two Thirds": "Top Two Thirds",
   "Toronto": "Toronto",
   "Torr": {
     "one": "Torr",
@@ -862,6 +954,7 @@
   "Unix Timestamp": "Unix Timestamp",
   "Unknown action %1": "Unknown action %1",
   "Unknown command %1": "Unknown command %1",
+  "Unknown window command %1": "Unknown window command %1",
   "Use “%1” with…": "Use “%1” with…",
   "Vancouver": "Vancouver",
   "Vienna": "Vienna",
@@ -884,6 +977,8 @@
     "other": "Weeks"
   },
   "Window": "Window",
+  "Window Management": "Window Management",
+  "Window Management isn't available": "Window Management isn't available",
   "Work Days": {
     "one": "Work Day",
     "other": "Work Days"
@@ -892,6 +987,8 @@
     "one": "Work Week",
     "other": "Work Weeks"
   },
+  "Workspace": "Workspace",
+  "Workspace %1": "Workspace %1",
   "Yards": {
     "one": "Yard",
     "other": "Yards"
@@ -938,6 +1035,8 @@
   },
   "omarchy-launch-browser could not be started": "omarchy-launch-browser could not be started",
   "omarchy-shell could not be started": "omarchy-shell could not be started",
+  "omarchy-theme-set could not be started": "omarchy-theme-set could not be started",
+  "omarchy-theme-switcher could not be started": "omarchy-theme-switcher could not be started",
   "pints": {
     "one": "pint",
     "other": "pints"
