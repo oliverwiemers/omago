@@ -150,8 +150,15 @@ ApplicationWindow {
         }
         // In the histories, Ctrl+D deletes the entry, not a character.
         if (event.key === Qt.Key_D && ctrl && !shift
-                && (launcher.viewKind === "calculator-history" || launcher.viewKind === "clipboard")) {
+                && (launcher.viewKind === "calculator-history" || launcher.viewKind === "clipboard" || launcher.grid)) {
             launcher.runKeys("Ctrl D")
+            event.accepted = true
+        }
+        // In a grid, ← and → move between cells, not in the text; a mirrored
+        // grid reads from the right.
+        if ((event.key === Qt.Key_Left || event.key === Qt.Key_Right) && launcher.grid && win.listKeys
+                && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.ShiftModifier))) {
+            launcher.moveColumn((event.key === Qt.Key_Left ? -1 : 1) * (win.rightToLeft ? -1 : 1))
             event.accepted = true
         }
     }
@@ -312,7 +319,8 @@ ApplicationWindow {
                 Rectangle {
                     id: filterChip
                     objectName: "filterChip"
-                    visible: launcher.filter !== "all" && (launcher.viewKind === "root" || launcher.viewKind === "clipboard")
+                    visible: launcher.filter !== "all"
+                             && (launcher.viewKind === "root" || launcher.viewKind === "clipboard" || launcher.grid)
                     anchors.right: parent.right
                     anchors.rightMargin: win.px(16)
                     anchors.verticalCenter: parent.verticalCenter
@@ -371,12 +379,21 @@ ApplicationWindow {
                 delegate: ResultRow {
                     unit: win.unit
                     selected: index === launcher.selected
+                    selectedColumn: index === launcher.selected ? launcher.selectedColumn : -1
                     onHovered: (i) => {
                         if (launcher.panel === "")
                             launcher.select(i)
                     }
                     onClicked: (i) => {
                         launcher.select(i)
+                        launcher.activate()
+                    }
+                    onCellHovered: (i, column) => {
+                        if (launcher.panel === "")
+                            launcher.selectCell(i, column)
+                    }
+                    onCellClicked: (i, column) => {
+                        launcher.selectCell(i, column)
                         launcher.activate()
                     }
                 }
@@ -571,7 +588,7 @@ ApplicationWindow {
                         width: Math.min(implicitWidth, parent.width - win.px(22) - (toastKeys.visible ? toastKeys.width + win.px(8) : 0))
                         textFormat: Text.PlainText
                         text: launcher.toastShown ? launcher.toastTitle + (launcher.toastMessage ? ": " + launcher.toastMessage : "")
-                                                  : launcher.problem || "Omago"
+                                                  : launcher.problem || (launcher.grid ? launcher.selectedTitle : "Omago")
                         color: launcher.toastShown ? theme.foreground : launcher.problem ? theme.colors.red : theme.foreground
                         opacity: launcher.toastShown || launcher.problem ? 1 : 0.6
                         elide: Text.ElideRight

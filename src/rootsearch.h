@@ -12,6 +12,7 @@
 #include "apps.h"
 #include "calculator.h"
 #include "clipboardhistory.h"
+#include "emoji.h"
 #include "flea.h"
 #include "omarchymenu.h"
 #include "ranker.h"
@@ -135,6 +136,11 @@ extern const QString ClipboardPrefix;
 Candidate clipboardCandidate(const ClipboardHistory::Entry &entry, qint64 nowMs);
 QList<Section> clipboardSections(const QList<ClipboardHistory::Entry> &entries, const QString &query, const QString &filter,
                                  qint64 nowMs);
+// Emoji & Symbols: a grid of every emoji, Pinned and Recently Used first,
+// with the skin tone applied where it can be.
+extern const QString EmojiPrefix;
+Candidate emojiCandidate(const Emoji::Item &item, const Emoji::State &state);
+QList<Section> emojiSections(const Emoji::Data &data, const QString &query, const Emoji::State &state);
 // "Search Google" and "Search DuckDuckGo" for what was typed.
 QList<Candidate> fallbacks(const QString &query);
 
@@ -168,6 +174,10 @@ struct Action {
 QList<Action> actionsFor(const Candidate &candidate);
 // A Clipboard History entry's; `appName` is the window a paste goes to.
 QList<Action> clipboardActions(const ClipboardHistory::Entry &entry, const QString &appName);
+
+// An emoji's; `appName` is the window a paste goes to.
+QList<Action> emojiActions(const Emoji::Item &item, const Emoji::State &state, const QString &appName);
+QList<QPair<QString, QString>> emojiAbout(const Emoji::Item &item, const QString &tone);
 
 // The favourites' new order after `action` (favorite-add, favorite-remove,
 // favorite-up, favorite-down) on `id`; nothing for one taken out.

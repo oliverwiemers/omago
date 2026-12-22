@@ -52,6 +52,7 @@
   },
   "Action": "Handling",
   "Actions": "Handlinger",
+  "Activities": "Aktiviteter",
   "Add to Favorites": "Føj til favoritter",
   "Add to or remove from Favorites": "Føj til eller fjern fra favoritter",
   "Added to Favorites": "Føjet til favoritter",
@@ -61,6 +62,7 @@
   "Alias removed": "Alias fjernet",
   "Alias saved": "Alias gemt",
   "All": "Alle",
+  "All Categories": "Alle kategorier",
   "All Types": "Alle typer",
   "All actions": "Alle handlinger",
   "Almost Maximize": "Næsten maksimer",
@@ -69,6 +71,7 @@
     "one": "Ampere",
     "other": "Ampere"
   },
+  "Animals & Nature": "Dyr og natur",
   "Answer": "Svar",
   "Application": "Program",
   "Applications": "Programmer",
@@ -144,6 +147,7 @@
     "one": "Karat",
     "other": "Karat"
   },
+  "Category": "Kategori",
   "Celsius": {
     "one": "Grad celsius",
     "other": "Grader celsius"
@@ -171,6 +175,9 @@
   "Characters": "Tegn",
   "China": "Kina",
   "Class": "Klasse",
+  "Clear": "Ryd",
+  "Clear Recently Used": "Ryd senest brugte",
+  "Clear Recently Used?": "Ryd senest brugte?",
   "Clipboard": "Udklipsholder",
   "Clipboard History": "Udklipshistorik",
   "Clipboard History is off: %1 could not be started": "Udklipshistorikken er slået fra: %1 kunne ikke startes",
@@ -179,6 +186,7 @@
   "Close Window": "Luk vindue",
   "Close the window in Switch Windows": "Luk vinduet i Skift vindue",
   "Closing %1": "Lukker %1",
+  "Code Points": "Kodepunkter",
   "Color": "Farve",
   "Colors": "Farver",
   "Command": "Kommando",
@@ -191,6 +199,7 @@
   "Copy Command": "Kopiér kommando",
   "Copy Desktop ID": "Kopiér desktop-id",
   "Copy Error Message": "Kopiér fejlmeddelelse",
+  "Copy Name": "Kopiér navn",
   "Copy Question and Answer": "Kopiér spørgsmål og svar",
   "Copy Text from Image": "Kopiér tekst fra billede",
   "Copy Text from QR Code": "Kopiér tekst fra QR-kode",
@@ -198,6 +207,7 @@
   "Copy the answer": "Kopiér svaret",
   "Copy the desktop ID or command": "Kopiér desktop-id eller kommando",
   "Copy the entry": "Kopiér posten",
+  "Copy the name": "Kopiér navnet",
   "Copy to Clipboard": "Kopiér til udklipsholder",
   "Copying failed: %1": "Kopiering mislykkedes: %1",
   "Cubic Centimeters": {
@@ -225,6 +235,7 @@
   "Current theme": "Nuværende tema",
   "Czech Koruna": "Tjekkisk koruna",
   "Danish Krone": "Dansk krone",
+  "Dark": "Mørk",
   "Date": "Dato",
   "Days": {
     "one": "Dag",
@@ -243,6 +254,7 @@
     "one": "Decimeter",
     "other": "Decimeter"
   },
+  "Default": "Standard",
   "Degrees": {
     "one": "Grad",
     "other": "Grader"
@@ -264,6 +276,7 @@
     "other": "Elektronvolt"
   },
   "Email": "E-mail",
+  "Emoji": "Emoji",
   "Emoji & Symbols": "Emoji og symboler",
   "Ems": {
     "one": "Em",
@@ -295,10 +308,12 @@
   "First Three Fourths": "Første tre fjerdedele",
   "First Two Thirds": "Første to tredjedele",
   "First copied": "Først kopieret",
+  "Flags": "Flag",
   "Fluid Ounces": {
     "one": "Flydende unse",
     "other": "Flydende unser"
   },
+  "Food & Drink": "Mad og drikke",
   "Forint": "Forint",
   "Frecency": "Frecency",
   "Gallons": {
@@ -475,6 +490,7 @@
   "Last Two Thirds": "Sidste to tredjedele",
   "Last copied": "Senest kopieret",
   "Left Half": "Venstre halvdel",
+  "Light": "Lys",
   "Light Years": {
     "one": "Lysår",
     "other": "Lysår"
@@ -497,6 +513,9 @@
     "one": "Mebibyte",
     "other": "Mebibyte"
   },
+  "Medium": "Mellem",
+  "Medium-Dark": "Mellemmørk",
+  "Medium-Light": "Mellemlys",
   "Megabits": {
     "one": "Megabit",
     "other": "Megabit"
@@ -619,11 +638,13 @@
   "Move Up in Favorites": "Flyt op i favoritter",
   "Move a favorite": "Flyt en favorit",
   "Move eight rows": "Flyt otte rækker",
+  "Move in the grid": "Flyt i gitteret",
   "Move or lay out the window": "Flyt eller placér vinduet",
   "Move to Workspace %1": "Flyt til arbejdsområde %1",
   "Moved Down": "Flyttet ned",
   "Moved Up": "Flyttet op",
   "Moving": "Navigation",
+  "Name": "Navn",
   "Nanometers": {
     "one": "Nanometer",
     "other": "Nanometer"
@@ -657,6 +678,7 @@
   "Nothing to paste next": "Intet at indsætte som næste",
   "Nothing to restore": "Intet at gendanne",
   "Number": "Tal",
+  "Objects": "Objekter",
   "Octal": "Oktal",
   "Omago isn't ready": "Omago er ikke klar endnu",
   "Omarchy": "Omarchy",
@@ -698,6 +720,7 @@
     "one": "Pebibyte",
     "other": "Pebibyte"
   },
+  "People & Body": "Personer og krop",
   "Percent": "Procent",
   "Percentage": "Procentsats",
   "Personalizing": "Tilpasning",
@@ -715,7 +738,9 @@
   },
   "Philippine Peso": "Filippinsk peso",
   "Pick Color": "Vælg farve",
+  "Pin Emoji": "Fastgør emoji",
   "Pin Entry": "Fastgør post",
+  "Pin or unpin the emoji": "Fastgør eller frigør emojien",
   "Pin or unpin the entry": "Fastgør eller frigør posten",
   "Pinned": "Fastgjort",
   "Pints": {
@@ -760,10 +785,14 @@
   "Ranking reset": "Rangering nulstillet",
   "Reapply Theme": "Anvend tema igen",
   "Reasonable Size": "Passende størrelse",
+  "Recently Used": "Senest brugte",
+  "Recently Used cleared": "Senest brugte er ryddet",
   "Recording is off: history = false under [clipboard] in config.toml.": "Optagelse er slået fra: history = false under [clipboard] i config.toml.",
   "Remove Alias": "Fjern alias",
   "Remove from Favorites": "Fjern fra favoritter",
+  "Remove from Recently Used": "Fjern fra senest brugte",
   "Removed from Favorites": "Fjernet fra favoritter",
+  "Removed from Recently Used": "Fjernet fra senest brugte",
   "Rems": {
     "one": "Rem",
     "other": "Rem"
@@ -788,6 +817,7 @@
   "Search Emoji & Symbols": "Søg emoji og symboler",
   "Search Google": "Søg med Google",
   "Search actions…": "Søg i handlinger…",
+  "Search by name or keyword…": "Søg på navn eller nøgleord…",
   "Search calculations…": "Søg i beregninger…",
   "Search for apps and commands…": "Søg efter apps og kommandoer…",
   "Search themes…": "Søg i temaer…",
@@ -801,9 +831,13 @@
   "Shekel": "Shekel",
   "Show all, apps or commands": "Vis alt, programmer eller kommandoer",
   "Show in File Manager": "Vis i filhåndtering",
+  "Show one category": "Vis kun én kategori",
   "Show one type of entry": "Vis kun én slags poster",
   "Shut Down": "Luk ned",
   "Singapore Dollar": "Singaporeansk dollar",
+  "Skin Tone: %1": "Hudfarve: %1",
+  "Skin tone set": "Hudfarve valgt",
+  "Smileys & Emotion": "Smileys og følelser",
   "Source": "Kilde",
   "South African Rand": "Sydafrikansk rand",
   "Square Centimeters": {
@@ -850,6 +884,7 @@
   "Switch Theme": "Skift tema",
   "Switch Windows": "Skift vindue",
   "Switch to Window": "Skift til vinduet",
+  "Symbols": "Symboler",
   "Tablespoons": {
     "one": "Spiseske",
     "other": "Spiseskeer"
@@ -894,6 +929,7 @@
   "There is no text on the clipboard": "Der er ingen tekst i udklipsholderen",
   "Third Fourth": "Tredje fjerdedel",
   "This entry is no longer in Clipboard History": "Denne post er ikke længere i udklipshistorikken",
+  "This forgets every emoji you have pasted or copied.": "Det glemmer alle emoji, du har indsat eller kopieret.",
   "This overview": "Denne oversigt",
   "This removes every calculation from Calculator History.": "Dette fjerner alle beregninger fra lommeregnerhistorikken.",
   "This removes every unpinned entry from Clipboard History. Pinned entries are kept.": "Det fjerner alle poster i udklipshistorikken, der ikke er fastgjort. Fastgjorte poster bliver.",
@@ -928,6 +964,7 @@
     "one": "Torr",
     "other": "Torr"
   },
+  "Travel & Places": "Rejser og steder",
   "Turkish Lira": "Tyrkisk lira",
   "Turns": {
     "one": "Omdrejning",
@@ -944,7 +981,9 @@
   "Unix Timestamp": "Unix-tidsstempel",
   "Unknown action %1": "Ukendt handling %1",
   "Unknown command %1": "Ukendt kommando %1",
+  "Unknown emoji": "Ukendt emoji",
   "Unknown window command %1": "Ukendt vindueskommando %1",
+  "Unpin Emoji": "Frigør emoji",
   "Unpin Entry": "Frigør post",
   "Unpinned": "Frigjort",
   "Use “%1” with…": "Brug “%1” med…",

@@ -754,6 +754,9 @@ std::optional<RootSearch::Confirmation> RootSearch::confirmationFor(const QStrin
     if (action == "delete-all-entries" && id.startsWith(HistoryPrefix))
         return Confirmation{Text::tr("Delete All Entries?"), Text::tr("This removes every calculation from Calculator History."),
                             Text::tr("Delete All")};
+    if (action == "clear-recent" && id.startsWith(EmojiPrefix))
+        return Confirmation{Text::tr("Clear Recently Used?"), Text::tr("This forgets every emoji you have pasted or copied."),
+                            Text::tr("Clear")};
     if (action == "delete-all-entries" && id.startsWith(ClipboardPrefix))
         return Confirmation{Text::tr("Delete All Entries?"),
                             Text::tr("This removes every unpinned entry from Clipboard History. Pinned entries are kept."),
@@ -950,4 +953,77 @@ QList<RootSearch::Action> RootSearch::clipboardActions(const ClipboardHistory::E
     list << action("delete-entry", Text::tr("Delete Entry"), "Ctrl D", "delete", QStringLiteral(u"\uf1f8"));
     list << action("delete-all-entries", Text::tr("Delete All Entries"), "Ctrl Shift D", "delete", QStringLiteral(u"\uf1f8"));
     return list;
+}
+
+const QString RootSearch::EmojiPrefix = QStringLiteral("emoji:");
+
+RootSearch::Candidate RootSearch::emojiCandidate(const Emoji::Item &item, const Emoji::State &state) {
+    Candidate c;
+    c.id = EmojiPrefix + item.symbol;
+    c.type = "command";
+    c.kind = "emoji";
+    c.title = item.title;
+    c.subtitle = Emoji::groupTitle(item.group);
+    c.glyph = item.toneable ? Emoji::applyTone(item.symbol, state.tone) : item.symbol;
+    c.copy = c.glyph;
+    c.checked = state.pinned.contains(item.symbol);
+    return c;
+}
+
+QList<RootSearch::Section> RootSearch::emojiSections(const Emoji::Data &data, const QString &query,
+                                                     const Emoji::State &state) {
+    QList<Section> out;
+    for (const Emoji::Section &section : Emoji::sections(data, query, state)) {
+        Section s;
+        s.id = "emoji-" + section.id;
+        s.title = section.id == "pinned"   ? Text::tr("Pinned")
+                  : section.id == "recent" ? Text::tr("Recently Used")
+                  : section.id == "results" ? Text::tr("Results")
+                                            : Emoji::groupTitle(section.title);
+        for (const Emoji::Item *item : section.items)
+            s.rows << emojiCandidate(*item, state);
+        out << s;
+    }
+    return out;
+}
+
+QList<RootSearch::Action> RootSearch::emojiActions(const Emoji::Item &item, const Emoji::State &state,
+                                                   const QString &appName) {
+    const bool pinned = state.pinned.contains(item.symbol);
+    QList<Action> list;
+    list << action("paste", appName.isEmpty() ? Text::tr("Paste to Active App") : Text::tr("Paste to %1").arg(appName), "↵",
+                   "primary", QStringLiteral(u"\uf0ea"));
+    list << action("copy", Text::tr("Copy to Clipboard"), "Ctrl ↵", "primary", QStringLiteral(u"\uf0c5"));
+    list << action("copy-name", Text::tr("Copy Name"), "Ctrl Shift C", "copy", QStringLiteral(u"\uf0c5"));
+    list << action(pinned ? "unpin" : "pin", pinned ? Text::tr("Unpin Emoji") : Text::tr("Pin Emoji"), "Ctrl Shift P", "pin",
+                   QStringLiteral(u"\uf08d"));
+    list << action("remove-recent", Text::tr("Remove from Recently Used"), "Ctrl D", "delete", QStringLiteral(u"\uf1f8"));
+    list << action("clear-recent", Text::tr("Clear Recently Used"), "Ctrl Shift D", "delete", QStringLiteral(u"\uf1f8"));
+    // The tones change every emoji that takes one, so they are offered on
+    // each, the one in use marked.
+    for (const Emoji::Tone &tone : Emoji::tones())
+        list << action("tone:" + tone.id,
+                       Text::tr("Skin Tone: %1").arg(QCoreApplication::translate("Emoji", tone.title)), "", "tone",
+                       tone.id == state.tone ? QStringLiteral("✓") : QString());
+    return list;
+}
+
+QList<QPair<QString, QString>> RootSearch::emojiAbout(const Emoji::Item &item, const QString &tone) {
+    const QString symbol = item.toneable ? Emoji::applyTone(item.symbol, tone) : item.symbol;
+    QStringList points;
+    for (const QString &point : Emoji::codePoints(symbol))
+        points << "U+" + QString::number(point.toUcs4().value(0), 16).toUpper();
+    QList<QPair<QString, QString>> rows;
+    rows << qMakePair(Text::tr("Emoji"), symbol) << qMakePair(Text::tr("Name"), item.title)
+         << qMakePair(Text::tr("Category"), Emoji::groupTitle(item.group))
+         << qMakePair(Text::tr("Code Points"), points.join(' '));
+    // Omarchy's keywords often repeat the name; those words say nothing new.
+    QStringList words;
+    const QStringList name = item.name.split(' ', Qt::SkipEmptyParts);
+    for (const QString &word : Emoji::keywords(item))
+        if (!name.contains(word) && !words.contains(word))
+            words << word;
+    if (!words.isEmpty())
+        rows << qMakePair(Text::tr("Keywords"), words.join(", "));
+    return rows;
 }

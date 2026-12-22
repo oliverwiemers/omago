@@ -14,6 +14,7 @@
 #include "apps.h"
 #include "backend.h"
 #include "clipboardstore.h"
+#include "emojistore.h"
 #include "exchangerates.h"
 #include "fakehyprland.h"
 #include "hyprland.h"
@@ -56,6 +57,7 @@ struct Desk {
     std::unique_ptr<WindowManager> windows;
     std::unique_ptr<ThemeSource> themes;
     std::unique_ptr<ClipboardStore> clipboard;
+    std::unique_ptr<EmojiStore> emoji;
     std::unique_ptr<Backend> backend;
     // Until a test lets go, the keyboard stays with Omago.
     QList<std::function<void()>> released;
@@ -92,9 +94,10 @@ struct Desk {
         platform.answers["omarchy-theme-switcher"] = {0, "/p/nord.png\t/p/nord.png\n/p/gruvbox.png\t/p/gruvbox.png\n", {}};
         themes = std::make_unique<ThemeSource>(&platform, dir.path() + "/theme.name");
         clipboard = std::make_unique<ClipboardStore>(paths.data);
+        emoji = std::make_unique<EmojiStore>(paths.data, Support::emojiKeywords(dir.path()));
         backend = std::make_unique<Backend>(Backend::Sources{apps.get(), menuSource.get(), commands.get(), frecency.get(),
                                                              calculator.get(), rates.get(), windows.get(), themes.get(),
-                                                             clipboard.get()},
+                                                             clipboard.get(), emoji.get()},
                                             &platform, hyprland.get(), dir.path() + "/runtime");
         backend->setKeyboardRelease([this](std::function<void()> then) {
             if (holdKeyboard)
@@ -479,6 +482,55 @@ private slots:
         desk.backend->recordClipboard(copied("off"));
         QTest::qWait(50);
         QCOMPARE(desk.clipboard->entries().size(), 1);
+    }
+
+    void emojiAndSymbolsPastesTheEmojiInTheToneInUseAndLearnsIt() {
+        Desk desk;
+        desk.fake->answers["activewindow"] = "{\"class\":\"foot\"}";
+        const Outcome opened = desk.backend->perform("builtin:emoji-picker", "open", QString());
+        QVERIFY(opened.push);
+        QCOMPARE(opened.push->kind, QString("emoji"));
+        auto sections = desk.backend->sections(*opened.push, QString(), "all");
+        QCOMPARE(sectionIds(sections).value(0), QString("emoji-group-0"));
+        QCOMPARE(sections.size(), 9);
+        QCOMPARE(desk.backend->emojiGroups().size(), 9);
+        QCOMPARE(sectionIds(desk.backend->sections(*opened.push, QString(), "Flags")), QStringList{"emoji-group-0"});
+
+        // The tone is offered on every emoji and changes the ones that take it.
+        const QString wave = QString::fromUtf8("emoji:👋");
+        QCOMPARE(desk.backend->candidate(wave)->subtitle, QString("People & Body"));
+        const Outcome toned = desk.backend->perform(wave, "tone:medium", QString());
+        QCOMPARE(toned.toast->title, QString("Skin tone set"));
+        QCOMPARE(desk.emoji->tone(), QString("medium"));
+        QCOMPARE(desk.backend->sections(*opened.push, "waving hand", "all").value(0).rows.value(0).glyph,
+                 QString::fromUtf8("👋🏽"));
+
+        // ↵ pastes it through wl-copy's input and the terminal's keys, and
+        // it comes back under Recently Used.
+        desk.backend->refresh();
+        QTRY_COMPARE(desk.backend->actions(wave).value(0).title, QString("Paste to foot"));
+        QVERIFY(desk.backend->perform(wave, "open", "wave").close);
+        QCOMPARE(runsOf(desk.platform, "wl-copy"), QStringList{QString::fromUtf8("|👋🏽")});
+        QTRY_COMPARE(desk.platform.lastStarted().arguments.join(' '), QString("-M ctrl -M shift -k v -m shift -m ctrl"));
+        sections = desk.backend->sections(*opened.push, QString(), "all");
+        QCOMPARE(sectionIds(sections).value(0), QString("emoji-recent"));
+        QCOMPARE(sections[0].rows.value(0).id, wave);
+        QCOMPARE(desk.emoji->items().value(QString::fromUtf8("👋")).searchTerms.value(0).term, QString("wave"));
+
+        // The name, a pin, and forgetting it again.
+        QCOMPARE(desk.backend->perform(wave, "copy-name", QString()).hud, QString("Copied to Clipboard"));
+        QCOMPARE(runsOf(desk.platform, "wl-copy").value(1), QString("|Waving Hand"));
+        QCOMPARE(desk.backend->perform(wave, "pin", QString()).toast->title, QString("Pinned"));
+        QCOMPARE(sectionIds(desk.backend->sections(*opened.push, QString(), "all")).mid(0, 2),
+                 QStringList({"emoji-pinned", "emoji-group-0"}));
+        QCOMPARE(desk.backend->actions(wave).value(3).id, QString("unpin"));
+        QVERIFY(desk.backend->perform(wave, "clear-recent", QString()).confirm);
+        QVERIFY(!desk.emoji->items().isEmpty());
+        QCOMPARE(desk.backend->perform(wave, "clear-recent", QString(), {}, true).toast->title,
+                 QString("Recently Used cleared"));
+        QVERIFY(desk.emoji->items().isEmpty());
+        QCOMPARE(desk.backend->about(wave).value(3), qMakePair(QString("Code Points"), QString("U+1F44B U+1F3FD")));
+        QVERIFY(!desk.backend->perform(QString::fromUtf8("emoji:no such"), "open", QString()).close);
     }
 
     void clipboardHistoryListsEntriesAndPastesThem() {

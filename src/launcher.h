@@ -38,6 +38,11 @@ struct Row {
     QString answerCaption = {};
     QString swatch = {}; // a colour answer's
     QString image = {};  // a theme's preview, shown beside the list
+    // A line of Emoji & Symbols' grid: its cells' ids, what they show and
+    // their names.
+    QStringList cells = {};
+    QStringList cellGlyphs = {};
+    QStringList cellTitles = {};
 
     static Row section(const QString &name, const QString &title = QString());
 };
@@ -63,6 +68,7 @@ public:
         QuestionCaptionRole,
         AnswerCaptionRole,
         SwatchRole,
+        CellsRole,
     };
 
     explicit RowsModel(QObject *parent = nullptr) : QAbstractListModel(parent) {}
@@ -91,6 +97,11 @@ class Launcher : public QObject {
     Q_PROPERTY(RowsModel *rows READ rows CONSTANT)
     Q_PROPERTY(int selected READ selected NOTIFY selectedChanged)
     Q_PROPERTY(QString primaryAction READ primaryAction NOTIFY selectedChanged)
+    // A grid (Emoji & Symbols) selects a cell of the selected line; its
+    // name is shown in the footer.
+    Q_PROPERTY(bool grid READ grid NOTIFY viewChanged)
+    Q_PROPERTY(int selectedColumn READ selectedColumn NOTIFY selectedChanged)
+    Q_PROPERTY(QString selectedTitle READ selectedTitle NOTIFY selectedChanged)
     Q_PROPERTY(double zoom READ zoom NOTIFY zoomChanged)
     Q_PROPERTY(bool compact READ compact NOTIFY compactChanged)
     Q_PROPERTY(QString problem READ problem NOTIFY problemChanged)
@@ -108,7 +119,7 @@ class Launcher : public QObject {
     // image (a URL) or colour, and the information rows ({label, value}).
     Q_PROPERTY(QVariantMap detail READ detail NOTIFY detailChanged)
     // The filter (Ctrl+P): the root's all, applications or commands;
-    // Clipboard History's types.
+    // Clipboard History's types; Emoji & Symbols' categories.
     Q_PROPERTY(QString filter READ filter NOTIFY filterChanged)
     Q_PROPERTY(QString filterTitle READ filterTitle NOTIFY filterChanged)
     // A panel over the list: actions, about, toast (the toast's actions) or none.
@@ -150,6 +161,9 @@ public:
     int selected() const { return m_selected; }
     QString selectedId() const;
     QString primaryAction() const;
+    bool grid() const { return current().view.kind == "emoji"; }
+    int selectedColumn() const;
+    QString selectedTitle() const;
     double zoom() const;
     bool compact() const { return m_compact; }
     QString problem() const { return m_problems.value(0); }
@@ -204,6 +218,10 @@ public:
     // Ctrl+↑ / Ctrl+↓: the first row of the section before or after.
     Q_INVOKABLE void jumpSection(int direction);
     Q_INVOKABLE void select(int row);
+    // A grid: ← and → move a cell, onto the next line at either end; a
+    // pointer picks one.
+    Q_INVOKABLE void moveColumn(int delta);
+    Q_INVOKABLE void selectCell(int row, int column);
     // ↵: the selected row's first action, or what a panel or question offers.
     Q_INVOKABLE void activate();
     // Ctrl+↵ and Ctrl+Shift+↵: the second and third action.
@@ -286,6 +304,8 @@ private:
     Row rowFor(const RootSearch::Candidate &candidate) const;
     int firstSelectable() const;
     void setSelected(int row);
+    // The first row, and a grid's first cell.
+    void selectFirst();
     void selectPending();
     void setQueryInternally(const QString &query);
     void perform(const QString &id, const QString &action);
@@ -306,6 +326,7 @@ private:
     QString m_query;
     RowsModel m_rows;
     int m_selected = -1;
+    int m_column = 0; // in a grid line
     Config m_config;
     QStringList m_problems;
     QList<Frame> m_stack;

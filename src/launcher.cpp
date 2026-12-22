@@ -6,6 +6,7 @@
 #include <cmath>
 
 #include "clipboardhistory.h"
+#include "emoji.h"
 #include "jsonstore.h"
 #include "surface.h"
 
@@ -36,7 +37,8 @@ bool same(const Row &a, const Row &b) {
            && a.type == b.type && a.action == b.action && a.glyph == b.glyph && a.glyphFont == b.glyphFont
            && a.accessory == b.accessory && a.checked == b.checked && a.disabled == b.disabled
            && a.calculator == b.calculator && a.questionCaption == b.questionCaption
-           && a.answerCaption == b.answerCaption && a.swatch == b.swatch && a.image == b.image;
+           && a.answerCaption == b.answerCaption && a.swatch == b.swatch && a.image == b.image && a.cells == b.cells
+           && a.cellGlyphs == b.cellGlyphs && a.cellTitles == b.cellTitles;
 }
 
 const QString InputRow = QStringLiteral("input:submit");
@@ -59,6 +61,7 @@ QVariant RowsModel::data(const QModelIndex &index, int role) const {
     case KindRole:
         return row.kind == Row::Section ? QStringLiteral("section")
                : row.calculator         ? QStringLiteral("calculator")
+               : !row.cells.isEmpty()   ? QStringLiteral("grid")
                                         : QStringLiteral("item");
     case IdRole:
         return row.id;
@@ -86,6 +89,8 @@ QVariant RowsModel::data(const QModelIndex &index, int role) const {
         return row.answerCaption;
     case SwatchRole:
         return row.swatch;
+    case CellsRole:
+        return row.cellGlyphs;
     default:
         return {};
     }
@@ -96,7 +101,8 @@ QHash<int, QByteArray> RowsModel::roleNames() const {
             {SubtitleRole, "subtitle"},   {IconRole, "icon"},       {TypeRole, "typeLabel"},
             {GlyphRole, "glyph"},         {GlyphFontRole, "glyphFont"}, {AccessoryRole, "accessory"},
             {CheckedRole, "checked"},     {DisabledRole, "disabled"}, {QuestionCaptionRole, "questionCaption"},
-            {AnswerCaptionRole, "answerCaption"}, {SwatchRole, "swatch"}};
+            {AnswerCaptionRole, "answerCaption"}, {SwatchRole, "swatch"},
+            {CellsRole, "cells"}};
 }
 
 void RowsModel::setRows(const QList<Row> &rows) {
@@ -188,7 +194,7 @@ void Launcher::setQuery(const QString &query) {
     refresh();
     // A new query starts at the top.
     if (!m_settingQuery || current().view.kind != "input")
-        setSelected(firstSelectable());
+        selectFirst();
     updateCompact();
 }
 
@@ -204,7 +210,23 @@ void Launcher::setQueryInternally(const QString &query) {
 QString Launcher::selectedId() const {
     if (m_selected < 0 || m_selected >= m_rows.rows().size())
         return {};
-    return m_rows.rows().at(m_selected).id;
+    const Row &row = m_rows.rows().at(m_selected);
+    // A grid line stands for its selected cell.
+    return row.cells.isEmpty() ? row.id : row.cells.value(selectedColumn());
+}
+
+int Launcher::selectedColumn() const {
+    if (m_selected < 0 || m_selected >= m_rows.rows().size())
+        return 0;
+    const QStringList &cells = m_rows.rows().at(m_selected).cells;
+    return cells.isEmpty() ? 0 : std::clamp(m_column, 0, int(cells.size()) - 1);
+}
+
+QString Launcher::selectedTitle() const {
+    if (m_selected < 0 || m_selected >= m_rows.rows().size())
+        return {};
+    const Row &row = m_rows.rows().at(m_selected);
+    return row.cells.isEmpty() ? row.title : row.cellTitles.value(selectedColumn());
 }
 
 QString Launcher::primaryAction() const {
@@ -212,7 +234,7 @@ QString Launcher::primaryAction() const {
         return {};
     const Row &row = m_rows.rows().at(m_selected);
     if (m_backend && row.id != InputRow) {
-        const QList<RootSearch::Action> actions = m_backend->actions(row.id, m_query);
+        const QList<RootSearch::Action> actions = m_backend->actions(selectedId(), m_query);
         return actions.isEmpty() ? QString() : actions.first().title;
     }
     return actionTitle(row.action);
@@ -234,6 +256,8 @@ QString Launcher::placeholder() const {
         return tr("Search themes…");
     if (view.kind == "clipboard")
         return tr("Type to filter entries…");
+    if (view.kind == "emoji")
+        return tr("Search by name or keyword…");
     return tr("Search for apps and commands…");
 }
 
@@ -268,8 +292,13 @@ QVariantMap Launcher::detail() const {
 }
 
 QString Launcher::filterTitle() const {
-    if (depth() > 0)
-        return current().view.kind == "clipboard" ? ClipboardHistory::filterTitle(current().filter) : QString();
+    if (depth() > 0) {
+        if (current().view.kind == "clipboard")
+            return ClipboardHistory::filterTitle(current().filter);
+        if (current().view.kind == "emoji")
+            return current().filter == "all" ? tr("All Categories") : Emoji::groupTitle(current().filter);
+        return QString();
+    }
     if (m_filter == "applications")
         return tr("Applications");
     if (m_filter == "commands")
@@ -336,12 +365,28 @@ void Launcher::setRows(const QList<Row> &rows) {
 
 void Launcher::setRowsKeepingSelection(const QList<Row> &rows) {
     const QString id = selectedId();
+    const int before = m_selected;
     m_rows.setRows(rows);
     int keep = -1;
-    for (int i = 0; i < rows.size() && !id.isEmpty(); ++i)
-        if (rows[i].kind == Row::Item && rows[i].id == id)
+    int column = 0;
+    for (int i = 0; i < rows.size() && !id.isEmpty(); ++i) {
+        if (rows[i].kind != Row::Item)
+            continue;
+        if (rows[i].cells.isEmpty()) {
+            if (rows[i].id == id)
+                keep = i;
+            continue;
+        }
+        // An emoji can be in Pinned and in its group: it stays on the line
+        // it was selected on if it is still there, else the first.
+        const int at = int(rows[i].cells.indexOf(id));
+        if (at >= 0 && (keep < 0 || i == before)) {
             keep = i;
+            column = at;
+        }
+    }
     m_selected = keep >= 0 ? keep : firstSelectable();
+    m_column = column;
     emit selectedChanged();
 }
 
@@ -409,8 +454,22 @@ void Launcher::refresh() {
         for (const RootSearch::Section &section : m_backend->sections(view, m_query, filter())) {
             if (!section.title.isEmpty())
                 rows << Row::section(section.id, section.title);
-            for (const RootSearch::Candidate &candidate : section.rows)
-                rows << rowFor(candidate);
+            if (!grid()) {
+                for (const RootSearch::Candidate &candidate : section.rows)
+                    rows << rowFor(candidate);
+                continue;
+            }
+            // A grid's sections in lines of cells.
+            for (int i = 0; i < section.rows.size(); i += Emoji::Columns) {
+                Row line;
+                line.id = QStringLiteral("line:%1:%2").arg(section.id).arg(i / Emoji::Columns);
+                for (int j = i; j < std::min(int(section.rows.size()), i + Emoji::Columns); ++j) {
+                    line.cells << section.rows[j].id;
+                    line.cellGlyphs << section.rows[j].glyph;
+                    line.cellTitles << section.rows[j].title;
+                }
+                rows << line;
+            }
         }
     }
     setRowsKeepingSelection(rows);
@@ -596,6 +655,33 @@ void Launcher::select(int row) {
         m_stack.last().pendingSelect.clear();
         setSelected(row);
     }
+}
+
+void Launcher::moveColumn(int delta) {
+    if (!grid() || !m_panel.isEmpty() || m_alert || delta == 0 || m_selected < 0 || m_selected >= m_rows.rows().size())
+        return;
+    const QList<Row> &rows = m_rows.rows();
+    const int column = selectedColumn() + delta;
+    if (column >= 0 && column < rows[m_selected].cells.size()) {
+        selectCell(m_selected, column);
+        return;
+    }
+    // Past either end, onto the neighbouring line.
+    for (int row = m_selected + (delta > 0 ? 1 : -1); row >= 0 && row < rows.size(); row += delta > 0 ? 1 : -1) {
+        if (rows[row].kind == Row::Item && !rows[row].cells.isEmpty()) {
+            selectCell(row, delta > 0 ? 0 : int(rows[row].cells.size()) - 1);
+            return;
+        }
+    }
+}
+
+void Launcher::selectCell(int row, int column) {
+    if (row < 0 || row >= m_rows.rows().size() || m_rows.rows().at(row).cells.isEmpty())
+        return;
+    m_stack.last().pendingSelect.clear();
+    m_column = std::clamp(column, 0, int(m_rows.rows().at(row).cells.size()) - 1);
+    m_selected = row;
+    emit selectedChanged();
 }
 
 void Launcher::activate() {
@@ -840,7 +926,7 @@ void Launcher::push(const View &view) {
     // Opens on the row asked for when it is listed already; later otherwise.
     refresh();
     if (view.select.isEmpty() || selectedId() != view.select)
-        setSelected(firstSelectable());
+        selectFirst();
     updateCompact();
     emit querySelected();
 }
@@ -873,7 +959,7 @@ void Launcher::popToRoot() {
     if (changedView)
         emit viewChanged();
     refresh();
-    setSelected(firstSelectable());
+    selectFirst();
     updateCompact();
 }
 
@@ -919,13 +1005,14 @@ void Launcher::clearToast() {
 void Launcher::cycleFilter() {
     if (!m_panel.isEmpty() || m_alert)
         return;
-    if (current().view.kind == "clipboard") {
-        const QStringList filters = ClipboardHistory::filters();
+    if (current().view.kind == "clipboard" || grid()) {
+        const QStringList filters = grid() && m_backend ? QStringList{"all"} + m_backend->emojiGroups()
+                                                        : ClipboardHistory::filters();
         Frame &frame = m_stack.last();
         frame.filter = filters.value((filters.indexOf(frame.filter) + 1) % filters.size());
         emit filterChanged();
         refresh();
-        setSelected(firstSelectable());
+        selectFirst();
         return;
     }
     if (!m_config.rootFilter || depth() > 0)
@@ -935,7 +1022,7 @@ void Launcher::cycleFilter() {
                                             : QStringLiteral("all");
     emit filterChanged();
     refresh();
-    setSelected(firstSelectable());
+    selectFirst();
 }
 
 void Launcher::toggleHelp() {
@@ -1019,10 +1106,23 @@ int Launcher::firstSelectable() const {
 }
 
 void Launcher::setSelected(int row) {
-    if (row == m_selected)
+    // A grid keeps the column, as far as the new line reaches.
+    const int column = row >= 0 && row < m_rows.rows().size() && !m_rows.rows().at(row).cells.isEmpty()
+                           ? std::clamp(m_column, 0, int(m_rows.rows().at(row).cells.size()) - 1)
+                           : m_column;
+    if (row == m_selected && column == m_column)
         return;
     m_selected = row;
+    m_column = column;
     emit selectedChanged();
+}
+
+void Launcher::selectFirst() {
+    m_column = 0;
+    m_selected = -1;
+    setSelected(firstSelectable());
+    if (m_selected < 0)
+        emit selectedChanged();
 }
 
 void Launcher::updateCompact() {

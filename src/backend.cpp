@@ -18,6 +18,7 @@
 
 #include "apps.h"
 #include "clipboardstore.h"
+#include "emojistore.h"
 #include "exchangerates.h"
 #include "hyprland.h"
 #include "omarchymenu.h"
@@ -92,6 +93,8 @@ Backend::Backend(const Sources &sources, Platform *platform, Hyprland *hyprland,
     }
     if (m_sources.clipboard)
         connect(m_sources.clipboard, &ClipboardStore::changed, this, &Backend::changed);
+    if (m_sources.emoji)
+        connect(m_sources.emoji, &EmojiStore::changed, this, &Backend::changed);
     m_sequenceTimer.setSingleShot(true);
     m_sequenceTimer.setInterval(PasteSequenceMs);
     connect(&m_sequenceTimer, &QTimer::timeout, this, [this] {
@@ -235,6 +238,17 @@ QList<RootSearch::Section> Backend::sections(const View &view, const QString &qu
     if (view.kind == "clipboard")
         return m_sources.clipboard ? RootSearch::clipboardSections(m_sources.clipboard->entries(), query, filter, ctx.nowMs)
                                    : QList<RootSearch::Section>();
+    if (view.kind == "emoji") {
+        if (!m_sources.emoji)
+            return {};
+        Emoji::State state = m_sources.emoji->state(ctx.nowMs, filter);
+        QHash<QString, Flea::Hit> found;
+        if (RootSearch::Index::usable(query)) {
+            found = m_sources.emoji->hits(query);
+            state.hits = &found;
+        }
+        return RootSearch::emojiSections(m_sources.emoji->data(), query, state);
+    }
     if (view.kind != "root")
         return {};
     QHash<QString, Flea::Hit> hits;
@@ -273,6 +287,10 @@ std::optional<RootSearch::Candidate> Backend::candidate(const QString &id, const
                                                : std::nullopt;
         return entry ? std::optional(RootSearch::clipboardCandidate(*entry, m_clock())) : std::nullopt;
     }
+    if (id.startsWith(RootSearch::EmojiPrefix)) {
+        const Emoji::Item *item = m_sources.emoji ? m_sources.emoji->item(id.mid(RootSearch::EmojiPrefix.size())) : nullptr;
+        return item ? std::optional(RootSearch::emojiCandidate(*item, m_sources.emoji->state(m_clock()))) : std::nullopt;
+    }
     if (id.startsWith("fallback:")) {
         for (const RootSearch::Candidate &fallback : RootSearch::fallbacks(query.trimmed()))
             if (fallback.id == id)
@@ -292,13 +310,25 @@ QList<RootSearch::Action> Backend::actions(const QString &id, const QString &que
         return entry ? RootSearch::clipboardActions(*entry, RootSearch::appName(appEntries(), m_activeClass))
                      : QList<RootSearch::Action>();
     }
+    if (id.startsWith(RootSearch::EmojiPrefix)) {
+        const Emoji::Item *item = m_sources.emoji ? m_sources.emoji->item(id.mid(RootSearch::EmojiPrefix.size())) : nullptr;
+        return item ? RootSearch::emojiActions(*item, m_sources.emoji->state(m_clock()),
+                                               RootSearch::appName(appEntries(), m_activeClass))
+                    : QList<RootSearch::Action>();
+    }
     const auto c = candidate(id, query);
     return c ? RootSearch::actionsFor(*c) : QList<RootSearch::Action>();
 }
 
+QStringList Backend::emojiGroups() const { return m_sources.emoji ? m_sources.emoji->data().groups : QStringList(); }
+
 QList<QPair<QString, QString>> Backend::about(const QString &id, const QString &query) const {
     if (const auto detail = clipboardDetail(id))
         return detail->info;
+    if (id.startsWith(RootSearch::EmojiPrefix)) {
+        const Emoji::Item *item = m_sources.emoji ? m_sources.emoji->item(id.mid(RootSearch::EmojiPrefix.size())) : nullptr;
+        return item ? RootSearch::emojiAbout(*item, m_sources.emoji->tone()) : QList<QPair<QString, QString>>();
+    }
     const auto c = candidate(id, query);
     return c ? RootSearch::aboutFor(*c, m_clock()) : QList<QPair<QString, QString>>();
 }
@@ -355,6 +385,8 @@ Outcome Backend::perform(const QString &id, const QString &action, const QString
         return windowAction(c, action);
     if (c.kind == "clipboard")
         return clipboardAction(c, action);
+    if (c.kind == "emoji")
+        return emojiAction(c, action, query);
     if (c.kind == "theme") {
         if (action != "open")
             return failure(tr("Unknown action %1").arg(action));
@@ -898,6 +930,53 @@ bool Backend::writeEntry(const ClipboardHistory::Entry &entry, bool paste, bool 
     }
     copyData(data, mime, paste);
     return true;
+}
+
+Outcome Backend::emojiAction(const RootSearch::Candidate &c, const QString &action, const QString &query) {
+    EmojiStore *store = m_sources.emoji;
+    const QString symbol = c.id.mid(RootSearch::EmojiPrefix.size());
+    if (!store || !store->item(symbol))
+        return failure(tr("Unknown emoji"));
+    Outcome done;
+    done.close = true;
+    auto toast = [](const QString &title) {
+        Outcome outcome;
+        outcome.toast = Toast{false, title, {}, {}};
+        return outcome;
+    };
+    if (action == "open" || action == "paste" || action == "copy") {
+        // `copy` is the emoji with the skin tone in use.
+        store->recordVisit(symbol, query, m_clock());
+        if (action == "copy") {
+            copy(c.copy);
+            done.hud = tr("Copied to Clipboard");
+        } else {
+            paste(c.copy);
+        }
+        return done;
+    }
+    if (action == "copy-name") {
+        copy(c.title);
+        done.hud = tr("Copied to Clipboard");
+        return done;
+    }
+    if (action == "pin" || action == "unpin") {
+        store->setPinned(symbol, action == "pin");
+        return toast(action == "pin" ? tr("Pinned") : tr("Unpinned"));
+    }
+    if (action == "remove-recent") {
+        store->removeRecent(symbol);
+        return toast(tr("Removed from Recently Used"));
+    }
+    if (action == "clear-recent") {
+        store->clearRecent();
+        return toast(tr("Recently Used cleared"));
+    }
+    if (action.startsWith("tone:") && Emoji::isTone(action.mid(5))) {
+        store->setTone(action.mid(5));
+        return toast(tr("Skin tone set"));
+    }
+    return failure(tr("Unknown action %1").arg(action));
 }
 
 Outcome Backend::clipboardAction(const RootSearch::Candidate &c, const QString &action) {

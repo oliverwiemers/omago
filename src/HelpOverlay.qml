@@ -73,6 +73,16 @@ Rectangle {
             ]
         },
         {
+            title: qsTr("Emoji & Symbols"),
+            keys: [
+                ["← →", qsTr("Move in the grid")],
+                ["Ctrl P", qsTr("Show one category")],
+                ["Ctrl Shift C", qsTr("Copy the name")],
+                ["Ctrl Shift P", qsTr("Pin or unpin the emoji")],
+                ["Ctrl D", qsTr("Remove from Recently Used")]
+            ]
+        },
+        {
             title: qsTr("Switch Windows"),
             keys: [
                 ["Ctrl W", qsTr("Close the window in Switch Windows")],

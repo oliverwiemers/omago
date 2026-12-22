@@ -1,7 +1,7 @@
 import QtQuick
 
 // One line of the list: a section heading, an icon with a title, a subtitle
-// and what it is, or the calculator's card. Text from outside (names,
+// and what it is, the calculator's card, or a line of Emoji & Symbols' grid. Text from outside (names,
 // titles) is always plain text.
 Item {
     id: row
@@ -21,19 +21,70 @@ Item {
     required property string questionCaption
     required property string answerCaption
     required property string swatch
+    required property var cells
 
     property bool selected: false
+    // A grid line's selected cell, or -1.
+    property int selectedColumn: -1
     property real unit: 1
 
     signal hovered(int index)
     signal clicked(int index)
+    signal cellHovered(int index, int column)
+    signal cellClicked(int index, int column)
 
     readonly property bool isSection: row.kind === "section"
     readonly property bool isCalculator: row.kind === "calculator"
+    readonly property bool isGrid: row.kind === "grid"
     function px(v) { return Math.round(v * row.unit) }
 
+    // Emoji::Columns cells to a line, placed from the side the language
+    // starts on.
+    readonly property int columns: 8
+    readonly property real cellWidth: row.width / row.columns
+    readonly property bool rightToLeft: Qt.application.layoutDirection === Qt.RightToLeft
+    function cellX(column) { return (row.rightToLeft ? row.columns - 1 - column : column) * row.cellWidth }
+    function columnAt(x) {
+        const column = Math.floor(x / row.cellWidth)
+        return Math.max(0, Math.min((row.cells || []).length - 1, row.rightToLeft ? row.columns - 1 - column : column))
+    }
+
     width: ListView.view ? ListView.view.width : 0
-    height: row.isSection ? row.px(30) : row.isCalculator ? row.px(118) : row.px(42)
+    height: row.isSection ? row.px(30) : row.isCalculator ? row.px(118)
+          : row.isGrid ? Math.round(row.cellWidth * 0.86) : row.px(42)
+
+    // A tile per emoji, the selected one filled and outlined.
+    Repeater {
+        model: row.isGrid ? row.cells : []
+        delegate: Rectangle {
+            id: cell
+            required property string modelData
+            required property int index
+            readonly property bool current: row.selected && cell.index === row.selectedColumn
+            objectName: cell.current ? "selectedCell" : ""
+            x: row.cellX(cell.index) + row.px(3)
+            y: row.px(3)
+            width: row.cellWidth - row.px(6)
+            height: row.height - row.px(6)
+            radius: theme.radius
+            color: cell.current ? Qt.alpha(theme.foreground, 0.12) : Qt.alpha(theme.foreground, 0.04)
+            border.width: cell.current ? Math.max(1, row.px(2)) : 0
+            border.color: theme.accent
+            Text {
+                anchors.centerIn: parent
+                textFormat: Text.PlainText
+                text: cell.modelData
+                font.pixelSize: Math.round(cell.height * 0.5)
+            }
+        }
+    }
+    MouseArea {
+        visible: row.isGrid
+        anchors.fill: parent
+        hoverEnabled: true
+        onPositionChanged: (mouse) => row.cellHovered(row.index, row.columnAt(mouse.x))
+        onClicked: (mouse) => row.cellClicked(row.index, row.columnAt(mouse.x))
+    }
 
     Text {
         visible: row.isSection
@@ -175,7 +226,7 @@ Item {
     }
 
     Rectangle {
-        visible: !row.isSection && !row.isCalculator
+        visible: !row.isSection && !row.isCalculator && !row.isGrid
         anchors.fill: parent
         radius: theme.radius
         color: row.selected ? Qt.alpha(theme.foreground, 0.08) : "transparent"

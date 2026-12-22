@@ -13,6 +13,7 @@
 #include "apps.h"
 #include "backend.h"
 #include "clipboardstore.h"
+#include "emojistore.h"
 #include "demo.h"
 #include "exchangerates.h"
 #include "fakehyprland.h"
@@ -90,6 +91,7 @@ struct Fixture {
     std::unique_ptr<WindowManager> windows;
     std::unique_ptr<ThemeSource> themes;
     std::unique_ptr<ClipboardStore> clipboard;
+    std::unique_ptr<EmojiStore> emoji;
     std::unique_ptr<Backend> backend;
     std::unique_ptr<JsonStore> state;
     Launcher launcher;
@@ -131,9 +133,10 @@ struct Fixture {
         windows = std::make_unique<WindowManager>(hyprland, files.workspaces);
         themes = std::make_unique<ThemeSource>(&platform, files.themeName);
         clipboard = std::make_unique<ClipboardStore>(paths.data);
+        emoji = std::make_unique<EmojiStore>(paths.data, Support::emojiKeywords(dir.path()));
         backend = std::make_unique<Backend>(Backend::Sources{apps.get(), menu.get(), commands.get(), frecency.get(),
                                                              calculator.get(), rates.get(), windows.get(), themes.get(),
-                                                             clipboard.get()},
+                                                             clipboard.get(), emoji.get()},
                                             &platform, hyprland, dir.path() + "/runtime");
         backend->rebuild();
         launcher.setBackend(backend.get());
@@ -830,6 +833,64 @@ private slots:
         QTest::keyClick(f.window, Qt::Key_Escape);
         QCOMPARE(f.launcher.viewKind(), QString("root"));
         QCOMPARE(f.launcher.filter(), QString("all"));
+        QVERIFY2(f.warnings.isEmpty(), qPrintable(f.warnings.join('\n')));
+    }
+
+    void emojiAndSymbolsIsAGridMovedWithTheArrowKeys() {
+        Fixture f;
+        QVERIFY(f.open());
+        type(f.window, "emoji");
+        QCOMPARE(f.launcher.selectedId(), QString("builtin:emoji-picker"));
+        QTest::keyClick(f.window, Qt::Key_Return);
+        QCOMPARE(f.launcher.viewKind(), QString("emoji"));
+        QVERIFY(f.launcher.grid());
+        // The demo's pins first, then what it used most, eight to a line.
+        QCOMPARE(f.launcher.selectedId(), QString::fromUtf8("emoji:🌊"));
+        QCOMPARE(f.launcher.rows()->rows().at(1).cells.size(), 2);
+        QCOMPARE(f.launcher.rows()->rows().at(3).cells.size(), 7);
+        QCOMPARE(f.launcher.rows()->rows().at(5).cells.size(), 8);
+        QTRY_VERIFY(f.find("selectedCell") && f.find("selectedCell")->isVisible());
+        QCOMPARE(f.find("status")->property("text").toString(), QString("Water Wave"));
+
+        // ← and → go along a line and on to the next; ↑ and ↓ keep the column.
+        QTest::keyClick(f.window, Qt::Key_Right);
+        QCOMPARE(f.launcher.selectedId(), QString::fromUtf8("emoji:⚓"));
+        QTest::keyClick(f.window, Qt::Key_Right);
+        QCOMPARE(f.launcher.selectedId(), QString::fromUtf8("emoji:👍"));
+        QCOMPARE(f.launcher.selectedColumn(), 0);
+        QTest::keyClick(f.window, Qt::Key_Left);
+        QCOMPARE(f.launcher.selectedId(), QString::fromUtf8("emoji:⚓"));
+        QTest::keyClick(f.window, Qt::Key_Down);
+        QCOMPARE(f.launcher.selectedColumn(), 1);
+        QTest::keyClick(f.window, Qt::Key_Down);
+        QCOMPARE(f.launcher.selectedId(), QString::fromUtf8("emoji:😃"));
+        QCOMPARE(f.find("status")->property("text").toString(), QString("Grinning Face With Big Eyes"));
+        QCOMPARE(f.launcher.primaryAction(), QString("Paste to Active App"));
+
+        // Ctrl+P shows one category at a time.
+        QTest::keyClick(f.window, Qt::Key_P, Qt::ControlModifier);
+        QCOMPARE(f.launcher.filter(), QString("Smileys & Emotion"));
+        QCOMPARE(f.launcher.filterTitle(), QString("Smileys & Emotion"));
+        QVERIFY(f.find("filterChip")->isVisible());
+        QCOMPARE(f.launcher.selectedId(), QString::fromUtf8("emoji:😀"));
+        QTest::keyClick(f.window, Qt::Key_P, Qt::ControlModifier);
+        QCOMPARE(f.launcher.filter(), QString("People & Body"));
+
+        // A search lists the matches; Ctrl+Shift+P pins in place, ↵ pastes.
+        type(f.window, "anchor");
+        QCOMPARE(f.launcher.filter(), QString("People & Body"));
+        QCOMPARE(f.launcher.rows()->rowCount(), 0);
+        for (int i = 0; i < 8; ++i)
+            QTest::keyClick(f.window, Qt::Key_P, Qt::ControlModifier);
+        QCOMPARE(f.launcher.filter(), QString("all"));
+        QCOMPARE(f.launcher.selectedId(), QString::fromUtf8("emoji:⚓"));
+        QTest::keyClick(f.window, Qt::Key_P, Qt::ControlModifier | Qt::ShiftModifier);
+        QCOMPARE(f.launcher.toastTitle(), QString("Unpinned"));
+        QCOMPARE(f.launcher.selectedId(), QString::fromUtf8("emoji:⚓"));
+        QTest::keyClick(f.window, Qt::Key_Return);
+        QVERIFY(!f.launcher.shown());
+        QCOMPARE(f.platform.lastRan().program, QString("wl-copy"));
+        QCOMPARE(QString::fromUtf8(f.platform.lastRan().input), QString::fromUtf8("⚓"));
         QVERIFY2(f.warnings.isEmpty(), qPrintable(f.warnings.join('\n')));
     }
 

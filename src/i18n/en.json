@@ -52,6 +52,7 @@
   },
   "Action": "Action",
   "Actions": "Actions",
+  "Activities": "Activities",
   "Add to Favorites": "Add to Favorites",
   "Add to or remove from Favorites": "Add to or remove from Favorites",
   "Added to Favorites": "Added to Favorites",
@@ -63,6 +64,7 @@
   "Alias removed": "Alias removed",
   "Alias saved": "Alias saved",
   "All": "All",
+  "All Categories": "All Categories",
   "All Types": "All Types",
   "All actions": "All actions",
   "Almost Maximize": "Almost Maximize",
@@ -73,6 +75,7 @@
   },
   "Amsterdam": "Amsterdam",
   "Anchorage": "Anchorage",
+  "Animals & Nature": "Animals & Nature",
   "Answer": "Answer",
   "Application": "Application",
   "Applications": "Applications",
@@ -162,6 +165,7 @@
     "one": "Carat",
     "other": "Carats"
   },
+  "Category": "Category",
   "Celsius": {
     "one": "Celsius",
     "other": "Celsius"
@@ -190,6 +194,9 @@
   "Chicago": "Chicago",
   "China": "China",
   "Class": "Class",
+  "Clear": "Clear",
+  "Clear Recently Used": "Clear Recently Used",
+  "Clear Recently Used?": "Clear Recently Used?",
   "Clipboard": "Clipboard",
   "Clipboard History": "Clipboard History",
   "Clipboard History is off: %1 could not be started": "Clipboard History is off: %1 could not be started",
@@ -198,6 +205,7 @@
   "Close Window": "Close Window",
   "Close the window in Switch Windows": "Close the window in Switch Windows",
   "Closing %1": "Closing %1",
+  "Code Points": "Code Points",
   "Color": "Color",
   "Colors": "Colors",
   "Command": "Command",
@@ -210,6 +218,7 @@
   "Copy Command": "Copy Command",
   "Copy Desktop ID": "Copy Desktop ID",
   "Copy Error Message": "Copy Error Message",
+  "Copy Name": "Copy Name",
   "Copy Question and Answer": "Copy Question and Answer",
   "Copy Text from Image": "Copy Text from Image",
   "Copy Text from QR Code": "Copy Text from QR Code",
@@ -217,6 +226,7 @@
   "Copy the answer": "Copy the answer",
   "Copy the desktop ID or command": "Copy the desktop ID or command",
   "Copy the entry": "Copy the entry",
+  "Copy the name": "Copy the name",
   "Copy to Clipboard": "Copy to Clipboard",
   "Copying failed: %1": "Copying failed: %1",
   "Cubic Centimeters": {
@@ -245,6 +255,7 @@
   "Czech Koruna": "Czech Koruna",
   "Dallas": "Dallas",
   "Danish Krone": "Danish Krone",
+  "Dark": "Dark",
   "Date": "Date",
   "Days": {
     "one": "Day",
@@ -263,6 +274,7 @@
     "one": "Decimeter",
     "other": "Decimeters"
   },
+  "Default": "Default",
   "Degrees": {
     "one": "Degree",
     "other": "Degrees"
@@ -289,6 +301,7 @@
     "other": "Electronvolts"
   },
   "Email": "Email",
+  "Emoji": "Emoji",
   "Emoji & Symbols": "Emoji & Symbols",
   "Ems": {
     "one": "Em",
@@ -320,10 +333,12 @@
   "First Three Fourths": "First Three Fourths",
   "First Two Thirds": "First Two Thirds",
   "First copied": "First copied",
+  "Flags": "Flags",
   "Fluid Ounces": {
     "one": "Fluid Ounce",
     "other": "Fluid Ounces"
   },
+  "Food & Drink": "Food & Drink",
   "Forint": "Forint",
   "Frecency": "Frecency",
   "GMT": "GMT",
@@ -516,6 +531,7 @@
   "Last Two Thirds": "Last Two Thirds",
   "Last copied": "Last copied",
   "Left Half": "Left Half",
+  "Light": "Light",
   "Light Years": {
     "one": "Light Year",
     "other": "Light Years"
@@ -543,6 +559,9 @@
     "one": "Mebibyte",
     "other": "Mebibytes"
   },
+  "Medium": "Medium",
+  "Medium-Dark": "Medium-Dark",
+  "Medium-Light": "Medium-Light",
   "Megabits": {
     "one": "Megabit",
     "other": "Megabits"
@@ -669,6 +688,7 @@
   "Move Up in Favorites": "Move Up in Favorites",
   "Move a favorite": "Move a favorite",
   "Move eight rows": "Move eight rows",
+  "Move in the grid": "Move in the grid",
   "Move or lay out the window": "Move or lay out the window",
   "Move to Workspace %1": "Move to Workspace %1",
   "Moved Down": "Moved Down",
@@ -676,6 +696,7 @@
   "Moving": "Moving",
   "Mumbai": "Mumbai",
   "Nairobi": "Nairobi",
+  "Name": "Name",
   "Nanometers": {
     "one": "Nanometer",
     "other": "Nanometers"
@@ -712,6 +733,7 @@
   "Nothing to paste next": "Nothing to paste next",
   "Nothing to restore": "Nothing to restore",
   "Number": "Number",
+  "Objects": "Objects",
   "Octal": "Octal",
   "Omago isn't ready": "Omago isn't ready",
   "Omarchy": "Omarchy",
@@ -756,6 +778,7 @@
     "one": "Pebibyte",
     "other": "Pebibytes"
   },
+  "People & Body": "People & Body",
   "Percent": "Percent",
   "Percentage": "Percentage",
   "Personalizing": "Personalizing",
@@ -775,7 +798,9 @@
   "Philippine Peso": "Philippine Peso",
   "Phoenix": "Phoenix",
   "Pick Color": "Pick Color",
+  "Pin Emoji": "Pin Emoji",
   "Pin Entry": "Pin Entry",
+  "Pin or unpin the emoji": "Pin or unpin the emoji",
   "Pin or unpin the entry": "Pin or unpin the entry",
   "Pinned": "Pinned",
   "Pints": {
@@ -821,10 +846,14 @@
   "Ranking reset": "Ranking reset",
   "Reapply Theme": "Reapply Theme",
   "Reasonable Size": "Reasonable Size",
+  "Recently Used": "Recently Used",
+  "Recently Used cleared": "Recently Used cleared",
   "Recording is off: history = false under [clipboard] in config.toml.": "Recording is off: history = false under [clipboard] in config.toml.",
   "Remove Alias": "Remove Alias",
   "Remove from Favorites": "Remove from Favorites",
+  "Remove from Recently Used": "Remove from Recently Used",
   "Removed from Favorites": "Removed from Favorites",
+  "Removed from Recently Used": "Removed from Recently Used",
   "Rems": {
     "one": "Rem",
     "other": "Rems"
@@ -854,6 +883,7 @@
   "Search Emoji & Symbols": "Search Emoji & Symbols",
   "Search Google": "Search Google",
   "Search actions…": "Search actions…",
+  "Search by name or keyword…": "Search by name or keyword…",
   "Search calculations…": "Search calculations…",
   "Search for apps and commands…": "Search for apps and commands…",
   "Search themes…": "Search themes…",
@@ -870,10 +900,14 @@
   "Shekel": "Shekel",
   "Show all, apps or commands": "Show all, apps or commands",
   "Show in File Manager": "Show in File Manager",
+  "Show one category": "Show one category",
   "Show one type of entry": "Show one type of entry",
   "Shut Down": "Shut Down",
   "Singapore": "Singapore",
   "Singapore Dollar": "Singapore Dollar",
+  "Skin Tone: %1": "Skin Tone: %1",
+  "Skin tone set": "Skin tone set",
+  "Smileys & Emotion": "Smileys & Emotion",
   "Source": "Source",
   "South African Rand": "South African Rand",
   "Square Centimeters": {
@@ -922,6 +956,7 @@
   "Switch Windows": "Switch Windows",
   "Switch to Window": "Switch to Window",
   "Sydney": "Sydney",
+  "Symbols": "Symbols",
   "São Paulo": "São Paulo",
   "Tablespoons": {
     "one": "Tablespoon",
@@ -969,6 +1004,7 @@
   "There is no text on the clipboard": "There is no text on the clipboard",
   "Third Fourth": "Third Fourth",
   "This entry is no longer in Clipboard History": "This entry is no longer in Clipboard History",
+  "This forgets every emoji you have pasted or copied.": "This forgets every emoji you have pasted or copied.",
   "This overview": "This overview",
   "This removes every calculation from Calculator History.": "This removes every calculation from Calculator History.",
   "This removes every unpinned entry from Clipboard History. Pinned entries are kept.": "This removes every unpinned entry from Clipboard History. Pinned entries are kept.",
@@ -1005,6 +1041,7 @@
     "one": "Torr",
     "other": "Torr"
   },
+  "Travel & Places": "Travel & Places",
   "Turkish Lira": "Turkish Lira",
   "Turns": {
     "one": "Turn",
@@ -1022,7 +1059,9 @@
   "Unix Timestamp": "Unix Timestamp",
   "Unknown action %1": "Unknown action %1",
   "Unknown command %1": "Unknown command %1",
+  "Unknown emoji": "Unknown emoji",
   "Unknown window command %1": "Unknown window command %1",
+  "Unpin Emoji": "Unpin Emoji",
   "Unpin Entry": "Unpin Entry",
   "Unpinned": "Unpinned",
   "Use “%1” with…": "Use “%1” with…",

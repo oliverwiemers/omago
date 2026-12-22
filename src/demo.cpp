@@ -19,6 +19,7 @@
 
 #include "calculator.h"
 #include "clipboardstore.h"
+#include "emojistore.h"
 #include "omarchymenu.h"
 #include "stores.h"
 
@@ -300,6 +301,23 @@ Demo::Files Demo::populate(const QString &root, const Paths &paths) {
         if (e.text.startsWith("ssh "))
             clipboard.setPinned(e.id, true, now);
     clipboard.flush();
+
+    // Emoji used now and then, two of them pinned.
+    EmojiStore emoji(paths.data);
+    const struct {
+        const char16_t *symbol;
+        int visits;
+        qint64 minutesAgo;
+    } used[] = {
+        {u"\U0001F44D", 6, 30}, {u"\U0001F389", 3, 90}, {u"\U0001F602", 4, 300}, {u"\u2764\uFE0F", 2, 26 * 60},
+        {u"\U0001F64F", 1, 50 * 60}, {u"\u2705", 5, 20}, {u"\U0001F680", 1, 4 * 24 * 60},
+    };
+    for (const auto &u : used)
+        for (int i = 0; i < u.visits; ++i)
+            emoji.recordVisit(QString::fromUtf16(u.symbol), QString(), now - u.minutesAgo * 60 * 1000);
+    emoji.setPinned(QStringLiteral(u"\U0001F30A"), true);
+    emoji.setPinned(QStringLiteral(u"\u2693"), true);
+    emoji.flush();
     return files;
 }
 

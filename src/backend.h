@@ -17,6 +17,7 @@ class AppSource;
 class CalculatorStore;
 class ClipboardStore;
 class CommandStore;
+class EmojiStore;
 class ExchangeRates;
 class FrecencyStore;
 class Hyprland;
@@ -86,6 +87,7 @@ public:
         WindowManager *windows = nullptr;
         ThemeSource *themes = nullptr;
         ClipboardStore *clipboard = nullptr;
+        EmojiStore *emoji = nullptr;
     };
 
     Backend(const Sources &sources, Platform *platform, Hyprland *hyprland, const QString &runtimeDirectory,
@@ -132,6 +134,8 @@ public:
     // A copy the clipboard watcher saw: recorded with the app in front as
     // its source, unless that app's copies are ignored.
     void recordClipboard(const ClipboardHistory::Observation &observation);
+    // Emoji & Symbols' categories, in Unicode's order, for its filter.
+    QStringList emojiGroups() const;
     // What the detail pane shows for a Clipboard History row.
     std::optional<ClipboardHistory::Detail> clipboardDetail(const QString &id) const;
     // The entries a paste sequence goes through, and how far it has come.
@@ -165,6 +169,7 @@ private:
     Outcome calculatorAction(const RootSearch::Candidate &candidate, const QString &action);
     Outcome windowAction(const RootSearch::Candidate &candidate, const QString &action);
     Outcome clipboardAction(const RootSearch::Candidate &candidate, const QString &action);
+    Outcome emojiAction(const RootSearch::Candidate &candidate, const QString &action, const QString &query);
     Outcome pasteNext();
     Outcome pastePlainText();
     Outcome pickColor();

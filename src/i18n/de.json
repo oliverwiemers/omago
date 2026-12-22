@@ -52,6 +52,7 @@
   },
   "Action": "Aktion",
   "Actions": "Aktionen",
+  "Activities": "Aktivitäten",
   "Add to Favorites": "Zu Favoriten hinzufügen",
   "Add to or remove from Favorites": "Favorit hinzufügen oder entfernen",
   "Added to Favorites": "Zu Favoriten hinzugefügt",
@@ -61,6 +62,7 @@
   "Alias removed": "Alias entfernt",
   "Alias saved": "Alias gespeichert",
   "All": "Alle",
+  "All Categories": "Alle Kategorien",
   "All Types": "Alle Typen",
   "All actions": "Alle Aktionen",
   "Almost Maximize": "Fast maximieren",
@@ -69,6 +71,7 @@
     "one": "Ampere",
     "other": "Ampere"
   },
+  "Animals & Nature": "Tiere & Natur",
   "Answer": "Antwort",
   "Application": "Anwendung",
   "Applications": "Anwendungen",
@@ -145,6 +148,7 @@
     "one": "Karat",
     "other": "Karat"
   },
+  "Category": "Kategorie",
   "Celsius": {
     "one": "Grad Celsius",
     "other": "Grad Celsius"
@@ -171,6 +175,9 @@
   "Change Alias": "Alias ändern",
   "Characters": "Zeichen",
   "Class": "Klasse",
+  "Clear": "Leeren",
+  "Clear Recently Used": "Zuletzt verwendet leeren",
+  "Clear Recently Used?": "Zuletzt verwendet leeren?",
   "Clipboard": "Zwischenablage",
   "Clipboard History": "Zwischenablageverlauf",
   "Clipboard History is off: %1 could not be started": "Der Zwischenablageverlauf ist aus: %1 konnte nicht gestartet werden",
@@ -179,6 +186,7 @@
   "Close Window": "Fenster schließen",
   "Close the window in Switch Windows": "Fenster in „Fenster wechseln“ schließen",
   "Closing %1": "%1 wird geschlossen",
+  "Code Points": "Codepunkte",
   "Color": "Farbe",
   "Colors": "Farben",
   "Command": "Befehl",
@@ -191,6 +199,7 @@
   "Copy Command": "Befehl kopieren",
   "Copy Desktop ID": "Desktop-ID kopieren",
   "Copy Error Message": "Fehlermeldung kopieren",
+  "Copy Name": "Namen kopieren",
   "Copy Question and Answer": "Frage und Antwort kopieren",
   "Copy Text from Image": "Text aus Bild kopieren",
   "Copy Text from QR Code": "Text aus QR-Code kopieren",
@@ -198,6 +207,7 @@
   "Copy the answer": "Die Antwort kopieren",
   "Copy the desktop ID or command": "Desktop-ID oder Befehl kopieren",
   "Copy the entry": "Den Eintrag kopieren",
+  "Copy the name": "Den Namen kopieren",
   "Copy to Clipboard": "In Zwischenablage kopieren",
   "Copying failed: %1": "Kopieren fehlgeschlagen: %1",
   "Cubic Centimeters": {
@@ -225,6 +235,7 @@
   "Current theme": "Aktuelles Design",
   "Czech Koruna": "Tschechische Krone",
   "Danish Krone": "Dänische Krone",
+  "Dark": "Dunkel",
   "Date": "Datum",
   "Days": {
     "one": "Tag",
@@ -243,6 +254,7 @@
     "one": "Dezimeter",
     "other": "Dezimeter"
   },
+  "Default": "Standard",
   "Degrees": {
     "one": "Grad",
     "other": "Grad"
@@ -264,6 +276,7 @@
     "other": "Elektronenvolt"
   },
   "Email": "E-Mail",
+  "Emoji": "Emoji",
   "Emoji & Symbols": "Emoji & Symbole",
   "Ems": {
     "one": "Em",
@@ -295,10 +308,12 @@
   "First Three Fourths": "Erste drei Viertel",
   "First Two Thirds": "Erste zwei Drittel",
   "First copied": "Zuerst kopiert",
+  "Flags": "Flaggen",
   "Fluid Ounces": {
     "one": "Flüssigunze",
     "other": "Flüssigunzen"
   },
+  "Food & Drink": "Essen & Trinken",
   "Forint": "Forint",
   "Frecency": "Frecency",
   "Gallons": {
@@ -476,6 +491,7 @@
   "Last Two Thirds": "Letzte zwei Drittel",
   "Last copied": "Zuletzt kopiert",
   "Left Half": "Linke Hälfte",
+  "Light": "Hell",
   "Light Years": {
     "one": "Lichtjahr",
     "other": "Lichtjahre"
@@ -498,6 +514,9 @@
     "one": "Mebibyte",
     "other": "Mebibyte"
   },
+  "Medium": "Mittel",
+  "Medium-Dark": "Mitteldunkel",
+  "Medium-Light": "Mittelhell",
   "Megabits": {
     "one": "Megabit",
     "other": "Megabit"
@@ -621,11 +640,13 @@
   "Move Up in Favorites": "In Favoriten nach oben",
   "Move a favorite": "Favoriten verschieben",
   "Move eight rows": "Acht Zeilen weiter",
+  "Move in the grid": "Im Raster bewegen",
   "Move or lay out the window": "Fenster verschieben oder anordnen",
   "Move to Workspace %1": "Auf Arbeitsbereich %1 verschieben",
   "Moved Down": "Nach unten verschoben",
   "Moved Up": "Nach oben verschoben",
   "Moving": "Bewegen",
+  "Name": "Name",
   "Nanometers": {
     "one": "Nanometer",
     "other": "Nanometer"
@@ -661,6 +682,7 @@
   "Nothing to paste next": "Nichts mehr einzufügen",
   "Nothing to restore": "Nichts wiederherzustellen",
   "Number": "Zahl",
+  "Objects": "Objekte",
   "Octal": "Oktal",
   "Omago isn't ready": "Omago ist noch nicht bereit",
   "Omarchy": "Omarchy",
@@ -702,6 +724,7 @@
     "one": "Pebibyte",
     "other": "Pebibyte"
   },
+  "People & Body": "Menschen & Körper",
   "Percent": "Prozent",
   "Percentage": "Prozentsatz",
   "Personalizing": "Anpassen",
@@ -719,7 +742,9 @@
   },
   "Philippine Peso": "Philippinischer Peso",
   "Pick Color": "Farbe wählen",
+  "Pin Emoji": "Emoji anheften",
   "Pin Entry": "Eintrag anheften",
+  "Pin or unpin the emoji": "Das Emoji anheften oder lösen",
   "Pin or unpin the entry": "Den Eintrag anheften oder lösen",
   "Pinned": "Angeheftet",
   "Pints": {
@@ -764,10 +789,14 @@
   "Ranking reset": "Rangfolge zurückgesetzt",
   "Reapply Theme": "Design erneut anwenden",
   "Reasonable Size": "Angemessene Größe",
+  "Recently Used": "Zuletzt verwendet",
+  "Recently Used cleared": "Zuletzt verwendet geleert",
   "Recording is off: history = false under [clipboard] in config.toml.": "Die Aufzeichnung ist aus: history = false unter [clipboard] in config.toml.",
   "Remove Alias": "Alias entfernen",
   "Remove from Favorites": "Aus Favoriten entfernen",
+  "Remove from Recently Used": "Aus „Zuletzt verwendet“ entfernen",
   "Removed from Favorites": "Aus Favoriten entfernt",
+  "Removed from Recently Used": "Aus „Zuletzt verwendet“ entfernt",
   "Rems": {
     "one": "Rem",
     "other": "Rem"
@@ -793,6 +822,7 @@
   "Search Emoji & Symbols": "Emoji & Symbole suchen",
   "Search Google": "Mit Google suchen",
   "Search actions…": "Aktionen durchsuchen…",
+  "Search by name or keyword…": "Nach Name oder Stichwort suchen…",
   "Search calculations…": "Rechnungen durchsuchen…",
   "Search for apps and commands…": "Apps und Befehle suchen…",
   "Search themes…": "Designs durchsuchen…",
@@ -806,10 +836,14 @@
   "Shekel": "Schekel",
   "Show all, apps or commands": "Alles, Apps oder Befehle zeigen",
   "Show in File Manager": "Im Dateimanager zeigen",
+  "Show one category": "Nur eine Kategorie zeigen",
   "Show one type of entry": "Nur eine Art von Einträgen zeigen",
   "Shut Down": "Herunterfahren",
   "Singapore": "Singapur",
   "Singapore Dollar": "Singapur-Dollar",
+  "Skin Tone: %1": "Hautton: %1",
+  "Skin tone set": "Hautton gesetzt",
+  "Smileys & Emotion": "Smileys & Emotionen",
   "Source": "Quelle",
   "South African Rand": "Südafrikanischer Rand",
   "Square Centimeters": {
@@ -856,6 +890,7 @@
   "Switch Theme": "Design wechseln",
   "Switch Windows": "Fenster wechseln",
   "Switch to Window": "Zum Fenster wechseln",
+  "Symbols": "Symbole",
   "Tablespoons": {
     "one": "Esslöffel",
     "other": "Esslöffel"
@@ -901,6 +936,7 @@
   "There is no text on the clipboard": "In der Zwischenablage ist kein Text",
   "Third Fourth": "Drittes Viertel",
   "This entry is no longer in Clipboard History": "Dieser Eintrag ist nicht mehr im Zwischenablageverlauf",
+  "This forgets every emoji you have pasted or copied.": "Damit wird jedes Emoji vergessen, das du eingefügt oder kopiert hast.",
   "This overview": "Diese Übersicht",
   "This removes every calculation from Calculator History.": "Damit werden alle Rechnungen aus dem Rechnerverlauf entfernt.",
   "This removes every unpinned entry from Clipboard History. Pinned entries are kept.": "Damit werden alle nicht angehefteten Einträge aus dem Zwischenablageverlauf entfernt. Angeheftete bleiben.",
@@ -936,6 +972,7 @@
     "one": "Torr",
     "other": "Torr"
   },
+  "Travel & Places": "Reisen & Orte",
   "Turkish Lira": "Türkische Lira",
   "Turns": {
     "one": "Umdrehung",
@@ -952,7 +989,9 @@
   "Unix Timestamp": "Unix-Zeitstempel",
   "Unknown action %1": "Unbekannte Aktion %1",
   "Unknown command %1": "Unbekannter Befehl %1",
+  "Unknown emoji": "Unbekanntes Emoji",
   "Unknown window command %1": "Unbekannter Fensterbefehl %1",
+  "Unpin Emoji": "Emoji lösen",
   "Unpin Entry": "Eintrag lösen",
   "Unpinned": "Gelöst",
   "Use “%1” with…": "„%1“ verwenden mit…",

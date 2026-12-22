@@ -28,6 +28,15 @@ inline QByteArray read(const QString &path) {
     return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
 }
 
+// Omarchy's emoji keywords (emojis.json) as omacast's tests give them: the
+// second without its variation selector, as some of Omarchy's are.
+inline QString emojiKeywords(const QString &directory) {
+    const QString path = directory + "/emojis.json";
+    write(path, "[{\"e\":\"\\ud83d\\ude02\",\"k\":\"face with tears of joy lol haha\"},"
+                "{\"e\":\"\\u2764\",\"k\":\"red heart love\"}]");
+    return path;
+}
+
 inline bool makeExecutable(const QString &path) {
     return QFile::setPermissions(path, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
 }

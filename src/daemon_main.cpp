@@ -26,6 +26,7 @@
 #include "backend.h"
 #include "client.h"
 #include "clipboardstore.h"
+#include "emojistore.h"
 #include "clipboardwatcher.h"
 #include "config.h"
 #include "demo.h"
@@ -194,8 +195,9 @@ int main(int argc, char *argv[]) {
     WindowManager windows(&hyprland, demo ? made.workspaces : WindowManager::defaultWorkspacesFile());
     ThemeSource themes(platform, demo ? made.themeName : ThemeSource::defaultCurrentFile());
     ClipboardStore clipboard(paths.data);
-    Backend backend({&apps, &menu, &commands, &frecency, &calculator, &rates, &windows, &themes, &clipboard}, platform,
-                    &hyprland, runtime);
+    EmojiStore emoji(paths.data);
+    Backend backend({&apps, &menu, &commands, &frecency, &calculator, &rates, &windows, &themes, &clipboard, &emoji},
+                    platform, &hyprland, runtime);
     QObject::connect(&backend, &Backend::failed, &app,
                      [](const QString &message) { qWarning("omago: %s", qPrintable(message)); });
     // The demo's history is made up and never watches the real clipboard.

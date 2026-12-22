@@ -9,6 +9,7 @@
         <file alias="HelpOverlay.qml">HelpOverlay.qml</file>
         <file alias="ClipboardDetail.qml">ClipboardDetail.qml</file>
         <file alias="clipboard-capture.sh">clipboard-capture.sh</file>
+        <file alias="emoji.json">emoji.json</file>
         <file alias="omago.svg">../share/omago.svg</file>
         <file alias="i18n/en.json">i18n/en.json</file>
         <file alias="i18n/da.json">i18n/da.json</file>
