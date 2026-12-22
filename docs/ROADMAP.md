@@ -65,10 +65,10 @@ Beyond omacast: the display follows the Omarchy language (group separators, deci
 
 ## Phase 5: Scripts and the shell
 
-- [ ] Script Commands (`@raycast.*` and `@omago.*` headers, three arguments, modes silent, compact, fullOutput with a streamed view, inline with a refresh time), run through a login shell with arguments as the only argv text.
-- [ ] Script filters: rows as JSON from a script for each query, debounced and cancelled when superseded.
-- [ ] `>` shell runner: in a terminal on ↵, in the background with its output shown on Ctrl+↵; `$PATH` completion.
-- [ ] `omago pick [--files] [--prompt] [--multi]`.
+- [x] Script Commands (`@raycast.*` and `@omago.*` headers, three arguments, modes silent, compact, fullOutput with a streamed view, inline with a refresh time), run through a login shell with arguments as the only argv text.
+- [x] Script filters: rows as JSON from a script for each query, debounced and cancelled when superseded.
+- [x] `>` shell runner: in a terminal on ↵, in the background with its output shown on Ctrl+↵; `$PATH` completion.
+- [x] `omago pick [--files] [--prompt] [--multi]`.
 
 ## Phase 6: Snippets, quicklinks and the web
 

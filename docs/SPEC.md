@@ -113,7 +113,7 @@ The contract `ALT + SPACE` and autostart rely on is kept from the Tuna version: 
 omago toggle|show [<view>]        open on a view: clipboard, emoji, themes, windows, files, snippets…
 omago run <id> [--arg <value>]…   run a command without showing the window (window commands, scripts…)
 omago call <method> [<json>]      call a backend method, as omacast's CLI does
-omago pick [--files] [--prompt <name>] [--multi]
+omago pick [--files] [--prompt <text>] [--multi]
                                   choose from the lines on stdin and print the choice (dmenu mode)
 omago selection                   open with what is selected in the window behind (Universal Actions)
 omago import omacast|raycast <file>
@@ -196,7 +196,7 @@ Global shortcuts are plain Hyprland bindings that run the client, for example `o
 | Script Commands in Raycast's format (`@raycast.*`), up to 3 arguments (text, password, dropdown), modes silent and compact | OC | port | 5 |
 | `fullOutput` view (streamed, ANSI colours) and `inline` rows refreshed on a timer | OC-spec | must | 5 |
 | Omago's own headers (`@omago.input stdin-required`, `@omago.output text`) so a script can take and give text | T | keep | 5 |
-| Script filters: a script that returns rows as JSON for each query | A, Elephant, Al, F3 | should | 5 |
+| Script filters (`@omago.output items`): a script that returns rows for each query, as Alfred's Script Filter JSON or plain lines | A, Elephant, Al, F3 | should | 5 |
 | `>` runs a shell command in a terminal; Ctrl+↵ runs it in the background and shows its output | A, PT, W, F1 | must | 5 |
 | `omago pick` (dmenu mode) | T | keep | 5 |
 

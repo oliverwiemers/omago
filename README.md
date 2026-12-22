@@ -14,7 +14,7 @@
 
 ## What works today
 
-Phases 0, 1 and 2 are done: the foundation, the root search over your apps and Omarchy's menu, and the calculator.
+Phases 0 to 5 are done: the foundation, the root search over your apps and Omarchy's menu, the calculator, windows and themes, the clipboard and emoji, and scripts and the shell.
 
 - **One search over apps and Omarchy's menu.** Desktop entries as Omarchy's launcher lists them (minus `launcher.hides`, hidden and `NoDisplay` entries), their desktop actions ("New Incognito Window") while you search, and every item of `omarchy-menu.jsonc` with your own overrides, breadcrumbs, live ✓ for toggles, fonts, kernels and power profiles, and submenus that open in place. Google and DuckDuckGo searches, and both as fallbacks for any query.
 - **Ranking that learns.** omacast's port of Raycast's ranker and Flea's typed matcher, with frecency and learned search terms in `~/.local/share/omago/db/frecency.json`. An empty search shows Favorites, Suggestions, Commands and Applications; ↑ brings back earlier searches.
@@ -30,8 +30,12 @@ Phases 0, 1 and 2 are done: the foundation, the root search over your apps and O
 - **Emoji & Symbols**: Unicode's emoji as a grid, with Pinned and Recently Used first, Omarchy's keywords searched along with the names, a category on Ctrl+P, skin tones, and ↵ to paste.
 - **Pick Color**: `hyprpicker`, then the colour comes back as a search, where the calculator shows it with a swatch.
 - **Coming from omacast**: `omago import omacast` adds its aliases, favourites, disabled commands, what it learned, Calculator and Clipboard History and emoji to Omago's. Nothing Omago has is replaced, and omacast's files are only read.
+- **Script Commands**: your scripts in `~/.config/omago/scripts` with Raycast's `@raycast.*` headers (title, icon, mode, `needsConfirmation`, `refreshTime`, up to three arguments as text, password or dropdown pills beside the search field; Tab goes through them) and Omago's own `@omago.*` ones (`@omago.input stdin` adds a pill whose text goes to the script's standard input rather than its arguments, `@omago.output text` shows its output to copy or paste). They run through a login shell in their folder, and the arguments are the only text in their command line. `silent` says the last line in Omarchy's OSD (over the shell's socket, never in another program's arguments), `compact` in a toast, `fullOutput` streams the output with its ANSI colours (Ctrl+R runs it again, Ctrl+. stops it), and `inline` shows the last line as the row's subtitle, run again while the window is shown. `omago run script:<path> --arg …` runs one from a key binding.
+- **Script filters**: a script with `# @omago.output items` gets the query on its standard input as you type (a pause after the last key, a run for an older query stopped) and answers with rows: Alfred's Script Filter JSON (`title`, `subtitle`, `arg`, `uid`, `icon`, `text.copy`, `url` or `quicklookurl`) or plain lines, which Omago ranks itself. ↵ opens an item's link or runs the script again with its `arg`.
+- **`>` runs a shell command**: ↵ in a terminal, which stays with the command in its history; Ctrl+↵ right here, with its output shown. Tab completes the program's name from `$PATH`, and ↑ brings back earlier commands. bash reads the command from a private file that removes itself, never from its arguments.
+- **`omago pick`**, Omago as dmenu: `git branch --format='%(refname:short)' | omago pick --prompt Branch` lists the lines, ranked as you type, and prints the one you pick, exactly as it came. `--multi` lets Tab mark several, printed one a line; `--files` shows the lines as files with their folder and icon; closing without a pick exits with 1. The lines travel over Omago's socket, never in arguments.
 - **Your settings as files**: favourites, aliases and disabled commands in `~/.config/omago/commands.json`, read again when you edit it.
-- **A resident daemon and a small client.** `omago` (or `omago toggle`), `show`, `hide`, `daemon`, `quit`, `run <command id>`, `import omacast`, `call <method> [json]`, `--version` and `--help`. `omago toggle clipboard` (or `emoji`, `themes`, `windows`) opens that view from a key binding and hides it again on the second press. The client is linked against QtCore only and starts in about 3 ms; it hands the command to the daemon over `$XDG_RUNTIME_DIR/omago.sock`, and starts the daemon if none answers.
+- **A resident daemon and a small client.** `omago` (or `omago toggle`), `show`, `hide`, `daemon`, `quit`, `run <command id>`, `pick`, `import omacast`, `call <method> [json]`, `--version` and `--help`. `omago toggle clipboard` (or `emoji`, `themes`, `windows`) opens that view from a key binding and hides it again on the second press. The client is linked against QtCore only and starts in about 3 ms; it hands the command to the daemon over `$XDG_RUNTIME_DIR/omago.sock`, and starts the daemon if none answers.
 - **A window that is already there.** The daemon keeps its layer-shell surface (namespace `omago`) mapped while hidden, so a show is one commit: the first frame reaches the compositor under a millisecond after the client starts, on the monitor Hyprland has focused. Keys typed right after the hotkey land in the search field.
 - **The card**: search field, list and a footer with the primary action and `Actions Ctrl K`, following Omarchy's theme, corner radius, text size and language live (English, German and Danish so far, plus Omarchy's own translations of its menu). A compact mode shows only the search field until you type.
 - **Settings** in `~/.config/omago/config.toml`, read again on save; a mistake is shown in the footer with its line.
@@ -66,7 +70,8 @@ end)
 | Ctrl+Shift+F, Ctrl+Alt+↑/↓ | Add or remove a favourite, move it |
 | Ctrl+Shift+C, Alt+Shift+D | Copy the desktop id or command (an emoji's name), disable the command |
 | Ctrl+O, Ctrl+Shift+P | Open a clipboard link or file; pin or unpin an entry or emoji |
-| Tab | Keep calculating with the calculator's answer |
+| Tab, Shift+Tab | Keep calculating with the calculator's answer; through a script's argument pills; complete a program after `>`; mark a line in `omago pick --multi` |
+| Ctrl+R, Ctrl+. | Run a script again, stop it |
 | Ctrl+D, Ctrl+Shift+D | Delete a Calculator or Clipboard History entry, or all of them; forget a recently used emoji, or all |
 | Ctrl+W | Close the window in Switch Windows |
 | Esc, Shift+Esc, Ctrl+[ or Backspace in an empty field | Back one step, back to the start, back one view |
