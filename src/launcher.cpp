@@ -8,6 +8,7 @@
 #include "clipboardhistory.h"
 #include "emoji.h"
 #include "jsonstore.h"
+#include "scripts.h"
 #include "surface.h"
 
 namespace {
@@ -136,6 +137,7 @@ Launcher::Launcher(QObject *parent) : QObject(parent) {
     m_toastTimer.setSingleShot(true);
     connect(&m_toastTimer, &QTimer::timeout, this, &Launcher::clearToast);
     connect(this, &Launcher::selectedChanged, this, &Launcher::detailChanged);
+    connect(this, &Launcher::selectedChanged, this, &Launcher::updateArguments);
 }
 
 void Launcher::setSurface(Surface *surface) {
@@ -168,6 +170,15 @@ void Launcher::setBackend(Backend *backend) {
             toast.actions << Toast::Action{"copy-error", tr("Copy Error Message"), tr("Copied to Clipboard"), {}, message};
             showToast(toast);
         });
+        // A script run in the background tells how it went where the user
+        // looks: the card while it is up, the OSD once it has gone.
+        connect(m_backend, &Backend::notify, this, [this](const Toast &toast) {
+            if (m_shown)
+                showToast(toast);
+            else
+                m_backend->hud(toast.title, toast.failure, toast.printed);
+        });
+        connect(m_backend, &Backend::outputChanged, this, &Launcher::outputChanged);
         m_backend->setConfig(m_config);
     }
     refresh();
@@ -513,8 +524,10 @@ void Launcher::show(qint64 clientClock) {
         popToRoot();
     else
         setSelected(m_selected >= 0 ? m_selected : firstSelectable());
-    if (m_backend)
+    if (m_backend) {
         m_backend->refresh();
+        m_backend->setShown(true);
+    }
     m_shown = true;
     if (m_surface)
         m_surface->show(clientClock);
@@ -527,6 +540,9 @@ void Launcher::hide() {
         return;
     m_shown = false;
     m_hiddenFor.start();
+    if (m_backend)
+        m_backend->setShown(false);
+    focusArgument(-1);
     m_alert.reset();
     emit alertChanged();
     m_help = false;
@@ -540,15 +556,24 @@ void Launcher::hide() {
 
 void Launcher::toggle(qint64 clientClock) { m_shown ? hide() : show(clientClock); }
 
-QString Launcher::run(const QString &id, qint64 clientClock) {
+QString Launcher::run(const QString &id, qint64 clientClock, const QStringList &values) {
     if (!m_backend)
         return tr("Omago isn't ready");
-    if (!m_backend->candidate(id)) {
+    const auto found = m_backend->candidate(id);
+    if (!found) {
         const QString error = tr("There is no command %1").arg(id);
         m_backend->hud(error, true);
         return error;
     }
-    const Outcome outcome = m_backend->perform(id, "open", QString());
+    if (values.size() > found->arguments.size()) {
+        const QString error = tr("%1 takes %n arguments", "", int(found->arguments.size())).arg(found->title);
+        m_backend->hud(error, true);
+        return error;
+    }
+    QHash<QString, QString> arguments;
+    for (int i = 0; i < values.size(); ++i)
+        arguments.insert(found->arguments[i].name, values[i]);
+    const Outcome outcome = m_backend->perform(id, "open", QString(), arguments);
     if (outcome.toast && outcome.toast->failure) {
         const QString message = outcome.toast->message.isEmpty() ? outcome.toast->title
                                                                  : outcome.toast->title + ": " + outcome.toast->message;
@@ -562,11 +587,17 @@ QString Launcher::run(const QString &id, qint64 clientClock) {
         apply(outcome);
         return QString();
     }
+    // A script running in the background says so in the OSD, and so does
+    // its result; the window stays where it is.
+    if (outcome.toast && !outcome.push && !outcome.confirm && !m_shown) {
+        m_backend->hud(outcome.toast->title);
+        return QString();
+    }
     // A view, a question or a message needs the window.
     show(clientClock);
     popToRoot();
     if (outcome.confirm) {
-        m_alert = Alert{*outcome.confirm, id, "open", QString()};
+        m_alert = Alert{*outcome.confirm, id, "open", QString(), arguments};
         emit alertChanged();
         updateCompact();
         return QString();
@@ -607,6 +638,11 @@ void Launcher::move(int delta) {
 }
 
 void Launcher::up() {
+    // A dropdown pill steps through its options.
+    if (m_argumentFocus >= 0 && m_argumentList.value(m_argumentFocus).type == "dropdown") {
+        cycleArgument(-1);
+        return;
+    }
     // On the first row of an empty root, ↑ walks back through what was searched.
     const bool walking = m_historyIndex >= 0;
     if (m_backend && m_panel.isEmpty() && !m_alert && depth() == 0
@@ -625,6 +661,10 @@ void Launcher::up() {
 }
 
 void Launcher::down() {
+    if (m_argumentFocus >= 0 && m_argumentList.value(m_argumentFocus).type == "dropdown") {
+        cycleArgument(1);
+        return;
+    }
     if (m_historyIndex >= 0 && m_panel.isEmpty() && !m_alert) {
         --m_historyIndex;
         const QStringList history = m_backend ? m_backend->searchHistory() : QStringList();
@@ -716,6 +756,14 @@ void Launcher::activate() {
         hide();
         emit activated(row.id, row.action);
         return;
+    }
+    // A command with an empty required argument asks for it in its pill.
+    if (!m_argumentsFor.isEmpty() && selectedId() == m_argumentsFor) {
+        const int missing = RootSearch::missingArgument(m_argumentList, m_argumentValues);
+        if (missing >= 0) {
+            focusArgument(missing);
+            return;
+        }
     }
     runAction(0);
 }
@@ -877,9 +925,10 @@ void Launcher::runPanelItem() {
 }
 
 void Launcher::perform(const QString &id, const QString &action) {
-    const Outcome outcome = m_backend->perform(id, action, m_query);
+    const QHash<QString, QString> arguments = argumentsFor(id);
+    const Outcome outcome = m_backend->perform(id, action, m_query, arguments);
     if (outcome.confirm) {
-        m_alert = Alert{*outcome.confirm, id, action, m_query};
+        m_alert = Alert{*outcome.confirm, id, action, m_query, arguments};
         emit alertChanged();
         updateCompact();
         return;
@@ -888,6 +937,13 @@ void Launcher::perform(const QString &id, const QString &action) {
 }
 
 void Launcher::apply(const Outcome &outcome) {
+    // What was typed into the pills was for this run.
+    if ((outcome.close || outcome.push) && !m_argumentValues.isEmpty()) {
+        m_argumentValues.clear();
+        emit argumentValuesChanged();
+    }
+    if (outcome.close || outcome.push)
+        focusArgument(-1);
     if (outcome.query) {
         // The root search again, with the new text to go on from.
         popToRoot();
@@ -913,7 +969,7 @@ void Launcher::confirmAlert() {
     m_alert.reset();
     emit alertChanged();
     updateCompact();
-    apply(m_backend->perform(alert.id, alert.action, alert.query, {}, true));
+    apply(m_backend->perform(alert.id, alert.action, alert.query, alert.arguments, true));
 }
 
 void Launcher::cancelAlert() {
@@ -942,6 +998,9 @@ void Launcher::push(const View &view) {
 void Launcher::popView() {
     if (depth() == 0 || !m_panel.isEmpty() || m_alert)
         return;
+    // A script's output goes with its view.
+    if (current().view.kind == "script-output" && m_backend)
+        m_backend->stopOutput();
     m_stack.removeLast();
     const Frame frame = current();
     setQueryInternally(frame.query);
@@ -956,6 +1015,9 @@ void Launcher::popView() {
 
 void Launcher::popToRoot() {
     const bool changedView = depth() > 0;
+    for (const Frame &frame : m_stack)
+        if (frame.view.kind == "script-output" && m_backend)
+            m_backend->stopOutput();
     m_stack = {Frame{}};
     m_historyIndex = -1;
     setQueryInternally(QString());
@@ -1050,6 +1112,10 @@ void Launcher::escape() {
     }
     if (!m_panel.isEmpty()) {
         closePanel();
+        return;
+    }
+    if (m_argumentFocus >= 0) {
+        focusArgument(-1);
         return;
     }
     if (m_config.escape == "close-and-pop-to-root") {
@@ -1152,3 +1218,113 @@ void Launcher::updateCompact() {
     m_compact = compact;
     emit compactChanged();
 }
+
+QVariantList Launcher::arguments() const {
+    QVariantList list;
+    for (const RootSearch::Argument &argument : m_argumentList) {
+        QVariantList options;
+        for (const RootSearch::Argument::Option &option : argument.options)
+            options << QVariantMap{{"title", option.title}, {"value", option.value}};
+        list << QVariantMap{{"name", argument.name},         {"type", argument.type}, {"placeholder", argument.placeholder},
+                            {"required", argument.required}, {"options", options}};
+    }
+    return list;
+}
+
+QVariantMap Launcher::argumentValues() const {
+    QVariantMap values;
+    for (auto it = m_argumentValues.constBegin(); it != m_argumentValues.constEnd(); ++it)
+        values.insert(it.key(), it.value());
+    return values;
+}
+
+QHash<QString, QString> Launcher::argumentsFor(const QString &id) const {
+    return id == m_argumentsFor ? m_argumentValues : QHash<QString, QString>();
+}
+
+void Launcher::updateArguments() {
+    const QString id = selectedId();
+    QList<RootSearch::Argument> list;
+    if (m_backend && !id.isEmpty() && id != InputRow)
+        if (const auto c = m_backend->candidate(id, m_query))
+            list = c->arguments;
+    const bool another = id != m_argumentsFor;
+    m_argumentsFor = list.isEmpty() ? QString() : id;
+    bool same = list.size() == m_argumentList.size();
+    for (int i = 0; same && i < list.size(); ++i)
+        same = list[i].name == m_argumentList[i].name && list[i].type == m_argumentList[i].type
+               && list[i].placeholder == m_argumentList[i].placeholder && list[i].required == m_argumentList[i].required
+               && list[i].options.size() == m_argumentList[i].options.size();
+    if (!same) {
+        m_argumentList = list;
+        emit argumentsChanged();
+    }
+    if (another && !m_argumentValues.isEmpty()) {
+        m_argumentValues.clear();
+        emit argumentValuesChanged();
+    }
+    if (another || m_argumentFocus >= m_argumentList.size())
+        focusArgument(-1);
+}
+
+void Launcher::setArgument(const QString &name, const QString &value) {
+    if (m_argumentValues.value(name) == value)
+        return;
+    if (value.isEmpty())
+        m_argumentValues.remove(name);
+    else
+        m_argumentValues.insert(name, value);
+    emit argumentValuesChanged();
+}
+
+void Launcher::focusArgument(int index) {
+    const int next = index >= 0 && index < m_argumentList.size() ? index : -1;
+    if (next == m_argumentFocus)
+        return;
+    m_argumentFocus = next;
+    emit argumentFocusChanged();
+}
+
+void Launcher::cycleArgument(int step) {
+    if (m_argumentFocus < 0)
+        return;
+    const RootSearch::Argument &argument = m_argumentList.at(m_argumentFocus);
+    if (argument.type != "dropdown")
+        return;
+    setArgument(argument.name, Scripts::cycleOption(argument, m_argumentValues.value(argument.name), step));
+}
+
+void Launcher::tab(bool back) {
+    if (!m_panel.isEmpty() || m_alert || m_help)
+        return;
+    if (m_argumentList.isEmpty() || selectedId() != m_argumentsFor) {
+        if (!back)
+            runShortcut("keep-calculating");
+        return;
+    }
+    // From the field into the first pill, then round the pills; back out
+    // of the first into the field.
+    const int count = int(m_argumentList.size());
+    if (back)
+        focusArgument(m_argumentFocus <= 0 ? -1 : m_argumentFocus - 1);
+    else
+        focusArgument(m_argumentFocus + 1 >= count ? 0 : m_argumentFocus + 1);
+}
+
+void Launcher::argumentBack() {
+    if (m_argumentFocus < 0)
+        return;
+    const RootSearch::Argument &argument = m_argumentList.at(m_argumentFocus);
+    // A dropdown with a choice lets it go first.
+    if (argument.type == "dropdown" && m_argumentValues.contains(argument.name)) {
+        setArgument(argument.name, QString());
+        return;
+    }
+    focusArgument(m_argumentFocus - 1);
+}
+
+QObject *Launcher::output() const { return m_backend ? m_backend->output() : nullptr; }
+
+QString Launcher::outputStatus() const { return m_backend ? m_backend->outputStatus() : QString(); }
+
+bool Launcher::outputRunning() const { return m_backend && m_backend->outputRunning(); }

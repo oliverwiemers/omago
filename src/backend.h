@@ -12,6 +12,8 @@
 #include "clipboardhistory.h"
 #include "config.h"
 #include "rootsearch.h"
+#include "scripts.h"
+#include "terminal.h"
 
 class AppSource;
 class CalculatorStore;
@@ -23,13 +25,16 @@ class FrecencyStore;
 class Hyprland;
 class MenuSource;
 class Platform;
+class ScriptSource;
 class ThemeSource;
 class WindowManager;
 
 // A list the launcher shows: the root search, an Omarchy submenu, or a field
 // that asks for one text (an alias, a web search's query).
 struct View {
-    QString kind = QStringLiteral("root"); // root, menu, input, calculator-history, windows or themes
+    // root, menu, input, calculator-history, windows, themes, clipboard,
+    // emoji, or script-output (a script's output as it comes)
+    QString kind = QStringLiteral("root");
     QString title;
     QString menuId;
     // An input view's: the command it is for, what it asks and does.
@@ -56,6 +61,7 @@ struct Toast {
     QString title;
     QString message;
     QList<Action> actions;
+    bool printed = false; // the title is what a script printed
 };
 
 // What an action did, for the window to follow up: close (with a message in
@@ -88,6 +94,7 @@ public:
         ThemeSource *themes = nullptr;
         ClipboardStore *clipboard = nullptr;
         EmojiStore *emoji = nullptr;
+        ScriptSource *scripts = nullptr;
     };
 
     Backend(const Sources &sources, Platform *platform, Hyprland *hyprland, const QString &runtimeDirectory,
@@ -147,12 +154,27 @@ public:
     int pasteSequenceNext() const { return m_sequenceNext; }
     // A paste sequence ends after this long without a paste.
     static constexpr int PasteSequenceMs = 10 * 60 * 1000;
-    // Shows a message in Omarchy's OSD.
-    void hud(const QString &message, bool failure = false);
+    // Shows a message in Omarchy's OSD, over the shell's socket. Where the
+    // shell has none, it goes through omarchy-shell's arguments, which every
+    // local user can read: then a `printed` message (what a script printed)
+    // is said in Omago's own words instead.
+    void hud(const QString &message, bool failure = false, bool printed = false);
     // Runs a Window Management command on the window in front, from a key
     // binding (`omago run builtin:window-management.leftHalf`): `done` gets
     // the error, which is shown in the OSD too.
     void runWindowCommand(const QString &name, std::function<void(const QString &error)> done = {});
+
+    // The output of the script whose output is shown, and how it is doing.
+    TerminalModel *output() { return &m_output; }
+    QString outputStatus() const;
+    bool outputRunning() const { return m_outputRun.running; }
+    // Ends the script whose output is shown, when its view closes.
+    void stopOutput();
+    // Inline scripts run again, when due, while the window is shown.
+    void setShown(bool shown);
+    static constexpr int inlineCheckMs = 10000;
+    // A script command's own id, for its output view.
+    static const QString OutputPrefix;
 
     // Where the redirect pages for web searches are written.
     QString runtimeDirectory() const { return m_runtime; }
@@ -165,6 +187,11 @@ signals:
     void reopen(const QString &query);
     // Something went wrong outside an action (an app that couldn't start).
     void failed(const QString &message);
+    // A script run in the background is done: a toast while the window is
+    // there, the OSD otherwise.
+    void notify(const Toast &toast);
+    // The output view's text or state changed.
+    void outputChanged();
 
 private:
     RootSearch::Context context() const;
@@ -174,6 +201,18 @@ private:
     Outcome windowAction(const RootSearch::Candidate &candidate, const QString &action);
     Outcome clipboardAction(const RootSearch::Candidate &candidate, const QString &action);
     Outcome emojiAction(const RootSearch::Candidate &candidate, const QString &action, const QString &query);
+    Outcome scriptAction(const RootSearch::Candidate &candidate, const QString &action, const QString &query,
+                         const QHash<QString, QString> &arguments, bool confirmed);
+    Outcome outputAction(const QString &action);
+    std::optional<RootSearch::Candidate> outputCandidate() const;
+    // Runs a script to its end and says how it went: in the OSD (silent) or
+    // as a notice (compact).
+    void runScript(const Scripts::Command &command, const Scripts::Run &run, bool silent);
+    void startOutput(const Scripts::Command &command, const Scripts::Run &run);
+    void refreshInline();
+    // A script's row as listed: an inline one shows its last line.
+    RootSearch::Candidate scriptCandidate(const Scripts::Command &command) const;
+    bool showInFileManager(const QString &path);
     Outcome pasteNext();
     Outcome pastePlainText();
     Outcome pickColor();
@@ -227,4 +266,24 @@ private:
     QStringList m_sequence;
     int m_sequenceNext = 0;
     QTimer m_sequenceTimer;
+    // The script whose output is shown.
+    TerminalModel m_output;
+    struct OutputRun {
+        QString path;
+        Scripts::Run run;
+        int job = 0;
+        bool running = false;
+        int exitCode = 0;
+        int generation = 0;
+    };
+    OutputRun m_outputRun;
+    // Inline scripts' last lines, by path.
+    struct InlineLine {
+        QString text;
+        bool failure = false;
+        qint64 at = 0;
+        bool running = false;
+    };
+    QHash<QString, InlineLine> m_inline;
+    QTimer m_inlineTimer;
 };

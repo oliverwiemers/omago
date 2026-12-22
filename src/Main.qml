@@ -34,6 +34,17 @@ ApplicationWindow {
     readonly property bool vim: launcher.navigation === "vim"
     // While a panel, a question or the overview is up, the list's own keys wait.
     readonly property bool listKeys: launcher.panel === "" && !launcher.alertShown && !launcher.helpShown
+    // A script's output takes the list's place, and ↑ ↓ scroll it.
+    readonly property bool outputShown: !launcher.compact && launcher.viewKind === "script-output"
+
+    // The keyboard goes back to the pill it was in, or to the search field.
+    function restoreFocus() {
+        const pill = launcher.argumentFocus >= 0 ? pills.itemAt(launcher.argumentFocus) as ArgumentPill : null
+        if (pill)
+            pill.takeFocus()
+        else
+            search.forceActiveFocus()
+    }
 
     // Hidden is not closed: the daemon stays for the next keypress.
     onClosing: (close) => {
@@ -50,7 +61,7 @@ ApplicationWindow {
         }
         function onShownChanged() {
             if (launcher.shown)
-                search.forceActiveFocus()
+                win.restoreFocus()
         }
         // What is typed next replaces the query that stayed from before.
         function onQuerySelected() {
@@ -65,7 +76,11 @@ ApplicationWindow {
             if (launcher.panel === "actions")
                 actionPanel.takeFocus()
             else if (launcher.panel === "")
-                search.forceActiveFocus()
+                win.restoreFocus()
+        }
+        function onArgumentFocusChanged() {
+            if (launcher.panel === "" && !launcher.alertShown)
+                win.restoreFocus()
         }
     }
 
@@ -74,8 +89,14 @@ ApplicationWindow {
     Shortcut { sequence: "Escape"; onActivated: launcher.escape() }
     Shortcut { sequence: "Shift+Escape"; onActivated: launcher.popToRoot() }
     Shortcut { sequence: "Ctrl+["; onActivated: launcher.popView() }
-    Shortcut { sequence: "Up"; onActivated: launcher.helpShown ? help.scroll(-1) : launcher.up() }
-    Shortcut { sequence: "Down"; onActivated: launcher.helpShown ? help.scroll(1) : launcher.down() }
+    Shortcut {
+        sequence: "Up"
+        onActivated: launcher.helpShown ? help.scroll(-1) : win.outputShown && win.listKeys ? output.scroll(-1) : launcher.up()
+    }
+    Shortcut {
+        sequence: "Down"
+        onActivated: launcher.helpShown ? help.scroll(1) : win.outputShown && win.listKeys ? output.scroll(1) : launcher.down()
+    }
     Shortcut { sequences: ["Meta+K"]; onActivated: launcher.move(-1) }
     Shortcut { sequences: ["Meta+J"]; onActivated: launcher.move(1) }
     Shortcut { sequence: "Ctrl+N"; enabled: !win.vim; onActivated: launcher.move(1) }
@@ -86,8 +107,14 @@ ApplicationWindow {
         // Emacs's up inside a panel; the root filter everywhere else.
         onActivated: launcher.panel !== "" && !win.vim ? launcher.move(-1) : launcher.cycleFilter()
     }
-    Shortcut { sequence: "PgUp"; onActivated: launcher.helpShown ? help.scroll(-8) : launcher.move(-8) }
-    Shortcut { sequence: "PgDown"; onActivated: launcher.helpShown ? help.scroll(8) : launcher.move(8) }
+    Shortcut {
+        sequence: "PgUp"
+        onActivated: launcher.helpShown ? help.scroll(-8) : win.outputShown && win.listKeys ? output.scroll(-8) : launcher.move(-8)
+    }
+    Shortcut {
+        sequence: "PgDown"
+        onActivated: launcher.helpShown ? help.scroll(8) : win.outputShown && win.listKeys ? output.scroll(8) : launcher.move(8)
+    }
     Shortcut { sequence: "Ctrl+Up"; onActivated: launcher.jumpSection(-1) }
     Shortcut { sequence: "Ctrl+Down"; onActivated: launcher.jumpSection(1) }
     Shortcut { sequences: ["Return", "Enter"]; onActivated: launcher.activate() }
@@ -104,13 +131,18 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+Shift+C"; onActivated: launcher.runShortcut("copy") }
     Shortcut { sequence: "Alt+Shift+D"; onActivated: launcher.runShortcut("disable") }
     // The calculator's: go on from the answer, and its history's deletes.
-    Shortcut { sequences: ["Tab"]; enabled: win.listKeys; onActivated: launcher.runShortcut("keep-calculating") }
+    // Into the arguments' pills and round them, or keep calculating.
+    Shortcut { sequences: ["Tab"]; enabled: win.listKeys; onActivated: launcher.tab(false) }
+    Shortcut { sequences: ["Shift+Tab"]; enabled: win.listKeys; onActivated: launcher.tab(true) }
     // The histories' and the pickers' own: delete, pin, open.
     Shortcut { sequence: "Ctrl+D"; enabled: win.listKeys; onActivated: launcher.runKeys("Ctrl D") }
     Shortcut { sequence: "Ctrl+Shift+D"; enabled: win.listKeys; onActivated: launcher.runKeys("Ctrl Shift D") }
     Shortcut { sequence: "Ctrl+Shift+P"; enabled: win.listKeys; onActivated: launcher.runKeys("Ctrl Shift P") }
     Shortcut { sequence: "Ctrl+O"; enabled: win.listKeys; onActivated: launcher.runKeys("Ctrl O") }
     Shortcut { sequence: "Ctrl+W"; enabled: win.listKeys; onActivated: launcher.runShortcut("close-window") }
+    // A script's output: run it again, or stop it.
+    Shortcut { sequence: "Ctrl+R"; enabled: win.listKeys; onActivated: launcher.runKeys("Ctrl R") }
+    Shortcut { sequence: "Ctrl+."; enabled: win.listKeys; onActivated: launcher.runKeys("Ctrl .") }
     Shortcut { sequences: ["Ctrl+=", "Ctrl++", "Ctrl+Shift+="]; onActivated: launcher.zoomBy(1) }
     Shortcut { sequence: "Ctrl+-"; onActivated: launcher.zoomBy(-1) }
     Shortcut { sequence: "Ctrl+0"; onActivated: launcher.zoomReset() }
@@ -205,7 +237,7 @@ ApplicationWindow {
 
             MouseArea {
                 anchors.fill: parent
-                onClicked: launcher.panel === "" ? search.forceActiveFocus() : launcher.closePanel()
+                onClicked: launcher.panel === "" ? win.restoreFocus() : launcher.closePanel()
             }
 
             Item {
@@ -279,10 +311,12 @@ ApplicationWindow {
                     objectName: "search"
                     anchors.left: viewChip.visible ? viewChip.right : logo.right
                     anchors.leftMargin: win.px(14)
-                    anchors.right: filterChip.visible ? filterChip.left : parent.right
-                    anchors.rightMargin: win.px(20)
+                    anchors.right: pillRow.visible ? pillRow.left : filterChip.visible ? filterChip.left : parent.right
+                    anchors.rightMargin: pillRow.visible ? win.px(12) : win.px(20)
                     anchors.verticalCenter: parent.verticalCenter
                     focus: true
+                    // The output's view has nothing to search.
+                    readOnly: win.outputShown
                     clip: true
                     color: theme.foreground
                     selectionColor: Qt.alpha(theme.accent, 0.35)
@@ -303,7 +337,7 @@ ApplicationWindow {
 
                     Text {
                         anchors.fill: parent
-                        visible: search.text.length === 0
+                        visible: search.text.length === 0 && !pillRow.visible && !win.outputShown
                         textFormat: Text.PlainText
                         horizontalAlignment: Text.AlignLeft
                         text: launcher.placeholder
@@ -312,6 +346,36 @@ ApplicationWindow {
                         font: search.font
                         elide: Text.ElideRight
                         verticalAlignment: Text.AlignVCenter
+                    }
+                }
+
+                // The selected command's arguments: Tab goes into them, ↵
+                // runs it with them.
+                Row {
+                    id: pillRow
+                    objectName: "pills"
+                    visible: pills.count > 0
+                    anchors.right: filterChip.visible ? filterChip.left : parent.right
+                    anchors.rightMargin: win.px(16)
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: win.px(6)
+                    Repeater {
+                        id: pills
+                        model: launcher.arguments
+                        delegate: ArgumentPill {
+                            required property var modelData
+                            required property int index
+                            objectName: "pill" + index
+                            unit: win.unit
+                            argument: modelData
+                            value: launcher.argumentValues[modelData.name] || ""
+                            focused: launcher.argumentFocus === index
+                            onEdited: (value) => launcher.setArgument(modelData.name, value)
+                            onBack: launcher.argumentBack()
+                            onCycle: (step) => launcher.cycleArgument(step)
+                            onPicked: launcher.focusArgument(index)
+                            onFieldKey: (event) => win.fieldKey(event)
+                        }
                     }
                 }
 
@@ -362,7 +426,7 @@ ApplicationWindow {
             ListView {
                 id: list
                 objectName: "rows"
-                visible: !launcher.compact
+                visible: !launcher.compact && !win.outputShown
                 anchors.left: parent.left
                 anchors.right: detail.shown ? detail.left : parent.right
                 anchors.top: cardHeader.bottom
@@ -397,6 +461,19 @@ ApplicationWindow {
                         launcher.activate()
                     }
                 }
+            }
+
+            OutputPane {
+                id: output
+                objectName: "output"
+                visible: win.outputShown
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: cardHeader.bottom
+                anchors.bottom: cardFooter.top
+                unit: win.unit
+                model: launcher.output
+                running: launcher.outputRunning
             }
 
             // Switch Theme's preview and Clipboard History's detail: the
@@ -495,7 +572,7 @@ ApplicationWindow {
                 objectName: "empty"
                 anchors.centerIn: list
                 width: list.width - win.px(48)
-                visible: !launcher.compact && list.count === 0
+                visible: !launcher.compact && !win.outputShown && list.count === 0
                 spacing: win.px(6)
                 readonly property bool noCalculations: launcher.viewKind === "calculator-history" && launcher.query.length === 0
                 readonly property bool noClips: launcher.viewKind === "clipboard" && launcher.query.length === 0
@@ -588,7 +665,8 @@ ApplicationWindow {
                         width: Math.min(implicitWidth, parent.width - win.px(22) - (toastKeys.visible ? toastKeys.width + win.px(8) : 0))
                         textFormat: Text.PlainText
                         text: launcher.toastShown ? launcher.toastTitle + (launcher.toastMessage ? ": " + launcher.toastMessage : "")
-                                                  : launcher.problem || (launcher.grid ? launcher.selectedTitle : "Omago")
+                                                  : launcher.problem || (launcher.grid ? launcher.selectedTitle
+                                                                         : win.outputShown ? launcher.outputStatus : "Omago")
                         color: launcher.toastShown ? theme.foreground : launcher.problem ? theme.colors.red : theme.foreground
                         opacity: launcher.toastShown || launcher.problem ? 1 : 0.6
                         elide: Text.ElideRight

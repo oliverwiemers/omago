@@ -17,10 +17,16 @@
   "%1 could not be started": "%1 konnte nicht gestartet werden",
   "%1 disabled": "%1 deaktiviert",
   "%1 enabled": "%1 aktiviert",
+  "%1 failed (exit %2)": "%1 fehlgeschlagen (Exit-Code %2)",
+  "%1 finished": "%1 ist fertig",
   "%1 is already set up": "%1 ist schon eingerichtet",
   "%1 is no longer installed": "%1 ist nicht mehr installiert",
   "%1 is not an image": "%1 ist kein Bild",
   "%1 no longer exists": "%1 gibt es nicht mehr",
+  "%1 takes %n arguments": {
+    "one": "%1 braucht %n Argument",
+    "other": "%1 braucht %n Argumente"
+  },
   "%Ln days ago": {
     "one": "Vor %Ln Tag",
     "other": "Vor %Ln Tagen"
@@ -45,6 +51,9 @@
     "one": "Noch %n zum Einfügen mit „Nächstes einfügen“",
     "other": "Noch %n zum Einfügen mit „Nächstes einfügen“"
   },
+  "@omago.input must be none, stdin or stdin-required": "@omago.input muss none, stdin oder stdin-required sein",
+  "@omago.mode must be fullOutput, compact, silent or inline": "@omago.mode muss fullOutput, compact, silent oder inline sein",
+  "@omago.output must be text or items": "@omago.output muss text oder items sein",
   "About the selected row": "Über die gewählte Zeile",
   "Acres": {
     "one": "Acre",
@@ -86,7 +95,9 @@
   },
   "Are you sure you want to log out?": "Möchtest du dich wirklich abmelden?",
   "Are you sure you want to restart?": "Möchtest du wirklich neu starten?",
+  "Are you sure you want to run this script?": "Soll dieses Skript wirklich ausgeführt werden?",
   "Are you sure you want to shut down?": "Möchtest du wirklich herunterfahren?",
+  "Argument %1": "Argument %1",
   "Arguments": "Argumente",
   "Astronomical Units": {
     "one": "Astronomische Einheit",
@@ -100,6 +111,7 @@
   "Australian Dollar": "Australischer Dollar",
   "Back one step": "Einen Schritt zurück",
   "Back one view": "Eine Ansicht zurück",
+  "Back to the previous argument": "Zurück zum vorigen Argument",
   "Back to the start": "Zurück zum Anfang",
   "Bars": {
     "one": "Bar",
@@ -191,6 +203,7 @@
   "Colors": "Farben",
   "Command": "Befehl",
   "Commands": "Befehle",
+  "Compact": "Kompakt",
   "Compose Email": "E-Mail schreiben",
   "Content type": "Inhaltstyp",
   "Copenhagen": "Kopenhagen",
@@ -200,6 +213,7 @@
   "Copy Desktop ID": "Desktop-ID kopieren",
   "Copy Error Message": "Fehlermeldung kopieren",
   "Copy Name": "Namen kopieren",
+  "Copy Output": "Ausgabe kopieren",
   "Copy Question and Answer": "Frage und Antwort kopieren",
   "Copy Text from Image": "Text aus Bild kopieren",
   "Copy Text from QR Code": "Text aus QR-Code kopieren",
@@ -210,6 +224,7 @@
   "Copy the name": "Den Namen kopieren",
   "Copy to Clipboard": "In Zwischenablage kopieren",
   "Copying failed: %1": "Kopieren fehlgeschlagen: %1",
+  "Could not be started": "Konnte nicht gestartet werden",
   "Cubic Centimeters": {
     "one": "Kubikzentimeter",
     "other": "Kubikzentimeter"
@@ -271,6 +286,7 @@
   "Earlier": "Früher",
   "Earlier searches, in an empty search": "Frühere Suchen, bei leerer Suche",
   "Eastern Time": "US-Ostküstenzeit",
+  "Edit Script": "Skript bearbeiten",
   "Electronvolts": {
     "one": "Elektronenvolt",
     "other": "Elektronenvolt"
@@ -289,6 +305,7 @@
     "one": "Grad Fahrenheit",
     "other": "Grad Fahrenheit"
   },
+  "Failed with exit code %1": "Fehlgeschlagen mit Exit-Code %1",
   "Fallback": "Ausweichsuche",
   "Favorite": "Favorit",
   "Favorites": "Favoriten",
@@ -303,6 +320,10 @@
   },
   "File": "Datei",
   "Files": "Dateien",
+  "Fill in the command's arguments": "Die Argumente des Befehls ausfüllen",
+  "Fill in “%1” first": "Erst „%1“ ausfüllen",
+  "Filter": "Filter",
+  "Finished": "Fertig",
   "First Fourth": "Erstes Viertel",
   "First Third": "Erstes Drittel",
   "First Three Fourths": "Erste drei Viertel",
@@ -316,6 +337,7 @@
   "Food & Drink": "Essen & Trinken",
   "Forint": "Forint",
   "Frecency": "Frecency",
+  "Full Output": "Ganze Ausgabe",
   "Gallons": {
     "one": "Gallone",
     "other": "Gallonen"
@@ -403,6 +425,7 @@
   "Indian Rupee": "Indische Rupie",
   "Indonesian Rupiah": "Indonesische Rupiah",
   "Information": "Informationen",
+  "Inline": "In der Zeile",
   "Japanese Yen": "Japanischer Yen",
   "Joules": {
     "one": "Joule",
@@ -625,6 +648,7 @@
     "one": "Minute",
     "other": "Minuten"
   },
+  "Mode": "Modus",
   "Months": {
     "one": "Monat",
     "other": "Monate"
@@ -742,6 +766,7 @@
   },
   "Philippine Peso": "Philippinischer Peso",
   "Pick Color": "Farbe wählen",
+  "Pick one of the choices": "Eine der Möglichkeiten wählen",
   "Pin Emoji": "Emoji anheften",
   "Pin Entry": "Eintrag anheften",
   "Pin or unpin the emoji": "Das Emoji anheften oder lösen",
@@ -811,12 +836,22 @@
   "Romanian Leu": "Rumänischer Leu",
   "Rome": "Rom",
   "Run": "Ausführen",
+  "Run %1?": "%1 ausführen?",
+  "Run Again": "Erneut ausführen",
+  "Run Script": "Skript ausführen",
   "Run the first action": "Erste Aktion ausführen",
+  "Run the script again": "Das Skript erneut ausführen",
   "Run the second action": "Zweite Aktion ausführen",
   "Run the third action": "Dritte Aktion ausführen",
+  "Running %1…": "%1 läuft…",
+  "Running…": "Läuft…",
   "Save Alias": "Alias speichern",
   "Saved": "Gespeichert",
   "Scientific Notation": "Wissenschaftliche Notation",
+  "Script": "Skript",
+  "Script Command": "Skriptbefehl",
+  "Script Commands": "Skriptbefehle",
+  "Script Filter": "Skriptfilter",
   "Search %1…": "%1 durchsuchen…",
   "Search DuckDuckGo": "Mit DuckDuckGo suchen",
   "Search Emoji & Symbols": "Emoji & Symbole suchen",
@@ -839,6 +874,7 @@
   "Show one category": "Nur eine Kategorie zeigen",
   "Show one type of entry": "Nur eine Art von Einträgen zeigen",
   "Shut Down": "Herunterfahren",
+  "Silent": "Still",
   "Singapore": "Singapur",
   "Singapore Dollar": "Singapur-Dollar",
   "Skin Tone: %1": "Hautton: %1",
@@ -884,6 +920,8 @@
     "one": "Stone",
     "other": "Stone"
   },
+  "Stop Script": "Skript anhalten",
+  "Stop the script": "Das Skript anhalten",
   "Suggestions": "Vorschläge",
   "Swedish Krona": "Schwedische Krone",
   "Swiss Franc": "Schweizer Franken",
@@ -927,12 +965,18 @@
   "The exchange rates could not be kept: %1": "Die Wechselkurse konnten nicht gespeichert werden: %1",
   "The file manager could not be opened": "Der Dateimanager konnte nicht geöffnet werden",
   "The image is missing": "Das Bild fehlt",
+  "The script %1 is gone": "Das Skript %1 gibt es nicht mehr",
+  "The script failed": "Das Skript ist fehlgeschlagen",
+  "The script finished": "Das Skript ist fertig",
+  "The script is gone": "Das Skript gibt es nicht mehr",
+  "The script printed nothing.": "Das Skript hat nichts ausgegeben.",
   "The themes could not be listed: %1": "Die Designs konnten nicht aufgelistet werden: %1",
   "The toast's actions": "Aktionen der Meldung",
   "The window has closed": "Das Fenster wurde geschlossen",
   "Theme": "Design",
   "There is no command %1": "Es gibt keinen Befehl %1",
   "There is no other monitor": "Es gibt keinen anderen Monitor",
+  "There is no output yet": "Es gibt noch keine Ausgabe",
   "There is no text on the clipboard": "In der Zwischenablage ist kein Text",
   "Third Fourth": "Drittes Viertel",
   "This entry is no longer in Clipboard History": "Dieser Eintrag ist nicht mehr im Zwischenablageverlauf",
@@ -1000,6 +1044,7 @@
     "one": "Volt",
     "other": "Volt"
   },
+  "Waiting for output…": "Warte auf Ausgabe…",
   "Warsaw": "Warschau",
   "Watt Hours": {
     "one": "Wattstunde",
@@ -1039,6 +1084,9 @@
   "Yuan": "Yuan",
   "Zoom": "Zoom",
   "Zurich": "Zürich",
+  "argument%1 dropdown has no data": "argument%1: Die Auswahlliste hat kein data",
+  "argument%1 has unknown type %2": "argument%1 hat den unbekannten Typ %2",
+  "argument%1 is not JSON": "argument%1 ist kein JSON",
   "bash could not be started": "bash konnte nicht gestartet werden",
   "centuries": {
     "one": "Jahrhundert",
@@ -1071,6 +1119,9 @@
     "one": "Monat",
     "other": "Monate"
   },
+  "needs @raycast.mode (fullOutput, compact, silent or inline)": "braucht @raycast.mode (fullOutput, compact, silent oder inline)",
+  "needs @raycast.schemaVersion 1": "braucht @raycast.schemaVersion 1",
+  "needs @raycast.title": "braucht @raycast.title",
   "omarchy-launch-browser could not be started": "omarchy-launch-browser konnte nicht gestartet werden",
   "omarchy-shell could not be started": "omarchy-shell konnte nicht gestartet werden",
   "omarchy-theme-set could not be started": "omarchy-theme-set konnte nicht gestartet werden",
@@ -1103,5 +1154,6 @@
   "years": {
     "one": "Jahr",
     "other": "Jahre"
-  }
+  },
+  "“%1” is not one of the choices for %2": "„%1“ ist keine der Möglichkeiten für %2"
 }

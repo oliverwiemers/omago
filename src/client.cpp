@@ -31,9 +31,11 @@ const char *usage = "Usage: omago [command]\n"
                     "  show [view], hide     Show it, or hide it\n"
                     "  daemon                Start without showing it; the key binding finds it running\n"
                     "  quit                  Stop the running Omago\n"
-                    "  run <id>              Run a command without showing the launcher, or open its\n"
+                    "  run <id> [--arg <value>]...\n"
+                    "                        Run a command without showing the launcher, or open its\n"
                     "                        view: builtin:window-management.leftHalf,\n"
-                    "                        builtin:switch-windows, builtin:switch-theme, app:<desktop id>\n"
+                    "                        builtin:switch-windows, app:<desktop id>, script:<path>;\n"
+                    "                        each --arg fills the command's next argument\n"
                     "  import omacast [dir]  Add omacast's aliases, favorites, disabled commands,\n"
                     "                        what it learned, Calculator and Clipboard History and\n"
                     "                        emoji to Omago's; nothing Omago has is replaced\n"
@@ -218,9 +220,21 @@ int Client::main(int argc, char **argv, Options options) {
         std::fputs("omago: call needs a method, such as: omago call ping\n", stderr);
         return 2;
     }
-    if (command == "run" && words.size() != 2) {
-        std::fputs("omago: run needs one command id, such as: omago run builtin:window-management.leftHalf\n", stderr);
-        return 2;
+    if (command == "run") {
+        // `--arg <value>`, again for each argument, in the command's order.
+        QStringList values;
+        for (int i = 2; i < words.size(); i += 2) {
+            if (words[i] != "--arg" || i + 1 >= words.size()) {
+                std::fputs("omago: run takes a command id and then --arg <value> for each of its arguments\n", stderr);
+                return 2;
+            }
+            values << words[i + 1];
+        }
+        if (words.size() < 2) {
+            std::fputs("omago: run needs one command id, such as: omago run builtin:window-management.leftHalf\n", stderr);
+            return 2;
+        }
+        words = QStringList{"run", words[1]} + values;
     }
     if ((command == "toggle" || command == "show") && words.size() == 2 && viewCommand(words[1]).isEmpty()) {
         std::fprintf(stderr, "omago: there is no view '%s'; there are %s\n", qPrintable(words[1]),

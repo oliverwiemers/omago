@@ -17,10 +17,16 @@
   "%1 could not be started": "%1 kunne ikke startes",
   "%1 disabled": "%1 deaktiveret",
   "%1 enabled": "%1 aktiveret",
+  "%1 failed (exit %2)": "%1 mislykkedes (exitkode %2)",
+  "%1 finished": "%1 er færdig",
   "%1 is already set up": "%1 er allerede sat op",
   "%1 is no longer installed": "%1 er ikke længere installeret",
   "%1 is not an image": "%1 er ikke et billede",
   "%1 no longer exists": "%1 findes ikke længere",
+  "%1 takes %n arguments": {
+    "one": "%1 tager %n argument",
+    "other": "%1 tager %n argumenter"
+  },
   "%Ln days ago": {
     "one": "For %Ln dag siden",
     "other": "For %Ln dage siden"
@@ -45,6 +51,9 @@
     "one": "%n mere at indsætte med Indsæt næste",
     "other": "%n mere at indsætte med Indsæt næste"
   },
+  "@omago.input must be none, stdin or stdin-required": "@omago.input skal være none, stdin eller stdin-required",
+  "@omago.mode must be fullOutput, compact, silent or inline": "@omago.mode skal være fullOutput, compact, silent eller inline",
+  "@omago.output must be text or items": "@omago.output skal være text eller items",
   "About the selected row": "Om den valgte række",
   "Acres": {
     "one": "Acre",
@@ -86,7 +95,9 @@
   },
   "Are you sure you want to log out?": "Er du sikker på, at du vil logge ud?",
   "Are you sure you want to restart?": "Er du sikker på, at du vil genstarte?",
+  "Are you sure you want to run this script?": "Er du sikker på, at du vil køre dette script?",
   "Are you sure you want to shut down?": "Er du sikker på, at du vil lukke ned?",
+  "Argument %1": "Argument %1",
   "Arguments": "Argumenter",
   "Astronomical Units": {
     "one": "Astronomisk enhed",
@@ -100,6 +111,7 @@
   "Australian Dollar": "Australsk dollar",
   "Back one step": "Et skridt tilbage",
   "Back one view": "En visning tilbage",
+  "Back to the previous argument": "Tilbage til det forrige argument",
   "Back to the start": "Tilbage til starten",
   "Bars": {
     "one": "Bar",
@@ -191,6 +203,7 @@
   "Colors": "Farver",
   "Command": "Kommando",
   "Commands": "Kommandoer",
+  "Compact": "Kompakt",
   "Compose Email": "Skriv e-mail",
   "Content type": "Indholdstype",
   "Copenhagen": "København",
@@ -200,6 +213,7 @@
   "Copy Desktop ID": "Kopiér desktop-id",
   "Copy Error Message": "Kopiér fejlmeddelelse",
   "Copy Name": "Kopiér navn",
+  "Copy Output": "Kopiér output",
   "Copy Question and Answer": "Kopiér spørgsmål og svar",
   "Copy Text from Image": "Kopiér tekst fra billede",
   "Copy Text from QR Code": "Kopiér tekst fra QR-kode",
@@ -210,6 +224,7 @@
   "Copy the name": "Kopiér navnet",
   "Copy to Clipboard": "Kopiér til udklipsholder",
   "Copying failed: %1": "Kopiering mislykkedes: %1",
+  "Could not be started": "Kunne ikke startes",
   "Cubic Centimeters": {
     "one": "Kubikcentimeter",
     "other": "Kubikcentimeter"
@@ -271,6 +286,7 @@
   "Earlier": "Tidligere",
   "Earlier searches, in an empty search": "Tidligere søgninger, i en tom søgning",
   "Eastern Time": "Østamerikansk tid",
+  "Edit Script": "Redigér script",
   "Electronvolts": {
     "one": "Elektronvolt",
     "other": "Elektronvolt"
@@ -289,6 +305,7 @@
     "one": "Grad fahrenheit",
     "other": "Grader fahrenheit"
   },
+  "Failed with exit code %1": "Mislykkedes med exitkode %1",
   "Fallback": "Reservesøgning",
   "Favorite": "Favorit",
   "Favorites": "Favoritter",
@@ -303,6 +320,10 @@
   },
   "File": "Fil",
   "Files": "Filer",
+  "Fill in the command's arguments": "Udfyld kommandoens argumenter",
+  "Fill in “%1” first": "Udfyld først “%1”",
+  "Filter": "Filter",
+  "Finished": "Færdig",
   "First Fourth": "Første fjerdedel",
   "First Third": "Første tredjedel",
   "First Three Fourths": "Første tre fjerdedele",
@@ -316,6 +337,7 @@
   "Food & Drink": "Mad og drikke",
   "Forint": "Forint",
   "Frecency": "Frecency",
+  "Full Output": "Fuldt output",
   "Gallons": {
     "one": "Gallon",
     "other": "Gallons"
@@ -403,6 +425,7 @@
   "Indian Rupee": "Indisk rupee",
   "Indonesian Rupiah": "Indonesisk rupiah",
   "Information": "Oplysninger",
+  "Inline": "I rækken",
   "Japanese Yen": "Japansk yen",
   "Joules": {
     "one": "Joule",
@@ -623,6 +646,7 @@
     "one": "Minut",
     "other": "Minutter"
   },
+  "Mode": "Tilstand",
   "Months": {
     "one": "Måned",
     "other": "Måneder"
@@ -738,6 +762,7 @@
   },
   "Philippine Peso": "Filippinsk peso",
   "Pick Color": "Vælg farve",
+  "Pick one of the choices": "Vælg en af mulighederne",
   "Pin Emoji": "Fastgør emoji",
   "Pin Entry": "Fastgør post",
   "Pin or unpin the emoji": "Fastgør eller frigør emojien",
@@ -806,12 +831,22 @@
   "Romanian Leu": "Rumænsk leu",
   "Rome": "Rom",
   "Run": "Kør",
+  "Run %1?": "Kør %1?",
+  "Run Again": "Kør igen",
+  "Run Script": "Kør script",
   "Run the first action": "Kør den første handling",
+  "Run the script again": "Kør scriptet igen",
   "Run the second action": "Kør den anden handling",
   "Run the third action": "Kør den tredje handling",
+  "Running %1…": "Kører %1…",
+  "Running…": "Kører…",
   "Save Alias": "Gem alias",
   "Saved": "Gemt",
   "Scientific Notation": "Videnskabelig notation",
+  "Script": "Script",
+  "Script Command": "Scriptkommando",
+  "Script Commands": "Scriptkommandoer",
+  "Script Filter": "Scriptfilter",
   "Search %1…": "Søg i %1…",
   "Search DuckDuckGo": "Søg med DuckDuckGo",
   "Search Emoji & Symbols": "Søg emoji og symboler",
@@ -834,6 +869,7 @@
   "Show one category": "Vis kun én kategori",
   "Show one type of entry": "Vis kun én slags poster",
   "Shut Down": "Luk ned",
+  "Silent": "Stille",
   "Singapore Dollar": "Singaporeansk dollar",
   "Skin Tone: %1": "Hudfarve: %1",
   "Skin tone set": "Hudfarve valgt",
@@ -878,6 +914,8 @@
     "one": "Stone",
     "other": "Stone"
   },
+  "Stop Script": "Stop script",
+  "Stop the script": "Stop scriptet",
   "Suggestions": "Forslag",
   "Swedish Krona": "Svensk krone",
   "Swiss Franc": "Schweizerfranc",
@@ -920,12 +958,18 @@
   "The exchange rates could not be kept: %1": "Valutakurserne kunne ikke gemmes: %1",
   "The file manager could not be opened": "Filhåndteringen kunne ikke åbnes",
   "The image is missing": "Billedet mangler",
+  "The script %1 is gone": "Scriptet %1 findes ikke længere",
+  "The script failed": "Scriptet mislykkedes",
+  "The script finished": "Scriptet er færdigt",
+  "The script is gone": "Scriptet findes ikke længere",
+  "The script printed nothing.": "Scriptet skrev ingenting.",
   "The themes could not be listed: %1": "Temaerne kunne ikke vises: %1",
   "The toast's actions": "Meddelelsens handlinger",
   "The window has closed": "Vinduet er lukket",
   "Theme": "Tema",
   "There is no command %1": "Der er ingen kommando %1",
   "There is no other monitor": "Der er ingen anden skærm",
+  "There is no output yet": "Der er intet output endnu",
   "There is no text on the clipboard": "Der er ingen tekst i udklipsholderen",
   "Third Fourth": "Tredje fjerdedel",
   "This entry is no longer in Clipboard History": "Denne post er ikke længere i udklipshistorikken",
@@ -992,6 +1036,7 @@
     "one": "Volt",
     "other": "Volt"
   },
+  "Waiting for output…": "Venter på output…",
   "Warsaw": "Warszawa",
   "Watt Hours": {
     "one": "Watttime",
@@ -1031,6 +1076,9 @@
   "Yuan": "Yuan",
   "Zoom": "Zoom",
   "Zurich": "Zürich",
+  "argument%1 dropdown has no data": "argument%1: rullelisten har intet data",
+  "argument%1 has unknown type %2": "argument%1 har den ukendte type %2",
+  "argument%1 is not JSON": "argument%1 er ikke JSON",
   "bash could not be started": "bash kunne ikke startes",
   "centuries": {
     "one": "århundrede",
@@ -1063,6 +1111,9 @@
     "one": "måned",
     "other": "måneder"
   },
+  "needs @raycast.mode (fullOutput, compact, silent or inline)": "kræver @raycast.mode (fullOutput, compact, silent eller inline)",
+  "needs @raycast.schemaVersion 1": "kræver @raycast.schemaVersion 1",
+  "needs @raycast.title": "kræver @raycast.title",
   "omarchy-launch-browser could not be started": "omarchy-launch-browser kunne ikke startes",
   "omarchy-shell could not be started": "omarchy-shell kunne ikke startes",
   "omarchy-theme-set could not be started": "omarchy-theme-set kunne ikke startes",
@@ -1095,5 +1146,6 @@
   "years": {
     "one": "år",
     "other": "år"
-  }
+  },
+  "“%1” is not one of the choices for %2": "“%1” er ikke en af mulighederne for %2"
 }

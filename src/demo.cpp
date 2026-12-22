@@ -159,6 +159,87 @@ QImage preview(const DemoTheme &theme) {
     return image;
 }
 
+// Script Commands, as a user might write them: one with a choice and an
+// optional text, one that shows its output, one in its row, one that reads
+// text on its input and gives text back, and one that asks first.
+const struct {
+    const char *file;
+    const char *script;
+} scripts[] = {
+    {"disk-usage.sh", "#!/bin/bash\n"
+                      "# @raycast.schemaVersion 1\n"
+                      "# @raycast.title Disk Usage\n"
+                      "# @raycast.mode fullOutput\n"
+                      "# @raycast.packageName System\n"
+                      "# @raycast.icon \xf0\x9f\x92\xbe\n"
+                      "df -h --output=source,size,used,avail,pcent,target\n"},
+    {"open-project.sh",
+     "#!/bin/bash\n"
+     "# @raycast.schemaVersion 1\n"
+     "# @raycast.title Open Project\n"
+     "# @raycast.mode silent\n"
+     "# @raycast.packageName Developer\n"
+     "# @raycast.icon \xf0\x9f\x93\x81\n"
+     "# @raycast.argument1 {\"type\": \"dropdown\", \"placeholder\": \"Project\", \"data\": ["
+     "{\"title\": \"Tide Tables\", \"value\": \"tide-tables\"}, {\"title\": \"Harbour Map\", \"value\": \"harbour-map\"}, "
+     "{\"title\": \"Lisbon Trip\", \"value\": \"lisbon-trip\"}]}\n"
+     "# @raycast.argument2 {\"type\": \"text\", \"placeholder\": \"Branch\", \"optional\": true}\n"
+     "cd ~/Projects/\"$1\" && git switch \"${2:-main}\" >/dev/null && echo \"Opened $1\"\n"},
+    {"shout.sh", "#!/bin/bash\n"
+                 "# @omago.title Shout\n"
+                 "# @omago.packageName Text\n"
+                 "# @omago.input stdin-required\n"
+                 "# @omago.output text\n"
+                 "# @omago.placeholder Text\n"
+                 "# @omago.icon \xf0\x9f\x93\xa3\n"
+                 "tr '[:lower:]' '[:upper:]'\n"},
+    {"update-mirrors.sh", "#!/bin/bash\n"
+                          "# @raycast.schemaVersion 1\n"
+                          "# @raycast.title Update Mirrors\n"
+                          "# @raycast.mode fullOutput\n"
+                          "# @raycast.needsConfirmation true\n"
+                          "# @raycast.packageName System\n"
+                          "# @raycast.icon \xf0\x9f\x94\x84\n"
+                          "sudo reflector --latest 10 --sort rate --save /etc/pacman.d/mirrorlist\n"},
+    {"weather.sh", "#!/bin/bash\n"
+                   "# @raycast.schemaVersion 1\n"
+                   "# @raycast.title Weather\n"
+                   "# @raycast.mode inline\n"
+                   "# @raycast.refreshTime 30m\n"
+                   "# @raycast.packageName Made-up Weather\n"
+                   "# @raycast.icon \xe2\x9b\x85\n"
+                   "curl -s 'wttr.in/Lisbon?format=%t+%C'\n"},
+};
+
+// What the made-up scripts print, colours and all.
+QByteArray scriptOutput(const QString &file, const QStringList &arguments, const QByteArray &input) {
+    if (file == "disk-usage.sh")
+        return "\x1b[1mFilesystem      Size  Used Avail Use% Mounted on\x1b[0m\n"
+               "/dev/nvme0n1p2  930G  412G  518G  \x1b[32m45%\x1b[0m /\n"
+               "/dev/nvme0n1p1  1.0G  210M  814M  \x1b[32m21%\x1b[0m /boot\n"
+               "/dev/sda1       1.8T  1.6T  201G  \x1b[31m89%\x1b[0m /mnt/photos\n"
+               "tmpfs            16G  1.2G   15G   \x1b[32m8%\x1b[0m /tmp\n";
+    if (file == "open-project.sh")
+        return "Opened " + arguments.value(0).toUtf8() + "\n";
+    if (file == "shout.sh")
+        return QString::fromUtf8(input).toUpper().toUtf8();
+    if (file == "update-mirrors.sh")
+        return "\x1b[1;34m::\x1b[0m\x1b[1m Rating 10 mirrors\x1b[0m\n"
+               "  mirror.example.org          \x1b[32m41.2 MiB/s\x1b[0m\n"
+               "  ftp.made-up.net             \x1b[32m35.8 MiB/s\x1b[0m\n"
+               "  archive.nowhere.test        \x1b[33m12.1 MiB/s\x1b[0m\n"
+               "  slow.mirror.invalid         \x1b[31m 0.4 MiB/s\x1b[0m\n"
+               "\x1b[1;32m==>\x1b[0m\x1b[1m Saved /etc/pacman.d/mirrorlist\x1b[0m\n";
+    if (file == "weather.sh")
+        return "+18\xc2\xb0" "C Sunny\n";
+    return QByteArray();
+}
+
+// A script's run line is `bash -lc <line> script <folder> <path> <args…>`.
+QString scriptFile(const QString &program, const QStringList &arguments) {
+    return program == "bash" && arguments.value(2) == "script" ? QFileInfo(arguments.value(4)).fileName() : QString();
+}
+
 bool write(const QString &path, const QByteArray &contents) {
     QDir().mkpath(QFileInfo(path).absolutePath());
     QSaveFile file(path);
@@ -186,6 +267,11 @@ Demo::Files Demo::populate(const QString &root, const Paths &paths) {
     }
     write(files.hides, QByteArray());
     write(files.menu.defaults, QByteArray(menu));
+    for (const auto &script : scripts) {
+        const QString path = paths.scripts() + "/" + script.file;
+        write(path, QByteArray(script.script));
+        QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
+    }
 
     // Omarchy's state: a block of workspaces for each monitor, and the
     // theme in use.
@@ -357,7 +443,9 @@ std::unique_ptr<FakeHyprland> Demo::hyprland(const QString &directory) {
 
 bool Demo::Stage::start(const QString &, const QStringList &, const QString &) { return true; }
 
-QByteArray Demo::output(const QString &program, const QStringList &arguments) {
+QByteArray Demo::output(const QString &program, const QStringList &arguments, const QByteArray &input) {
+    if (const QString file = scriptFile(program, arguments); !file.isEmpty())
+        return scriptOutput(file, arguments.mid(5), input);
     if (program == "curl")
         return rates();
     if (program == "omarchy-theme-switcher")
@@ -378,9 +466,28 @@ QByteArray Demo::output(const QString &program, const QStringList &arguments) {
     return output;
 }
 
-void Demo::Stage::run(const QString &program, const QStringList &arguments, const QByteArray &, Done done) {
+void Demo::Stage::run(const QString &program, const QStringList &arguments, const QByteArray &input, Done done) {
     // Answered on the event loop, as a real program would be.
-    QTimer::singleShot(0, [done, output = output(program, arguments)] { done(0, output, QByteArray()); });
+    QTimer::singleShot(0, [done, output = output(program, arguments, input)] { done(0, output, QByteArray()); });
 }
 
 void Demo::Stage::later(int milliseconds, std::function<void()> then) { QTimer::singleShot(milliseconds, then); }
+
+int Demo::Stage::stream(const QString &program, const QStringList &arguments, const QByteArray &input, Output out,
+                        Finished done) {
+    // A line every so often, as a slow program would print them.
+    const QList<QByteArray> lines = output(program, arguments, input).split('\n');
+    for (int i = 0; i < lines.size(); ++i) {
+        const QByteArray line = i + 1 < lines.size() ? lines[i] + '\n' : lines[i];
+        QTimer::singleShot(StreamLineMs * i, [out, line] {
+            if (!line.isEmpty())
+                out(line);
+        });
+    }
+    QTimer::singleShot(StreamLineMs * int(lines.size()), [done] { done(0); });
+    return 1;
+}
+
+void Demo::Stage::stop(int) {}
+
+bool Demo::Stage::shell(const QStringList &) { return true; }

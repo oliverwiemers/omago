@@ -24,6 +24,7 @@
 #include "omarchymenu.h"
 #include "paths.h"
 #include "platform.h"
+#include "scriptsource.h"
 #include "stores.h"
 #include "themes.h"
 #include "windowmanager.h"
@@ -53,6 +54,8 @@ bool isTerminal(const QString &windowClass) {
 constexpr qint64 CalculationReuseMs = 1000;
 
 } // namespace
+
+const QString Backend::OutputPrefix = QStringLiteral("script-output:");
 
 Backend::Backend(const Sources &sources, Platform *platform, Hyprland *hyprland, const QString &runtimeDirectory,
                  QObject *parent)
@@ -95,6 +98,11 @@ Backend::Backend(const Sources &sources, Platform *platform, Hyprland *hyprland,
         connect(m_sources.clipboard, &ClipboardStore::changed, this, &Backend::changed);
     if (m_sources.emoji)
         connect(m_sources.emoji, &EmojiStore::changed, this, &Backend::changed);
+    if (m_sources.scripts)
+        connect(m_sources.scripts, &ScriptSource::changed, &m_rebuild, qOverload<>(&QTimer::start));
+    // Inline scripts are asked again while the window is up, never behind it.
+    m_inlineTimer.setInterval(inlineCheckMs);
+    connect(&m_inlineTimer, &QTimer::timeout, this, &Backend::refreshInline);
     m_sequenceTimer.setSingleShot(true);
     m_sequenceTimer.setInterval(PasteSequenceMs);
     connect(&m_sequenceTimer, &QTimer::timeout, this, [this] {
@@ -130,6 +138,9 @@ void Backend::rebuild() {
     const QList<RootSearch::Candidate> builtins = RootSearch::builtins();
     next += builtins;
     next += RootSearch::windowCommandCandidates();
+    if (m_sources.scripts)
+        for (const Scripts::Command &command : m_sources.scripts->commands())
+            next << scriptCandidate(command);
     // Omago's own picker stands in for the menu row it replaces.
     QSet<QString> superseded;
     for (const RootSearch::Candidate &builtin : builtins)
@@ -249,6 +260,17 @@ QList<RootSearch::Section> Backend::sections(const View &view, const QString &qu
         }
         return RootSearch::emojiSections(m_sources.emoji->data(), query, state);
     }
+    if (view.kind == "script-output") {
+        // One row, for the output's actions; the view shows the output.
+        QList<RootSearch::Section> sections;
+        if (const auto row = outputCandidate()) {
+            RootSearch::Section section;
+            section.id = QStringLiteral("output");
+            section.rows << *row;
+            sections << section;
+        }
+        return sections;
+    }
     if (view.kind != "root")
         return {};
     QHash<QString, Flea::Hit> hits;
@@ -291,6 +313,8 @@ std::optional<RootSearch::Candidate> Backend::candidate(const QString &id, const
         const Emoji::Item *item = m_sources.emoji ? m_sources.emoji->item(id.mid(RootSearch::EmojiPrefix.size())) : nullptr;
         return item ? std::optional(RootSearch::emojiCandidate(*item, m_sources.emoji->state(m_clock()))) : std::nullopt;
     }
+    if (id.startsWith(OutputPrefix))
+        return id == OutputPrefix + m_outputRun.path ? outputCandidate() : std::nullopt;
     if (id.startsWith("fallback:")) {
         for (const RootSearch::Candidate &fallback : RootSearch::fallbacks(query.trimmed()))
             if (fallback.id == id)
@@ -315,6 +339,26 @@ QList<RootSearch::Action> Backend::actions(const QString &id, const QString &que
         return item ? RootSearch::emojiActions(*item, m_sources.emoji->state(m_clock()),
                                                RootSearch::appName(appEntries(), m_activeClass))
                     : QList<RootSearch::Action>();
+    }
+    if (id.startsWith(OutputPrefix)) {
+        const Scripts::Command *command = m_sources.scripts ? m_sources.scripts->command(m_outputRun.path) : nullptr;
+        if (!command || id != OutputPrefix + m_outputRun.path)
+            return {};
+        const QString app = RootSearch::appName(appEntries(), m_activeClass);
+        const RootSearch::Action copy{"copy-output", tr("Copy Output"), "", "primary", QStringLiteral(u"\uf0c5")};
+        const RootSearch::Action paste{"paste-output", app.isEmpty() ? tr("Paste to Active App") : tr("Paste to %1").arg(app), "",
+                                       "primary", QStringLiteral(u"\uf0ea")};
+        // Text to use pastes first; a report is copied first.
+        QList<RootSearch::Action> list = command->output == "text" ? QList<RootSearch::Action>{paste, copy}
+                                                                    : QList<RootSearch::Action>{copy, paste};
+        list[0].shortcut = QStringLiteral("↵");
+        list[1].shortcut = QStringLiteral("Ctrl ↵");
+        if (m_outputRun.running)
+            list << RootSearch::Action{"stop", tr("Stop Script"), "Ctrl .", "primary", QStringLiteral(u"\uf04d")};
+        else
+            list << RootSearch::Action{"run-again", tr("Run Again"), "Ctrl R", "primary", QStringLiteral(u"\uf01e")};
+        list << RootSearch::Action{"edit-script", tr("Edit Script"), "", "configure", QStringLiteral(u"\uf044")};
+        return list;
     }
     const auto c = candidate(id, query);
     return c ? RootSearch::actionsFor(*c) : QList<RootSearch::Action>();
@@ -387,6 +431,10 @@ Outcome Backend::perform(const QString &id, const QString &action, const QString
         return clipboardAction(c, action);
     if (c.kind == "emoji")
         return emojiAction(c, action, query);
+    if (c.kind == "script")
+        return scriptAction(c, action, q, arguments, confirmed);
+    if (c.kind == "script-output")
+        return outputAction(action);
     if (c.kind == "theme") {
         if (action != "open")
             return failure(tr("Unknown action %1").arg(action));
@@ -516,11 +564,7 @@ Outcome Backend::perform(const QString &id, const QString &action, const QString
         const Apps::Entry *entry = m_sources.apps ? m_sources.apps->entry(c.appId) : nullptr;
         if (!entry)
             return failure(tr("%1 is no longer installed").arg(c.title));
-        // Through the file manager's D-Bus interface, which selects the file.
-        const QString uri = QUrl::fromLocalFile(entry->path).toString(QUrl::FullyEncoded).replace(",", "%2C");
-        if (!start({"dbus-send", "--session", "--type=method_call", "--dest=org.freedesktop.FileManager1",
-                    "/org/freedesktop/FileManager1", "org.freedesktop.FileManager1.ShowItems", "array:string:" + uri,
-                    "string:"}))
+        if (!showInFileManager(entry->path))
             return failure(tr("The file manager could not be opened"));
         return done;
     }
@@ -1206,11 +1250,17 @@ bool Backend::openLink(const ClipboardHistory::Entry &entry, QString *error) {
     return true;
 }
 
-void Backend::hud(const QString &message, bool failure) {
-    const QJsonObject osd{{"icon", failure ? QStringLiteral(u"\uf071") : QStringLiteral(u"\uf00c")},
-                          {"message", message},
-                          {"duration", failure ? 2500 : 1500}};
-    start({"omarchy-shell", "osd", "show", QString::fromUtf8(QJsonDocument(osd).toJson(QJsonDocument::Compact))});
+void Backend::hud(const QString &message, bool failure, bool printed) {
+    const auto osd = [failure](const QString &text) {
+        const QJsonObject osd{{"icon", failure ? QStringLiteral(u"\uf071") : QStringLiteral(u"\uf00c")},
+                              {"message", text},
+                              {"duration", failure ? 2500 : 1500}};
+        return QString::fromUtf8(QJsonDocument(osd).toJson(QJsonDocument::Compact));
+    };
+    if (m_platform->shell({"osd", "show", osd(message)}))
+        return;
+    const QString said = !printed ? message : failure ? tr("The script failed") : tr("The script finished");
+    start({"omarchy-shell", "osd", "show", osd(said)});
 }
 
 bool Backend::openPrivately(const QString &url, QString *error) {
@@ -1242,4 +1292,232 @@ bool Backend::openPrivately(const QString &url, QString *error) {
         return false;
     }
     return true;
+}
+
+bool Backend::showInFileManager(const QString &path) {
+    // Through the file manager's D-Bus interface, which selects the file.
+    const QString uri = QUrl::fromLocalFile(path).toString(QUrl::FullyEncoded).replace(",", "%2C");
+    return start({"dbus-send", "--session", "--type=method_call", "--dest=org.freedesktop.FileManager1",
+                  "/org/freedesktop/FileManager1", "org.freedesktop.FileManager1.ShowItems", "array:string:" + uri, "string:"});
+}
+
+RootSearch::Candidate Backend::scriptCandidate(const Scripts::Command &command) const {
+    RootSearch::Candidate c = Scripts::candidate(command);
+    if (command.mode == "inline") {
+        const InlineLine line = m_inline.value(command.path);
+        if (!line.text.isEmpty())
+            c.subtitle = line.text;
+    }
+    return c;
+}
+
+Outcome Backend::scriptAction(const RootSearch::Candidate &c, const QString &action, const QString &query,
+                              const QHash<QString, QString> &arguments, bool confirmed) {
+    const Scripts::Command *found = m_sources.scripts ? m_sources.scripts->command(c.target) : nullptr;
+    if (!found)
+        return failure(tr("The script %1 is gone").arg(c.title));
+    const Scripts::Command command = *found;
+    Outcome done;
+    done.close = true;
+    if (action == "edit-script") {
+        if (!start({"omarchy-launch-editor", command.path}))
+            return failure(tr("%1 could not be started").arg("omarchy-launch-editor"));
+        return done;
+    }
+    if (action == "show-in-file-manager") {
+        if (!showInFileManager(command.path))
+            return failure(tr("The file manager could not be opened"));
+        return done;
+    }
+    if (action != "open")
+        return failure(tr("Unknown action %1").arg(action));
+
+    const Scripts::Run run = Scripts::prepare(command, arguments);
+    if (!run.error.isEmpty())
+        return failure(run.error);
+    if (command.needsConfirmation && !confirmed) {
+        Outcome ask;
+        ask.confirm = RootSearch::Confirmation{tr("Run %1?").arg(command.title), tr("Are you sure you want to run this script?"),
+                                               tr("Run"), false};
+        return ask;
+    }
+    if (m_sources.frecency)
+        m_sources.frecency->recordVisit(c.id, query, m_clock());
+
+    // Its output, as it comes, in a view of its own.
+    if (command.mode == "fullOutput" || command.output == "text") {
+        startOutput(command, run);
+        View view;
+        view.kind = QStringLiteral("script-output");
+        view.title = command.title;
+        view.commandId = OutputPrefix + command.path;
+        Outcome push;
+        push.push = view;
+        return push;
+    }
+    if (command.mode == "silent") {
+        runScript(command, run, true);
+        return done;
+    }
+    runScript(command, run, false);
+    Outcome running;
+    running.toast = Toast{false, tr("Running %1…").arg(command.title), {}, {}};
+    return running;
+}
+
+void Backend::runScript(const Scripts::Command &command, const Scripts::Run &run, bool silent) {
+    const QStringList line = Scripts::commandLine(command, run.arguments);
+    QPointer<Backend> self(this);
+    m_platform->run(line.first(), line.mid(1), run.input,
+                    [self, command, silent](int code, const QByteArray &output, const QByteArray &errors) {
+                        if (!self)
+                            return;
+                        const Scripts::Result result = Scripts::outcome(command, code, QString::fromUtf8(output + errors));
+                        if (silent) {
+                            self->hud(result.title, result.failure, true);
+                            return;
+                        }
+                        Toast toast;
+                        toast.failure = result.failure;
+                        toast.title = result.title;
+                        toast.printed = true;
+                        if (result.failure)
+                            toast.actions << Toast::Action{"copy-error", tr("Copy Error Message"), tr("Copied to Clipboard"), {},
+                                                           result.title};
+                        emit self->notify(toast);
+                    });
+}
+
+void Backend::startOutput(const Scripts::Command &command, const Scripts::Run &run) {
+    stopOutput();
+    m_output.clear();
+    const int generation = m_outputRun.generation + 1;
+    m_outputRun = OutputRun{command.path, run, 0, true, 0, generation};
+    const QStringList line = Scripts::commandLine(command, run.arguments);
+    QPointer<Backend> self(this);
+    const int job = m_platform->stream(
+        line.first(), line.mid(1), run.input,
+        [self, generation](const QByteArray &data) {
+            if (self && self->m_outputRun.generation == generation)
+                self->m_output.append(data);
+        },
+        [self, generation](int code) {
+            if (!self || self->m_outputRun.generation != generation)
+                return;
+            self->m_outputRun.running = false;
+            self->m_outputRun.exitCode = code;
+            emit self->outputChanged();
+            emit self->changed();
+        });
+    if (m_outputRun.generation == generation)
+        m_outputRun.job = job;
+    emit outputChanged();
+}
+
+void Backend::stopOutput() {
+    if (m_outputRun.running)
+        m_platform->stop(m_outputRun.job);
+}
+
+QString Backend::outputStatus() const {
+    if (m_outputRun.path.isEmpty())
+        return QString();
+    if (m_outputRun.running)
+        return tr("Running…");
+    if (m_outputRun.exitCode == 0)
+        return tr("Finished");
+    if (m_outputRun.exitCode < 0)
+        return tr("Could not be started");
+    return tr("Failed with exit code %1").arg(m_outputRun.exitCode);
+}
+
+std::optional<RootSearch::Candidate> Backend::outputCandidate() const {
+    const Scripts::Command *command = m_sources.scripts ? m_sources.scripts->command(m_outputRun.path) : nullptr;
+    if (!command)
+        return std::nullopt;
+    RootSearch::Candidate c;
+    c.id = OutputPrefix + command->path;
+    c.kind = QStringLiteral("script-output");
+    c.title = command->title;
+    c.subtitle = outputStatus();
+    c.target = command->path;
+    c.glyph = Scripts::glyphFor(command->icon);
+    return c;
+}
+
+Outcome Backend::outputAction(const QString &action) {
+    const Scripts::Command *command = m_sources.scripts ? m_sources.scripts->command(m_outputRun.path) : nullptr;
+    if (!command)
+        return failure(tr("The script is gone"));
+    Outcome done;
+    done.close = true;
+    if (action == "copy-output" || action == "paste-output") {
+        const QString text = m_output.text();
+        if (text.isEmpty())
+            return failure(tr("There is no output yet"));
+        if (action == "copy-output") {
+            copy(text);
+            done.hud = tr("Copied to Clipboard");
+        } else {
+            paste(text);
+        }
+        return done;
+    }
+    if (action == "run-again") {
+        startOutput(*command, m_outputRun.run);
+        return Outcome();
+    }
+    if (action == "stop") {
+        stopOutput();
+        return Outcome();
+    }
+    if (action == "edit-script") {
+        if (!start({"omarchy-launch-editor", command->path}))
+            return failure(tr("%1 could not be started").arg("omarchy-launch-editor"));
+        return done;
+    }
+    return failure(tr("Unknown action %1").arg(action));
+}
+
+void Backend::setShown(bool shown) {
+    m_inlineTimer.stop();
+    if (!shown || !m_sources.scripts)
+        return;
+    // Only while there is an inline script to ask.
+    const QList<Scripts::Command> &commands = m_sources.scripts->commands();
+    if (std::none_of(commands.begin(), commands.end(), [](const Scripts::Command &c) { return c.mode == "inline"; }))
+        return;
+    refreshInline();
+    m_inlineTimer.start();
+}
+
+void Backend::refreshInline() {
+    if (!m_sources.scripts)
+        return;
+    const qint64 now = m_clock();
+    for (const Scripts::Command &command : m_sources.scripts->commands()) {
+        if (command.mode != "inline")
+            continue;
+        InlineLine &line = m_inline[command.path];
+        if (line.running || (line.at > 0 && now - line.at < qint64(command.refreshSeconds) * 1000))
+            continue;
+        line.running = true;
+        const QStringList program = Scripts::commandLine(command, {});
+        QPointer<Backend> self(this);
+        m_platform->run(program.first(), program.mid(1), QByteArray(),
+                        [self, command](int code, const QByteArray &output, const QByteArray &errors) {
+                            if (!self)
+                                return;
+                            const Scripts::Result result =
+                                Scripts::outcome(command, code, QString::fromUtf8(output + errors));
+                            InlineLine &line = self->m_inline[command.path];
+                            line = InlineLine{result.title, result.failure, self->m_clock(), false};
+                            // The row shows it where it is listed.
+                            const auto at = self->m_byId.constFind(Scripts::Prefix + command.path);
+                            if (at != self->m_byId.constEnd()) {
+                                self->m_candidates[*at] = self->scriptCandidate(command);
+                                emit self->changed();
+                            }
+                        });
+    }
 }

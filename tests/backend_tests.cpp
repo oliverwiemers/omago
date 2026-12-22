@@ -20,6 +20,8 @@
 #include "hyprland.h"
 #include "omarchymenu.h"
 #include "paths.h"
+#include "scriptsource.h"
+#include "terminal.h"
 #include "stores.h"
 #include "support.h"
 #include "themes.h"
@@ -58,6 +60,7 @@ struct Desk {
     std::unique_ptr<ThemeSource> themes;
     std::unique_ptr<ClipboardStore> clipboard;
     std::unique_ptr<EmojiStore> emoji;
+    std::unique_ptr<ScriptSource> scripts;
     std::unique_ptr<Backend> backend;
     // Until a test lets go, the keyboard stays with Omago.
     QList<std::function<void()>> released;
@@ -95,9 +98,10 @@ struct Desk {
         themes = std::make_unique<ThemeSource>(&platform, dir.path() + "/theme.name");
         clipboard = std::make_unique<ClipboardStore>(paths.data);
         emoji = std::make_unique<EmojiStore>(paths.data, Support::emojiKeywords(dir.path()));
+        scripts = std::make_unique<ScriptSource>(paths.scripts());
         backend = std::make_unique<Backend>(Backend::Sources{apps.get(), menuSource.get(), commands.get(), frecency.get(),
                                                              calculator.get(), rates.get(), windows.get(), themes.get(),
-                                                             clipboard.get(), emoji.get()},
+                                                             clipboard.get(), emoji.get(), scripts.get()},
                                             &platform, hyprland.get(), dir.path() + "/runtime");
         backend->setKeyboardRelease([this](std::function<void()> then) {
             if (holdKeyboard)
@@ -106,6 +110,16 @@ struct Desk {
                 then();
         });
         backend->rebuild();
+    }
+
+    // A script command in the scripts folder, found at once; its id.
+    QString addScript(const QString &name, const QByteArray &text) {
+        const QString path = paths.scripts() + "/" + name;
+        Support::write(path, text);
+        Support::makeExecutable(path);
+        scripts->rescan();
+        backend->rebuild();
+        return Scripts::Prefix + path;
     }
 
     // The dispatches Hyprland was sent, in order.
@@ -343,6 +357,13 @@ private slots:
 
     void theHudGoesToOmarchysOsd() {
         Desk desk;
+        // Over the shell's socket…
+        desk.backend->hud("Copied to Clipboard");
+        QCOMPARE(desk.platform.shellCalls.value(0).mid(0, 2), (QStringList{"osd", "show"}));
+        QCOMPARE(desk.platform.lastOsd(), QString("Copied to Clipboard"));
+        QVERIFY(!desk.platform.used("omarchy-shell"));
+        // …or, without one, through omarchy-shell.
+        desk.platform.shellSocket = false;
         desk.backend->hud("Copied to Clipboard");
         const Support::FakePlatform::Call call = desk.platform.lastStarted();
         QCOMPARE(call.program, QString("omarchy-shell"));
@@ -383,9 +404,8 @@ private slots:
         });
         QTRY_VERIFY(finished);
         QCOMPARE(error, QString("No focused window"));
-        const QJsonObject osd = QJsonDocument::fromJson(desk.platform.lastStarted().arguments.value(2).toUtf8()).object();
-        QCOMPARE(osd.value("message").toString(), QString("No focused window"));
-        QCOMPARE(osd.value("icon").toString(), QString(QChar(0xf071)));
+        QCOMPARE(desk.platform.lastOsd(), QString("No focused window"));
+        QCOMPARE(desk.platform.lastOsdShown().value("icon").toString(), QString(QChar(0xf071)));
         QVERIFY(desk.dispatches().isEmpty());
     }
 
@@ -610,8 +630,7 @@ private slots:
 
         desk.platform.answers["zbarimg"] = {4, {}, {}};
         desk.backend->perform(id, "copy-qr-code", QString());
-        const QJsonObject osd = QJsonDocument::fromJson(desk.platform.lastStarted().arguments.value(2).toUtf8()).object();
-        QCOMPARE(osd.value("message").toString(), QString("No QR code found"));
+        QCOMPARE(desk.platform.lastOsd(), QString("No QR code found"));
 
         // A file outside the history's folder is never read.
         ClipboardHistory::Observation stray = image;
@@ -653,8 +672,7 @@ private slots:
 
         desk.platform.answers["wl-paste"] = {1, {}, "Nothing is copied"};
         desk.backend->perform("builtin:paste-plain-text", "open", QString());
-        const QJsonObject osd = QJsonDocument::fromJson(desk.platform.lastStarted().arguments.value(2).toUtf8()).object();
-        QCOMPARE(osd.value("message").toString(), QString("There is no text on the clipboard"));
+        QCOMPARE(desk.platform.lastOsd(), QString("There is no text on the clipboard"));
     }
 
     void aPickedColourComesBackAsASearch() {
@@ -859,6 +877,204 @@ private slots:
         const auto sections = desk.backend->sections(View{}, "10 usd in eur", "all");
         QCOMPARE(sectionIds(sections).value(0), QString("calculator"));
         QCOMPARE(sections[0].rows.value(0).title, QString("€8.00"));
+    }
+
+    void scriptCommandsAreListedWithTheirActions() {
+        Desk desk;
+        const QString id = desk.addScript("hello.sh", "#!/bin/bash\n# @raycast.schemaVersion 1\n# @raycast.title Say Hello\n"
+                                                      "# @raycast.mode compact\n# @raycast.packageName Greetings\necho hi\n");
+        const auto sections = desk.backend->sections(View{}, "say hel", "all");
+        QCOMPARE(sections.value(0).rows.value(0).id, id);
+        const auto c = desk.backend->candidate(id);
+        QVERIFY(c);
+        QCOMPARE(c->kind, QString("script"));
+        QCOMPARE(c->subtitle, QString("Greetings"));
+        QStringList titles;
+        for (const RootSearch::Action &action : desk.backend->actions(id))
+            titles << action.title;
+        QCOMPARE(titles.mid(0, 3), (QStringList{"Run Script", "Show in File Manager", "Edit Script"}));
+
+        // Edit Script opens it in the user's editor.
+        QVERIFY(desk.backend->perform(id, "edit-script", QString()).close);
+        QCOMPARE(desk.platform.lastStarted().arguments.constLast(), desk.paths.scripts() + "/hello.sh");
+    }
+
+    void aCompactScriptSaysItRunsAndThenHowItWent() {
+        Desk desk;
+        const QString id = desk.addScript("hello.sh", "#!/bin/bash\n# @raycast.schemaVersion 1\n# @raycast.title Say Hello\n"
+                                                      "# @raycast.mode compact\necho hi\n");
+        desk.platform.holdRuns = true;
+        QSignalSpy notified(desk.backend.get(), &Backend::notify);
+        const Outcome outcome = desk.backend->perform(id, "open", "say");
+        QVERIFY(!outcome.close);
+        QCOMPARE(outcome.toast->title, QString("Running Say Hello…"));
+        // From its folder, under a login shell, its errors with its output.
+        const Support::FakePlatform::Call call = desk.platform.lastRan();
+        QCOMPARE(call.program, QString("bash"));
+        QCOMPARE(call.arguments.mid(2), (QStringList{"script", desk.paths.scripts() + "/.", desk.paths.scripts() + "/hello.sh"}));
+
+        desk.platform.answers["bash"] = {0, "working\nAll said\n", {}};
+        desk.platform.answerPending();
+        QCOMPARE(notified.count(), 1);
+        const Toast toast = notified.constFirst().constFirst().value<Toast>();
+        QCOMPARE(toast.title, QString("All said"));
+        QVERIFY(!toast.failure);
+        QVERIFY(toast.printed);
+
+        // A failure says so, and its message can be copied.
+        desk.backend->perform(id, "open", "say");
+        desk.platform.answers["bash"] = {2, QByteArray(), QByteArray()};
+        desk.platform.answerPending();
+        const Toast failed = notified.constLast().constFirst().value<Toast>();
+        QVERIFY(failed.failure);
+        QCOMPARE(failed.title, QString("Say Hello failed (exit 2)"));
+        QCOMPARE(failed.actions.value(0).title, QString("Copy Error Message"));
+    }
+
+    void aSilentScriptClosesAndShowsItsLastLineInTheOsd() {
+        Desk desk;
+        const QString id = desk.addScript("mute.sh", "#!/bin/bash\n# @raycast.schemaVersion 1\n# @raycast.title Mute\n"
+                                                     "# @raycast.mode silent\necho Muted\n");
+        desk.platform.answers["bash"] = {0, "\x1b[32mMuted\x1b[0m\n", {}};
+        QVERIFY(desk.backend->perform(id, "open", QString()).close);
+        QCOMPARE(desk.platform.lastOsd(), QString("Muted"));
+        // What a script printed never goes into another program's
+        // arguments: without the shell's socket the OSD says it in Omago's
+        // own words.
+        desk.platform.shellSocket = false;
+        desk.backend->perform(id, "open", QString());
+        QCOMPARE(desk.platform.lastStarted().program, QString("omarchy-shell"));
+        QVERIFY(!desk.platform.lastStarted().arguments.join(' ').contains("Muted"));
+        QVERIFY(desk.platform.lastStarted().arguments.join(' ').contains("The script finished"));
+    }
+
+    void argumentsAreCheckedThenPassedInOrder() {
+        Desk desk;
+        const QString id = desk.addScript(
+            "project.sh", "#!/bin/bash\n# @raycast.schemaVersion 1\n# @raycast.title Open Project\n# @raycast.mode silent\n"
+                          "# @raycast.argument1 {\"type\":\"dropdown\",\"placeholder\":\"Project\",\"data\":["
+                          "{\"title\":\"Tide\",\"value\":\"tide\"},{\"title\":\"Map\",\"value\":\"map\"}]}\n"
+                          "# @raycast.argument2 {\"type\":\"text\",\"placeholder\":\"Branch\",\"optional\":true}\n"
+                          "# @raycast.argument3 {\"type\":\"text\",\"placeholder\":\"Note\",\"percentEncoded\":true,"
+                          "\"optional\":true}\n");
+        const auto c = desk.backend->candidate(id);
+        QCOMPARE(c->arguments.size(), 3);
+        QCOMPARE(c->arguments[0].type, QString("dropdown"));
+        QCOMPARE(c->arguments[0].options.size(), 2);
+        QVERIFY(!c->arguments[1].required);
+
+        const int before = int(desk.platform.ran.size());
+        Outcome missing = desk.backend->perform(id, "open", QString());
+        QVERIFY(missing.toast && missing.toast->failure);
+        QCOMPARE(missing.toast->title, QString("Fill in “Project” first"));
+        Outcome unknown = desk.backend->perform(id, "open", QString(), {{"argument1", "moon"}});
+        QCOMPARE(unknown.toast->title, QString("“moon” is not one of the choices for Project"));
+        QCOMPARE(desk.platform.ran.size(), before);
+
+        desk.backend->perform(id, "open", QString(), {{"argument1", "map"}, {"argument3", "a b&c"}});
+        QCOMPARE(desk.platform.lastRan().arguments.mid(5), (QStringList{"map", "", "a%20b%26c"}));
+    }
+
+    void aScriptThatAsksFirstRunsOnlyOnceConfirmed() {
+        Desk desk;
+        const QString id = desk.addScript("wipe.sh", "#!/bin/bash\n# @raycast.schemaVersion 1\n# @raycast.title Empty Trash\n"
+                                                     "# @raycast.mode silent\n# @raycast.needsConfirmation true\n");
+        const Outcome ask = desk.backend->perform(id, "open", QString());
+        QVERIFY(ask.confirm);
+        QCOMPARE(ask.confirm->title, QString("Run Empty Trash?"));
+        QVERIFY(!desk.platform.used("bash"));
+        QVERIFY(desk.backend->perform(id, "open", QString(), {}, true).close);
+        QVERIFY(desk.platform.used("bash"));
+    }
+
+    void fullOutputStreamsIntoItsViewAndCanRunAgainOrStop() {
+        Desk desk;
+        const QString id = desk.addScript("disk.sh", "#!/bin/bash\n# @raycast.schemaVersion 1\n# @raycast.title Disk Usage\n"
+                                                     "# @raycast.mode fullOutput\ndf -h\n");
+        const Outcome outcome = desk.backend->perform(id, "open", "disk");
+        QVERIFY(outcome.push);
+        QCOMPARE(outcome.push->kind, QString("script-output"));
+        QCOMPARE(outcome.push->title, QString("Disk Usage"));
+        QVERIFY(desk.backend->outputRunning());
+        QCOMPARE(desk.backend->outputStatus(), QString("Running…"));
+        const auto rows = desk.backend->sections(*outcome.push, QString(), "all");
+        const QString outputId = rows.value(0).rows.value(0).id;
+        QVERIFY(outputId.startsWith(Backend::OutputPrefix));
+
+        // While it runs, ↵ copies what is there and Ctrl+. stops it.
+        auto keys = [&] {
+            QStringList out;
+            for (const RootSearch::Action &action : desk.backend->actions(outputId))
+                out << action.title + "=" + action.shortcut;
+            return out;
+        };
+        QVERIFY(keys().contains("Stop Script=Ctrl ."));
+        const int job = desk.platform.lastStream();
+        desk.platform.send(job, "Filesystem \x1b[1mSize\x1b[0m\n/dev/a 9");
+        desk.platform.send(job, "30G\n");
+        auto *output = qobject_cast<TerminalModel *>(desk.backend->output());
+        QCOMPARE(output->text(), QString("Filesystem Size\n/dev/a 930G"));
+
+        desk.platform.end(job, 0);
+        QVERIFY(!desk.backend->outputRunning());
+        QCOMPARE(desk.backend->outputStatus(), QString("Finished"));
+        QVERIFY(keys().contains("Run Again=Ctrl R"));
+        QCOMPARE(keys().value(0), QString("Copy Output=↵"));
+        const Outcome copied = desk.backend->perform(outputId, "copy-output", QString());
+        QCOMPARE(copied.hud, QString("Copied to Clipboard"));
+        QCOMPARE(desk.platform.lastRan().program, QString("wl-copy"));
+        QCOMPARE(desk.platform.lastRan().input, QByteArray("Filesystem Size\n/dev/a 930G"));
+
+        // Run Again starts over; Stop ends it, and says how.
+        desk.backend->perform(outputId, "run-again", QString());
+        QCOMPARE(desk.platform.lastStream(), job + 1);
+        QCOMPARE(output->rowCount(), 0);
+        desk.platform.send(job + 1, "late\n");
+        desk.backend->perform(outputId, "stop", QString());
+        QVERIFY(desk.platform.streams.constLast().stopped);
+        QCOMPARE(desk.backend->outputStatus(), QString("Failed with exit code 143"));
+        QCOMPARE(output->text(), QString("late"));
+        // A run that is let go of stops.
+        desk.backend->perform(outputId, "run-again", QString());
+        desk.backend->stopOutput();
+        QVERIFY(desk.platform.streams.constLast().stopped);
+    }
+
+    void textForAScriptsInputGoesOnItsStandardInput() {
+        Desk desk;
+        const QString id = desk.addScript("shout.sh", "#!/bin/bash\n# @omago.title Shout\n# @omago.input stdin-required\n"
+                                                      "# @omago.output text\n# @omago.placeholder Text\ntr a-z A-Z\n");
+        const auto c = desk.backend->candidate(id);
+        QCOMPARE(c->arguments.value(0).name, Scripts::InputArgument);
+        QCOMPARE(c->arguments.value(0).placeholder, QString("Text"));
+        const Outcome outcome = desk.backend->perform(id, "open", QString(), {{Scripts::InputArgument, "my secret"}});
+        QVERIFY(outcome.push);
+        const Support::FakePlatform::Stream &stream = desk.platform.streams.constLast();
+        QCOMPARE(stream.call.input, QByteArray("my secret"));
+        QVERIFY(!stream.call.arguments.join(' ').contains("secret"));
+        desk.platform.send(desk.platform.lastStream(), "MY SECRET\n");
+        desk.platform.end(desk.platform.lastStream(), 0);
+        // Text comes back to be pasted, or copied.
+        const QString outputId = Backend::OutputPrefix + desk.paths.scripts() + "/shout.sh";
+        QCOMPARE(desk.backend->actions(outputId).value(0).id, QString("paste-output"));
+        QVERIFY(desk.backend->perform(outputId, "paste-output", QString()).close);
+        QCOMPARE(desk.platform.lastRan().input, QByteArray("MY SECRET"));
+    }
+
+    void anInlineScriptShowsItsLastLineWhileTheWindowIsUp() {
+        Desk desk;
+        const QString id = desk.addScript("weather.sh", "#!/bin/bash\n# @raycast.schemaVersion 1\n# @raycast.title Weather\n"
+                                                        "# @raycast.mode inline\n# @raycast.refreshTime 1m\n");
+        QVERIFY(!desk.platform.used("bash"));
+        desk.platform.answers["bash"] = {0, "fetching\n+18°C Sunny\n", {}};
+        desk.backend->setShown(true);
+        QVERIFY(desk.platform.used("bash"));
+        QCOMPARE(desk.backend->candidate(id)->subtitle, QString("+18°C Sunny"));
+        // Not again before its refresh time.
+        const qsizetype runs = desk.platform.ran.size();
+        desk.backend->setShown(false);
+        desk.backend->setShown(true);
+        QCOMPARE(desk.platform.ran.size(), runs);
     }
 
     void exchangeRatesCanBeTurnedOff() {

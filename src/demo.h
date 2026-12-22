@@ -36,8 +36,8 @@ Files populate(const QString &root, const Paths &paths);
 std::unique_ptr<FakeHyprland> hyprland(const QString &directory);
 
 // What the made-up desktop's programs print: the menu's guards, the font
-// list, the bank's rates, and the themes populate() drew.
-QByteArray output(const QString &program, const QStringList &arguments);
+// list, the bank's rates, the themes populate() drew, and the scripts.
+QByteArray output(const QString &program, const QStringList &arguments, const QByteArray &input = QByteArray());
 
 // Starts nothing and runs nothing.
 class Stage : public Platform {
@@ -45,6 +45,14 @@ public:
     bool start(const QString &program, const QStringList &arguments, const QString &directory = QString()) override;
     void run(const QString &program, const QStringList &arguments, const QByteArray &input, Done done) override;
     void later(int milliseconds, std::function<void()> then) override;
+    // Prints what output() has for it, a line at a time, and ends.
+    int stream(const QString &program, const QStringList &arguments, const QByteArray &input, Output output,
+               Finished done) override;
+    void stop(int job) override;
+    // Shows nothing.
+    bool shell(const QStringList &call) override;
+
+    static constexpr int StreamLineMs = 10;
 };
 
 } // namespace Demo

@@ -12,6 +12,7 @@ struct Paths {
 
     QString configFile() const { return config + "/config.toml"; }
     QString database() const { return data + "/db"; }
+    QString scripts() const { return config + "/scripts"; }
 
     // From the XDG variables, each counted only when it is absolute, as the
     // base directory spec says; ~/.config and the rest otherwise.

@@ -660,6 +660,9 @@ QList<RootSearch::Action> RootSearch::actionsFor(const Candidate &candidate) {
         list << action("open", Text::tr("Open Menu"), "↵", "primary", QStringLiteral(u"\uf054"));
     else if (kind == "fallback")
         list << action("open", candidate.title, "↵", "primary", QStringLiteral(u"\uf002"));
+    else if (kind == "script")
+        list << action("open", candidate.scriptMode == "filter" ? Text::tr("Open Command") : Text::tr("Run Script"), "↵",
+                       "primary", QStringLiteral(u"\uf04b"));
     else
         list << action("open", Text::tr("Open Command"), "↵", "primary", QStringLiteral(u"\uf054"));
 
@@ -674,8 +677,10 @@ QList<RootSearch::Action> RootSearch::actionsFor(const Candidate &candidate) {
         list << action("copy-id", Text::tr("Copy Desktop ID"), "Ctrl Shift C", "copy", QStringLiteral(u"\uf0c5"));
     if (kind == "omarchy-action")
         list << action("copy-command", Text::tr("Copy Command"), "Ctrl Shift C", "copy", QStringLiteral(u"\uf0c5"));
-    if (kind == "app")
+    if (kind == "app" || kind == "script")
         list << action("show-in-file-manager", Text::tr("Show in File Manager"), "", "copy", QStringLiteral(u"\uf07c"));
+    if (kind == "script")
+        list << action("edit-script", Text::tr("Edit Script"), "", "copy", QStringLiteral(u"\uf044"));
 
     if (!candidate.favoriteOrder) {
         list << action("favorite-add", Text::tr("Add to Favorites"), "Ctrl Shift F", "favorites", QStringLiteral(u"\uf005"));
@@ -816,6 +821,15 @@ QList<QPair<QString, QString>> RootSearch::aboutFor(const Candidate &c, qint64 n
         add(Text::tr("Command"), c.action);
     if (c.kind == "omarchy-link")
         add(Text::tr("Opens"), c.target);
+    if (c.kind == "script") {
+        add(Text::tr("Script"), c.target);
+        const QString mode = c.scriptMode == "silent"       ? Text::tr("Silent")
+                             : c.scriptMode == "fullOutput" ? Text::tr("Full Output")
+                             : c.scriptMode == "inline"     ? Text::tr("Inline")
+                             : c.scriptMode == "filter"     ? Text::tr("Filter")
+                                                            : Text::tr("Compact");
+        add(Text::tr("Mode"), mode);
+    }
     add(Text::tr("URL"), c.url);
     QStringList arguments;
     for (const Argument &argument : c.arguments)

@@ -40,6 +40,7 @@
 #include "omarchymenu.h"
 #include "exchangerates.h"
 #include "paths.h"
+#include "scriptsource.h"
 #include "platform.h"
 #include "stores.h"
 #include "submap.h"
@@ -198,7 +199,10 @@ int main(int argc, char *argv[]) {
     ThemeSource themes(platform, demo ? made.themeName : ThemeSource::defaultCurrentFile());
     ClipboardStore clipboard(paths.data);
     EmojiStore emoji(paths.data);
-    Backend backend({&apps, &menu, &commands, &frecency, &calculator, &rates, &windows, &themes, &clipboard, &emoji},
+    // The scripts folder is made, empty and private, so it is there to find.
+    Private::makeDirectory(paths.config, paths.scripts());
+    ScriptSource scripts(paths.scripts());
+    Backend backend({&apps, &menu, &commands, &frecency, &calculator, &rates, &windows, &themes, &clipboard, &emoji, &scripts},
                     platform, &hyprland, runtime);
     QObject::connect(&backend, &Backend::failed, &app,
                      [](const QString &message) { qWarning("omago: %s", qPrintable(message)); });
@@ -276,7 +280,7 @@ int main(int argc, char *argv[]) {
     auto handle = [&](const Ipc::Request &request) -> Ipc::Reply {
         const QString what = request.words.value(0);
         if (what == "run") {
-            const QString error = launcher.run(request.words.value(1), request.clock);
+            const QString error = launcher.run(request.words.value(1), request.clock, request.words.mid(2));
             return {error.isEmpty(), error};
         }
         if (what == "import") {

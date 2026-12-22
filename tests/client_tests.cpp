@@ -130,6 +130,7 @@ private slots:
         QCOMPARE(omago({"hide", "emoji"}).exitCode, 2);
         QCOMPARE(omago({"run"}).exitCode, 2);
         QCOMPARE(omago({"run", "a", "b"}).exitCode, 2);
+        QCOMPARE(omago({"run", "a", "--arg"}).exitCode, 2);
         QVERIFY(started().isEmpty());
     }
 
@@ -263,6 +264,33 @@ private slots:
         QCOMPARE(unknown.exitCode, 1);
         QVERIFY(unknown.errors.contains("There is no command builtin:sideways"));
         QVERIFY(!state().value("shown").toBool());
+    }
+
+    void runFillsAScriptsArgumentsInOrder() {
+        const QString scripts = m_home.path() + "/.config/omago/scripts";
+        QVERIFY(Support::write(scripts + "/note.sh",
+                               "#!/bin/bash\n# @raycast.schemaVersion 1\n# @raycast.title Note\n# @raycast.mode silent\n"
+                               "# @raycast.argument1 {\"type\":\"text\",\"placeholder\":\"First\"}\n"
+                               "# @raycast.argument2 {\"type\":\"text\",\"placeholder\":\"Second\",\"optional\":true}\n"
+                               "printf '%s|%s' \"$1\" \"$2\" > \"$HOME/note.txt\"\necho noted\n"));
+        QVERIFY(Support::makeExecutable(scripts + "/note.sh"));
+        const QString id = "script:" + scripts + "/note.sh";
+        const Result result = omago({"run", id, "--arg", "one", "--arg", "two words"});
+        QCOMPARE(result.exitCode, 0);
+        QTRY_COMPARE(Support::read(m_home.path() + "/note.txt"), QByteArray("one|two words"));
+        // No shell socket here: the OSD says it in Omago's words, never
+        // with what the script printed in omarchy-shell's arguments.
+        QTRY_VERIFY(Support::read(osdLog()).contains("The script finished"));
+        QVERIFY(!Support::read(osdLog()).contains("noted"));
+        QVERIFY(!state().value("shown").toBool());
+
+        // A missing one says which; one too many, how many there are.
+        const Result missing = omago({"run", id});
+        QCOMPARE(missing.exitCode, 1);
+        QVERIFY(missing.errors.contains("Fill in “First” first"));
+        const Result many = omago({"run", id, "--arg", "a", "--arg", "b", "--arg", "c"});
+        QCOMPARE(many.exitCode, 1);
+        QVERIFY(many.errors.contains("Note takes 2 arguments"));
     }
 
     void theDemoRunsApartFromTheRealOne() {

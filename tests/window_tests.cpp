@@ -24,6 +24,8 @@
 #include "launcher.h"
 #include "omarchymenu.h"
 #include "paths.h"
+#include "scripts.h"
+#include "scriptsource.h"
 #include "stores.h"
 #include "support.h"
 #include "surface.h"
@@ -100,6 +102,7 @@ struct Fixture {
     std::unique_ptr<ThemeSource> themes;
     std::unique_ptr<ClipboardStore> clipboard;
     std::unique_ptr<EmojiStore> emoji;
+    std::unique_ptr<ScriptSource> scripts;
     std::unique_ptr<Backend> backend;
     std::unique_ptr<JsonStore> state;
     Launcher launcher;
@@ -120,7 +123,7 @@ struct Fixture {
         platform.respond = [](const Support::FakePlatform::Call &call) -> std::optional<Support::FakePlatform::Answer> {
             if (call.program != "bash" && call.program != "omarchy-theme-switcher")
                 return std::nullopt;
-            return Support::FakePlatform::Answer{0, Demo::output(call.program, call.arguments), {}};
+            return Support::FakePlatform::Answer{0, Demo::output(call.program, call.arguments, call.input), {}};
         };
         paths = Paths::under(dir.path() + "/omago");
         Demo::Files files = Demo::populate(dir.path() + "/desktop", paths);
@@ -142,9 +145,10 @@ struct Fixture {
         themes = std::make_unique<ThemeSource>(&platform, files.themeName);
         clipboard = std::make_unique<ClipboardStore>(paths.data);
         emoji = std::make_unique<EmojiStore>(paths.data, Support::emojiKeywords(dir.path()));
+        scripts = std::make_unique<ScriptSource>(paths.scripts());
         backend = std::make_unique<Backend>(Backend::Sources{apps.get(), menu.get(), commands.get(), frecency.get(),
                                                              calculator.get(), rates.get(), windows.get(), themes.get(),
-                                                             clipboard.get(), emoji.get()},
+                                                             clipboard.get(), emoji.get(), scripts.get()},
                                             &platform, hyprland, dir.path() + "/runtime");
         backend->rebuild();
         launcher.setBackend(backend.get());
@@ -193,6 +197,14 @@ struct Fixture {
 void type(QWindow *window, const QString &text) {
     for (const QChar c : text)
         QTest::keyClick(window, c.toLatin1());
+}
+
+// The last run of the script command in `file`, or an empty call.
+Support::FakePlatform::Call lastScript(const Support::FakePlatform &platform, const QString &file) {
+    for (auto call = platform.ran.crbegin(); call != platform.ran.crend(); ++call)
+        if (call->program == "bash" && call->arguments.value(2) == "script" && call->arguments.value(4).endsWith("/" + file))
+            return *call;
+    return {};
 }
 
 } // namespace
@@ -381,8 +393,7 @@ private slots:
         // Done, said in Omarchy's OSD.
         QCOMPARE(f.launcher.panel(), QString());
         QVERIFY(!f.launcher.shown());
-        QCOMPARE(f.platform.lastStarted().program, QString("omarchy-shell"));
-        QCOMPARE(f.platform.lastStarted().arguments.mid(0, 2), (QStringList{"osd", "show"}));
+        QCOMPARE(f.platform.lastOsd(), QString("Copied to Clipboard"));
 
         // Esc closes the panel before anything else, and typing goes back
         // to the search.
@@ -990,14 +1001,111 @@ private slots:
         QVERIFY2(f.warnings.isEmpty(), qPrintable(f.warnings.join('\n')));
     }
 
+    void aScriptsArgumentsAreFilledInPillsBesideTheSearch() {
+        Fixture f;
+        QVERIFY(f.open());
+        type(f.window, "open pro");
+        QTRY_COMPARE(f.row(f.launcher.selected()), Scripts::Prefix + f.paths.scripts() + "/open-project.sh");
+        QTRY_VERIFY(f.find("pills")->isVisible());
+        QVERIFY(f.find("pill0") && f.find("pill1"));
+
+        // ↵ with the project not picked asks for it in its pill.
+        QTest::keyClick(f.window, Qt::Key_Return);
+        QCOMPARE(f.launcher.argumentFocus(), 0);
+        QVERIFY(f.launcher.shown());
+        QCOMPARE(lastScript(f.platform, "open-project.sh").program, QString());
+
+        // ← → step through the choices, and a first letter jumps to one.
+        QTest::keyClick(f.window, Qt::Key_Right);
+        QCOMPARE(f.launcher.argumentValues().value("argument1").toString(), QString("tide-tables"));
+        QTest::keyClick(f.window, Qt::Key_Right);
+        QCOMPARE(f.launcher.argumentValues().value("argument1").toString(), QString("harbour-map"));
+        QTest::keyClick(f.window, Qt::Key_Left);
+        QCOMPARE(f.launcher.argumentValues().value("argument1").toString(), QString("tide-tables"));
+        QTest::keyClick(f.window, Qt::Key_L);
+        QCOMPARE(f.launcher.argumentValues().value("argument1").toString(), QString("lisbon-trip"));
+
+        // Tab goes on to the branch, which is typed into; the search stays.
+        QTest::keyClick(f.window, Qt::Key_Tab);
+        QCOMPARE(f.launcher.argumentFocus(), 1);
+        type(f.window, "dev");
+        QCOMPARE(f.launcher.argumentValues().value("argument2").toString(), QString("dev"));
+        QCOMPARE(f.search(), QString("open pro"));
+
+        // Shift+Tab goes back, Esc to the search, which keeps its keys.
+        QTest::keyClick(f.window, Qt::Key_Backtab, Qt::ShiftModifier);
+        QCOMPARE(f.launcher.argumentFocus(), 0);
+        QTest::keyClick(f.window, Qt::Key_Escape);
+        QCOMPARE(f.launcher.argumentFocus(), -1);
+        QTRY_VERIFY(f.find("search")->hasActiveFocus());
+        QVERIFY(f.launcher.shown());
+
+        // ↵ runs it with them, hidden, and says how it went.
+        QTest::keyClick(f.window, Qt::Key_Return);
+        QTRY_VERIFY(!f.launcher.shown());
+        QCOMPARE(lastScript(f.platform, "open-project.sh").arguments.mid(5), (QStringList{"lisbon-trip", "dev"}));
+        QCOMPARE(f.platform.lastOsd(), QString("Opened lisbon-trip"));
+        QVERIFY(f.launcher.argumentValues().isEmpty());
+        QVERIFY2(f.warnings.isEmpty(), qPrintable(f.warnings.join('\n')));
+    }
+
+    void aScriptsOutputShowsInItsOwnView() {
+        Fixture f;
+        QVERIFY(f.open());
+        type(f.window, "disk usage");
+        QTRY_COMPARE(f.row(f.launcher.selected()), Scripts::Prefix + f.paths.scripts() + "/disk-usage.sh");
+        QTest::keyClick(f.window, Qt::Key_Return);
+        QTRY_COMPARE(f.launcher.viewKind(), QString("script-output"));
+        QVERIFY(f.find("output")->isVisible());
+        QVERIFY(!f.find("rows")->isVisible());
+        QVERIFY(f.find("search")->property("readOnly").toBool());
+
+        const int job = f.platform.lastStream();
+        f.platform.send(job, "\x1b[1mFilesystem\x1b[0m Size\n/dev/a \x1b[31m89%\x1b[0m\n");
+        QQuickItem *lines = f.find("outputLines");
+        QTRY_COMPARE(lines->property("count").toInt(), 2);
+        QCOMPARE(f.find("status")->property("text").toString(), QString("Running…"));
+
+        // Ctrl+. stops it, Ctrl+R runs it again from the start.
+        QTest::keyClick(f.window, Qt::Key_Period, Qt::ControlModifier);
+        QVERIFY(f.platform.streams.constLast().stopped);
+        QTRY_COMPARE(f.find("status")->property("text").toString(), QString("Failed with exit code 143"));
+        QTest::keyClick(f.window, Qt::Key_R, Qt::ControlModifier);
+        QCOMPARE(f.platform.lastStream(), job + 1);
+        QTRY_COMPARE(lines->property("count").toInt(), 0);
+        f.platform.send(job + 1, "again\n");
+        f.platform.end(job + 1, 0);
+        QTRY_COMPARE(f.find("status")->property("text").toString(), QString("Finished"));
+
+        // Esc leaves the view and stops a run still going.
+        QTest::keyClick(f.window, Qt::Key_R, Qt::ControlModifier);
+        QTest::keyClick(f.window, Qt::Key_Escape);
+        QTRY_COMPARE(f.launcher.viewKind(), QString("root"));
+        QVERIFY(f.platform.streams.constLast().stopped);
+        QVERIFY(f.find("rows")->isVisible());
+        QVERIFY(!f.find("search")->property("readOnly").toBool());
+
+        // Back on the search it came from; ↵ copies what it printed, and
+        // closes.
+        QCOMPARE(f.search(), QString("disk usage"));
+        QTRY_COMPARE(f.row(f.launcher.selected()), Scripts::Prefix + f.paths.scripts() + "/disk-usage.sh");
+        QTest::keyClick(f.window, Qt::Key_Return);
+        f.platform.send(f.platform.lastStream(), "done\n");
+        f.platform.end(f.platform.lastStream(), 0);
+        QTest::keyClick(f.window, Qt::Key_Return);
+        QTRY_VERIFY(!f.launcher.shown());
+        QCOMPARE(f.platform.lastRan().program, QString("wl-copy"));
+        QCOMPARE(f.platform.lastRan().input, QByteArray("done"));
+        QVERIFY2(f.warnings.isEmpty(), qPrintable(f.warnings.join('\n')));
+    }
+
     void runDoesWhatItCanWithoutTheWindow() {
         Fixture f;
         f.surface->prepare();
         // No Hyprland here: a window command fails, in the OSD, hidden.
         QCOMPARE(f.launcher.run("builtin:window-management.leftHalf"), QString());
         QVERIFY(!f.launcher.shown());
-        const QJsonObject osd = QJsonDocument::fromJson(f.platform.lastStarted().arguments.value(2).toUtf8()).object();
-        QCOMPARE(osd.value("message").toString(), QString("Hyprland can't be reached"));
+        QCOMPARE(f.platform.lastOsd(), QString("Hyprland can't be reached"));
         QCOMPARE(f.launcher.run("builtin:nothing-like-it"), QString("There is no command builtin:nothing-like-it"));
         QVERIFY(!f.launcher.shown());
         // An app starts, hidden.

@@ -143,6 +143,16 @@ class Launcher : public QObject {
     Q_PROPERTY(bool alertDestructive READ alertDestructive NOTIFY alertChanged)
     // The keyboard shortcuts overlay (F1, ?).
     Q_PROPERTY(bool helpShown READ helpShown NOTIFY helpChanged)
+    // The selected command's arguments, as pills beside the search field:
+    // {name, type, placeholder, required, options [{title, value}]}; what is
+    // typed into each, by name; and the pill with the keyboard, -1 for none.
+    Q_PROPERTY(QVariantList arguments READ arguments NOTIFY argumentsChanged)
+    Q_PROPERTY(QVariantMap argumentValues READ argumentValues NOTIFY argumentValuesChanged)
+    Q_PROPERTY(int argumentFocus READ argumentFocus NOTIFY argumentFocusChanged)
+    // A script's output, in its view, as it comes.
+    Q_PROPERTY(QObject *output READ output NOTIFY viewChanged)
+    Q_PROPERTY(QString outputStatus READ outputStatus NOTIFY outputChanged)
+    Q_PROPERTY(bool outputRunning READ outputRunning NOTIFY outputChanged)
 
 public:
     explicit Launcher(QObject *parent = nullptr);
@@ -197,6 +207,12 @@ public:
     QString alertPrimary() const { return m_alert ? m_alert->confirmation.primary : QString(); }
     bool alertDestructive() const { return m_alert && m_alert->confirmation.destructive; }
     bool helpShown() const { return m_help; }
+    QVariantList arguments() const;
+    QVariantMap argumentValues() const;
+    int argumentFocus() const { return m_argumentFocus; }
+    QObject *output() const;
+    QString outputStatus() const;
+    bool outputRunning() const;
 
     void setRows(const QList<Row> &rows);
     void setConfig(const Config &config, const QStringList &problems);
@@ -207,8 +223,9 @@ public:
     Q_INVOKABLE void hide();
     Q_INVOKABLE void toggle(qint64 clientClock = 0);
     // Runs a row's command from outside (`omago run <id>`): shown only when
-    // it needs the window (a view, a question). The error, or empty.
-    QString run(const QString &id, qint64 clientClock = 0);
+    // it needs the window (a view, a question). `values` fill its arguments
+    // in order. The error, or empty.
+    QString run(const QString &id, qint64 clientClock = 0, const QStringList &values = {});
     // Moves the selection by `delta` rows, past the headings, stopping at
     // the ends; in a panel, its selection.
     Q_INVOKABLE void move(int delta);
@@ -254,6 +271,16 @@ public:
     // A click on another monitor: it closes the launcher like one beside the
     // card, and the window clicked gets the keyboard.
     void clickedElsewhere();
+    // What is typed into a pill.
+    Q_INVOKABLE void setArgument(const QString &name, const QString &value);
+    // The keyboard to a pill, or back to the search field with -1.
+    Q_INVOKABLE void focusArgument(int index);
+    // ← → (and ↑ ↓) on a dropdown pill: its next or previous option.
+    Q_INVOKABLE void cycleArgument(int step);
+    // Tab and Shift+Tab: through the pills, or Keep Calculating.
+    Q_INVOKABLE void tab(bool back);
+    // Backspace in an empty pill: the one before, or the search field.
+    Q_INVOKABLE void argumentBack();
     // Ctrl+= and Ctrl+- by a step of 0.1, Ctrl+0 back to the setting.
     Q_INVOKABLE void zoomBy(int steps);
     Q_INVOKABLE void zoomReset();
@@ -279,6 +306,10 @@ signals:
     void toastChanged();
     void alertChanged();
     void helpChanged();
+    void argumentsChanged();
+    void argumentValuesChanged();
+    void argumentFocusChanged();
+    void outputChanged();
     // The window should select the query, so what is typed next replaces it.
     void querySelected();
     // ↵ on a row while there is no backend; what it does is the row's action.
@@ -299,6 +330,7 @@ private:
         QString id;
         QString action;
         QString query;
+        QHash<QString, QString> arguments = {};
     };
 
     const Frame &current() const { return m_stack.constLast(); }
@@ -321,6 +353,10 @@ private:
     void runPanelItem();
     QList<RootSearch::Action> panelActions() const;
     void updateCompact();
+    // The pills follow the selected row: another command starts empty.
+    void updateArguments();
+    // The arguments typed for `id`, when they are for it.
+    QHash<QString, QString> argumentsFor(const QString &id) const;
 
     Surface *m_surface = nullptr;
     Backend *m_backend = nullptr;
@@ -343,6 +379,10 @@ private:
     QTimer m_toastTimer;
     std::optional<Alert> m_alert;
     bool m_help = false;
+    QString m_argumentsFor; // the command the pills are for
+    QList<RootSearch::Argument> m_argumentList;
+    QHash<QString, QString> m_argumentValues;
+    int m_argumentFocus = -1;
     bool m_compact = false;
     int m_historyIndex = -1;
     bool m_settingQuery = false;

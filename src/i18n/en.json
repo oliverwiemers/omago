@@ -17,10 +17,16 @@
   "%1 could not be started": "%1 could not be started",
   "%1 disabled": "%1 disabled",
   "%1 enabled": "%1 enabled",
+  "%1 failed (exit %2)": "%1 failed (exit %2)",
+  "%1 finished": "%1 finished",
   "%1 is already set up": "%1 is already set up",
   "%1 is no longer installed": "%1 is no longer installed",
   "%1 is not an image": "%1 is not an image",
   "%1 no longer exists": "%1 no longer exists",
+  "%1 takes %n arguments": {
+    "one": "%1 takes %n argument",
+    "other": "%1 takes %n arguments"
+  },
   "%Ln days ago": {
     "one": "%Ln day ago",
     "other": "%Ln days ago"
@@ -45,6 +51,9 @@
     "one": "%n more to paste with Paste Next",
     "other": "%n more to paste with Paste Next"
   },
+  "@omago.input must be none, stdin or stdin-required": "@omago.input must be none, stdin or stdin-required",
+  "@omago.mode must be fullOutput, compact, silent or inline": "@omago.mode must be fullOutput, compact, silent or inline",
+  "@omago.output must be text or items": "@omago.output must be text or items",
   "About the selected row": "About the selected row",
   "Acres": {
     "one": "Acre",
@@ -90,7 +99,9 @@
   },
   "Are you sure you want to log out?": "Are you sure you want to log out?",
   "Are you sure you want to restart?": "Are you sure you want to restart?",
+  "Are you sure you want to run this script?": "Are you sure you want to run this script?",
   "Are you sure you want to shut down?": "Are you sure you want to shut down?",
+  "Argument %1": "Argument %1",
   "Arguments": "Arguments",
   "Astronomical Units": {
     "one": "Astronomical Unit",
@@ -107,6 +118,7 @@
   "Australian Dollar": "Australian Dollar",
   "Back one step": "Back one step",
   "Back one view": "Back one view",
+  "Back to the previous argument": "Back to the previous argument",
   "Back to the start": "Back to the start",
   "Bangalore": "Bangalore",
   "Bangkok": "Bangkok",
@@ -210,6 +222,7 @@
   "Colors": "Colors",
   "Command": "Command",
   "Commands": "Commands",
+  "Compact": "Compact",
   "Compose Email": "Compose Email",
   "Content type": "Content type",
   "Copenhagen": "Copenhagen",
@@ -219,6 +232,7 @@
   "Copy Desktop ID": "Copy Desktop ID",
   "Copy Error Message": "Copy Error Message",
   "Copy Name": "Copy Name",
+  "Copy Output": "Copy Output",
   "Copy Question and Answer": "Copy Question and Answer",
   "Copy Text from Image": "Copy Text from Image",
   "Copy Text from QR Code": "Copy Text from QR Code",
@@ -229,6 +243,7 @@
   "Copy the name": "Copy the name",
   "Copy to Clipboard": "Copy to Clipboard",
   "Copying failed: %1": "Copying failed: %1",
+  "Could not be started": "Could not be started",
   "Cubic Centimeters": {
     "one": "Cubic Centimeter",
     "other": "Cubic Centimeters"
@@ -296,6 +311,7 @@
   "Earlier": "Earlier",
   "Earlier searches, in an empty search": "Earlier searches, in an empty search",
   "Eastern Time": "Eastern Time",
+  "Edit Script": "Edit Script",
   "Electronvolts": {
     "one": "Electronvolt",
     "other": "Electronvolts"
@@ -314,6 +330,7 @@
     "one": "Fahrenheit",
     "other": "Fahrenheit"
   },
+  "Failed with exit code %1": "Failed with exit code %1",
   "Fallback": "Fallback",
   "Favorite": "Favorite",
   "Favorites": "Favorites",
@@ -328,6 +345,10 @@
   },
   "File": "File",
   "Files": "Files",
+  "Fill in the command's arguments": "Fill in the command's arguments",
+  "Fill in “%1” first": "Fill in “%1” first",
+  "Filter": "Filter",
+  "Finished": "Finished",
   "First Fourth": "First Fourth",
   "First Third": "First Third",
   "First Three Fourths": "First Three Fourths",
@@ -341,6 +362,7 @@
   "Food & Drink": "Food & Drink",
   "Forint": "Forint",
   "Frecency": "Frecency",
+  "Full Output": "Full Output",
   "GMT": "GMT",
   "Gallons": {
     "one": "Gallon",
@@ -434,6 +456,7 @@
   "Indian Rupee": "Indian Rupee",
   "Indonesian Rupiah": "Indonesian Rupiah",
   "Information": "Information",
+  "Inline": "Inline",
   "Istanbul": "Istanbul",
   "Jakarta": "Jakarta",
   "Japan": "Japan",
@@ -672,6 +695,7 @@
     "one": "Minute",
     "other": "Minutes"
   },
+  "Mode": "Mode",
   "Months": {
     "one": "Month",
     "other": "Months"
@@ -798,6 +822,7 @@
   "Philippine Peso": "Philippine Peso",
   "Phoenix": "Phoenix",
   "Pick Color": "Pick Color",
+  "Pick one of the choices": "Pick one of the choices",
   "Pin Emoji": "Pin Emoji",
   "Pin Entry": "Pin Entry",
   "Pin or unpin the emoji": "Pin or unpin the emoji",
@@ -870,14 +895,24 @@
   "Romanian Leu": "Romanian Leu",
   "Rome": "Rome",
   "Run": "Run",
+  "Run %1?": "Run %1?",
+  "Run Again": "Run Again",
+  "Run Script": "Run Script",
   "Run the first action": "Run the first action",
+  "Run the script again": "Run the script again",
   "Run the second action": "Run the second action",
   "Run the third action": "Run the third action",
+  "Running %1…": "Running %1…",
+  "Running…": "Running…",
   "San Francisco": "San Francisco",
   "Santiago": "Santiago",
   "Save Alias": "Save Alias",
   "Saved": "Saved",
   "Scientific Notation": "Scientific Notation",
+  "Script": "Script",
+  "Script Command": "Script Command",
+  "Script Commands": "Script Commands",
+  "Script Filter": "Script Filter",
   "Search %1…": "Search %1…",
   "Search DuckDuckGo": "Search DuckDuckGo",
   "Search Emoji & Symbols": "Search Emoji & Symbols",
@@ -903,6 +938,7 @@
   "Show one category": "Show one category",
   "Show one type of entry": "Show one type of entry",
   "Shut Down": "Shut Down",
+  "Silent": "Silent",
   "Singapore": "Singapore",
   "Singapore Dollar": "Singapore Dollar",
   "Skin Tone: %1": "Skin Tone: %1",
@@ -949,6 +985,8 @@
     "one": "Stone",
     "other": "Stones"
   },
+  "Stop Script": "Stop Script",
+  "Stop the script": "Stop the script",
   "Suggestions": "Suggestions",
   "Swedish Krona": "Swedish Krona",
   "Swiss Franc": "Swiss Franc",
@@ -995,12 +1033,18 @@
   "The exchange rates could not be kept: %1": "The exchange rates could not be kept: %1",
   "The file manager could not be opened": "The file manager could not be opened",
   "The image is missing": "The image is missing",
+  "The script %1 is gone": "The script %1 is gone",
+  "The script failed": "The script failed",
+  "The script finished": "The script finished",
+  "The script is gone": "The script is gone",
+  "The script printed nothing.": "The script printed nothing.",
   "The themes could not be listed: %1": "The themes could not be listed: %1",
   "The toast's actions": "The toast's actions",
   "The window has closed": "The window has closed",
   "Theme": "Theme",
   "There is no command %1": "There is no command %1",
   "There is no other monitor": "There is no other monitor",
+  "There is no output yet": "There is no output yet",
   "There is no text on the clipboard": "There is no text on the clipboard",
   "Third Fourth": "Third Fourth",
   "This entry is no longer in Clipboard History": "This entry is no longer in Clipboard History",
@@ -1071,6 +1115,7 @@
     "one": "Volt",
     "other": "Volts"
   },
+  "Waiting for output…": "Waiting for output…",
   "Warsaw": "Warsaw",
   "Washington": "Washington",
   "Watt Hours": {
@@ -1111,6 +1156,9 @@
   "Yuan": "Yuan",
   "Zoom": "Zoom",
   "Zurich": "Zurich",
+  "argument%1 dropdown has no data": "argument%1 dropdown has no data",
+  "argument%1 has unknown type %2": "argument%1 has unknown type %2",
+  "argument%1 is not JSON": "argument%1 is not JSON",
   "bash could not be started": "bash could not be started",
   "centuries": {
     "one": "century",
@@ -1143,6 +1191,9 @@
     "one": "month",
     "other": "months"
   },
+  "needs @raycast.mode (fullOutput, compact, silent or inline)": "needs @raycast.mode (fullOutput, compact, silent or inline)",
+  "needs @raycast.schemaVersion 1": "needs @raycast.schemaVersion 1",
+  "needs @raycast.title": "needs @raycast.title",
   "omarchy-launch-browser could not be started": "omarchy-launch-browser could not be started",
   "omarchy-shell could not be started": "omarchy-shell could not be started",
   "omarchy-theme-set could not be started": "omarchy-theme-set could not be started",
@@ -1175,5 +1226,6 @@
   "years": {
     "one": "year",
     "other": "years"
-  }
+  },
+  "“%1” is not one of the choices for %2": "“%1” is not one of the choices for %2"
 }

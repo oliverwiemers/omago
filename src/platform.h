@@ -1,7 +1,10 @@
 #pragma once
 
 #include <QByteArray>
+#include <QHash>
 #include <QObject>
+#include <QPointer>
+#include <QProcess>
 #include <QString>
 #include <QStringList>
 #include <functional>
@@ -25,6 +28,22 @@ public:
     // Calls `then` after a pause, for what has to wait until the launcher is
     // off the screen.
     virtual void later(int milliseconds, std::function<void()> then) = 0;
+
+    // Runs a program whose output is wanted as it comes (a script's full
+    // output): `output` gets each piece of its standard output and error,
+    // `done` its exit code, -1 when it never started. The number stops it.
+    using Output = std::function<void(const QByteArray &data)>;
+    using Finished = std::function<void(int exitCode)>;
+    virtual int stream(const QString &program, const QStringList &arguments, const QByteArray &input, Output output,
+                       Finished done) = 0;
+    // Ends a program `stream` started; `done` still comes.
+    virtual void stop(int job) = 0;
+
+    // An IPC call to the running Omarchy shell (`osd show <json>`), over
+    // the shell's own socket, so what it says (a script's output, say)
+    // never shows in another process's arguments. False when there is no
+    // such socket, and nothing was sent.
+    virtual bool shell(const QStringList &call) = 0;
 };
 
 class SystemPlatform : public QObject, public Platform {
@@ -36,4 +55,20 @@ public:
     bool start(const QString &program, const QStringList &arguments, const QString &directory = QString()) override;
     void run(const QString &program, const QStringList &arguments, const QByteArray &input, Done done) override;
     void later(int milliseconds, std::function<void()> then) override;
+    int stream(const QString &program, const QStringList &arguments, const QByteArray &input, Output output,
+               Finished done) override;
+    void stop(int job) override;
+    bool shell(const QStringList &call) override;
+
+    // Where the shell listens: omarchy-shell's own rule, from the shell's
+    // folder and the display. Empty without OMARCHY_PATH or a display.
+    static QString shellSocket(const QHash<QString, QString> &environment);
+    static constexpr int shellTimeoutMs = 2000;
+
+    // A program asked to stop is killed if it hasn't ended after this long.
+    static constexpr int stopGraceMs = 2000;
+
+private:
+    QHash<int, QPointer<QProcess>> m_jobs;
+    int m_nextJob = 1;
 };

@@ -5,6 +5,8 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QHash>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QList>
 #include <QString>
 #include <QStringList>
@@ -110,6 +112,61 @@ public:
     }
 
     void later(int, std::function<void()> then) override { waiting.append(std::move(then)); }
+
+    // Calls to the Omarchy shell over its socket; without one, none go.
+    QList<QStringList> shellCalls;
+    bool shellSocket = true;
+    bool shell(const QStringList &call) override {
+        if (!shellSocket)
+            return false;
+        shellCalls.append(call);
+        return true;
+    }
+    // The last OSD sent to the shell ({icon, message, duration}), or {}.
+    QJsonObject lastOsdShown() const {
+        for (auto it = shellCalls.crbegin(); it != shellCalls.crend(); ++it)
+            if (it->mid(0, 2) == QStringList{"osd", "show"})
+                return QJsonDocument::fromJson(it->value(2).toUtf8()).object();
+        return QJsonObject();
+    }
+    QString lastOsd() const { return lastOsdShown().value("message").toString(); }
+
+    // Programs whose output streams: a test sends it and ends them.
+    struct Stream {
+        Call call;
+        Output output;
+        Finished done;
+        bool stopped = false;
+        bool ended = false;
+    };
+    QList<Stream> streams;
+    int stream(const QString &program, const QStringList &arguments, const QByteArray &input, Output output,
+               Finished done) override {
+        streams.append({{program, arguments, input, QString()}, std::move(output), std::move(done)});
+        if (missing.contains(program)) {
+            streams.last().ended = true;
+            streams.last().done(-1);
+        }
+        return int(streams.size());
+    }
+    void stop(int job) override {
+        if (job < 1 || job > streams.size() || streams[job - 1].ended)
+            return;
+        streams[job - 1].stopped = true;
+        end(job, 143);
+    }
+    // The last stream's number, or 0.
+    int lastStream() const { return int(streams.size()); }
+    void send(int job, const QByteArray &data) {
+        if (job >= 1 && job <= streams.size() && !streams[job - 1].ended)
+            streams[job - 1].output(data);
+    }
+    void end(int job, int exitCode) {
+        if (job < 1 || job > streams.size() || streams[job - 1].ended)
+            return;
+        streams[job - 1].ended = true;
+        streams[job - 1].done(exitCode);
+    }
 
     // Lets the pauses pass.
     void flush() {

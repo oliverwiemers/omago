@@ -27,11 +27,19 @@ namespace RootSearch {
 
 constexpr int SuggestionsLimit = 6;
 
-// An input a command asks for before it runs (a web search's query).
+// An input a command asks for before it runs (a web search's query, a
+// script command's $1), shown as a pill beside the search field.
 struct Argument {
+    struct Option {
+        QString title;
+        QString value;
+    };
     QString name;
     QString placeholder;
     bool required = false;
+    QString type = QStringLiteral("text"); // text, password or dropdown
+    QList<Option> options = {};            // a dropdown's
+    bool percentEncoded = false;
 };
 
 // When a row is in the root list: always, only while searching (deep
@@ -40,7 +48,7 @@ enum class When { Always, Searching, Empty };
 
 struct Candidate : Ranker::Candidate {
     QString kind;      // app, app-action, omarchy-action, omarchy-menu, omarchy-link, builtin, fallback,
-                       // calculator, calculator-history, window, theme
+                       // calculator, calculator-history, window, theme, script
     QString typeLabel; // shown on the right: Application, Command, Menu
     QString icon;      // an icon theme name or a path
     QString glyph;     // characters from a Nerd Font, for rows without an icon
@@ -73,6 +81,7 @@ struct Candidate : Ranker::Candidate {
     QString address = {};       // a window's in Switch Windows ("0x…")
     QString workspace = {};     // the name of its workspace
     QString image = {};         // a theme's preview
+    QString scriptMode = {};    // a script command's: silent, compact, fullOutput, inline or filter
     // Rows of Omarchy's menu this one stands in for, left out of the list.
     QStringList supersedes = {};
 };

@@ -83,6 +83,16 @@ Rectangle {
             ]
         },
         {
+            title: qsTr("Script Commands"),
+            keys: [
+                ["Tab", qsTr("Fill in the command's arguments")],
+                ["Shift Tab", qsTr("Back to the previous argument")],
+                ["← →", qsTr("Pick one of the choices")],
+                ["Ctrl R", qsTr("Run the script again")],
+                ["Ctrl .", qsTr("Stop the script")]
+            ]
+        },
+        {
             title: qsTr("Switch Windows"),
             keys: [
                 ["Ctrl W", qsTr("Close the window in Switch Windows")],
