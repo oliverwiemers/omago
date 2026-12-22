@@ -16,6 +16,7 @@
 #include <cstring>
 #include <ctime>
 #include <poll.h>
+#include <sys/mman.h>
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <unistd.h>
@@ -36,6 +37,10 @@ const char *usage = "Usage: omago [command]\n"
                     "                        view: builtin:window-management.leftHalf,\n"
                     "                        builtin:switch-windows, app:<desktop id>, script:<path>;\n"
                     "                        each --arg fills the command's next argument\n"
+                    "  pick [--prompt <text>] [--files] [--multi]\n"
+                    "                        Choose from the lines on standard input and print the\n"
+                    "                        choice; --files shows them as files, --multi lets Tab\n"
+                    "                        mark several. Exits with 1 when closed without one\n"
                     "  import omacast [dir]  Add omacast's aliases, favorites, disabled commands,\n"
                     "                        what it learned, Calculator and Clipboard History and\n"
                     "                        emoji to Omago's; nothing Omago has is replaced\n"
@@ -47,7 +52,7 @@ const char *usage = "Usage: omago [command]\n"
                     "  -h, --help     Show this\n"
                     "  -v, --version  Show the version\n";
 
-const QStringList commands{"toggle", "show", "hide", "daemon", "quit", "call", "run", "import"};
+const QStringList commands{"toggle", "show", "hide", "daemon", "quit", "call", "run", "import", "pick"};
 
 const struct {
     const char *name;
@@ -66,6 +71,38 @@ QString runtimeDirectory() {
         return runtime;
     const QString user = QStringLiteral("/run/user/%1").arg(getuid());
     return QFileInfo(user).isDir() ? user : QDir::tempPath();
+}
+
+QByteArray readAll(int fd) {
+    QByteArray input;
+    char buffer[65536];
+    for (;;) {
+        const ssize_t count = ::read(fd, buffer, sizeof(buffer));
+        if (count > 0)
+            input.append(buffer, count);
+        else if (count == 0 || errno != EINTR)
+            return input;
+    }
+}
+
+// The demo's daemon is this process, which has read its input already: it
+// gets the same input again on its standard input, from memory.
+bool giveBack(const QByteArray &input) {
+    const int fd = ::memfd_create("omago-pick", MFD_CLOEXEC);
+    if (fd < 0)
+        return false;
+    qsizetype written = 0;
+    while (written < input.size()) {
+        const ssize_t count = ::write(fd, input.constData() + written, size_t(input.size() - written));
+        if (count <= 0) {
+            ::close(fd);
+            return false;
+        }
+        written += count;
+    }
+    const bool given = ::lseek(fd, 0, SEEK_SET) == 0 && ::dup2(fd, STDIN_FILENO) == STDIN_FILENO;
+    ::close(fd);
+    return given;
 }
 
 int answer(const Client::Reply &reply) {
@@ -180,6 +217,33 @@ QString Client::viewCommand(const QString &name) {
     return QString();
 }
 
+QStringList Client::pickWords(const QStringList &options, const QByteArray &input, const QString &folder, QString *error) {
+    QString prompt;
+    bool files = false;
+    bool multi = false;
+    for (int i = 0; i < options.size(); ++i) {
+        const QString &option = options[i];
+        if (option == "--files" || option == "-f") {
+            files = true;
+        } else if (option == "--multi" || option == "-m") {
+            multi = true;
+        } else if ((option == "--prompt" || option == "-p") && i + 1 < options.size()) {
+            prompt = options[++i];
+        } else {
+            *error = QStringLiteral("pick takes --prompt <text>, --files and --multi, not '%1'").arg(option);
+            return {};
+        }
+    }
+    QStringList words{"pick", prompt, files ? "files" : "text", multi ? "multi" : "one", files ? folder : QString()};
+    for (QString line : QString::fromUtf8(input).split('\n')) {
+        if (line.endsWith('\r'))
+            line.chop(1);
+        if (!line.trimmed().isEmpty())
+            words << line;
+    }
+    return words.size() > 5 ? words : QStringList();
+}
+
 QString Client::daemonPath() {
     const QString self = QFileInfo(QStringLiteral("/proc/self/exe")).canonicalFilePath();
     const QString directory = QFileInfo(self).absolutePath();
@@ -248,8 +312,19 @@ int Client::main(int argc, char **argv, Options options) {
     // The daemon runs elsewhere: a folder goes to it whole.
     if (command == "import" && words.size() == 3)
         words[2] = QFileInfo(words[2]).absoluteFilePath();
+    // The options are checked first; the lines are read once it is clear
+    // where they go.
+    if (command == "pick") {
+        QString error;
+        Client::pickWords(words.mid(1), "-", QString(), &error);
+        if (!error.isEmpty()) {
+            std::fprintf(stderr, "omago: %s\n", qPrintable(error));
+            return 2;
+        }
+    }
     const bool takesView = command == "toggle" || command == "show";
-    if (command != "call" && command != "run" && command != "import" && words.size() > (takesView ? 2 : 1)) {
+    if (command != "call" && command != "run" && command != "import" && command != "pick"
+        && words.size() > (takesView ? 2 : 1)) {
         std::fprintf(stderr, "omago: %s takes no arguments\n", qPrintable(command));
         return 2;
     }
@@ -260,9 +335,25 @@ int Client::main(int argc, char **argv, Options options) {
     if (qEnvironmentVariableIsSet("OMARCHY_LOOK_SCREENSHOT"))
         becomeDaemon(daemon, argc, argv);
 
+    // What to pick from comes on standard input, never in arguments, which
+    // every local user can read; and so it goes on, over the socket.
+    QByteArray input;
+    if (command == "pick") {
+        if (::isatty(STDIN_FILENO)) {
+            std::fputs("omago: pick reads what to pick from standard input, one item a line\n", stderr);
+            return 2;
+        }
+        input = readAll(STDIN_FILENO);
+        QString error;
+        words = pickWords(words.mid(1), input, QDir::currentPath(), &error);
+        if (words.isEmpty())
+            return 1;
+    }
+
     const QString socket = options.socket.isEmpty() ? socketPath(demo) : options.socket;
     Reply reply;
-    const int timeout = command == "import" ? 60000 : command == "call" || command == "run" ? 10000 : 3000;
+    // A pick waits for the user, however long they take.
+    const int timeout = command == "pick" ? -1 : command == "import" ? 60000 : command == "call" || command == "run" ? 10000 : 3000;
     if (send(socket, words, &reply, timeout, started))
         return answer(reply);
 
@@ -274,6 +365,10 @@ int Client::main(int argc, char **argv, Options options) {
         return 1;
     }
     // The demo runs in front, and goes when it is hidden.
+    if (command == "pick" && demo && !giveBack(input)) {
+        std::fputs("omago: could not pass the lines on to the demo\n", stderr);
+        return 1;
+    }
     if (command == "daemon" || demo)
         becomeDaemon(daemon, argc, argv);
 

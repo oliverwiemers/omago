@@ -336,6 +336,7 @@
     "one": "Flydende unse",
     "other": "Flydende unser"
   },
+  "Folder": "Mappe",
   "Food & Drink": "Mad og drikke",
   "Forint": "Forint",
   "Frecency": "Frecency",
@@ -531,6 +532,9 @@
   "Local Time": "Lokal tid",
   "Location": "Placering",
   "Log Out": "Log ud",
+  "Mark": "Markér",
+  "Mark the line and go to the next": "Markér linjen og gå til den næste",
+  "Mark the line and go to the one before": "Markér linjen og gå til den forrige",
   "Maximize": "Maksimer",
   "Maximize Height": "Maksimer højden",
   "Maximize Width": "Maksimer bredden",
@@ -763,8 +767,14 @@
     "other": "Petabyte"
   },
   "Philippine Peso": "Filippinsk peso",
+  "Pick": "Vælg",
+  "Pick %n Marked": {
+    "one": "Vælg markerede (%n)",
+    "other": "Vælg markerede (%n)"
+  },
   "Pick Color": "Vælg farve",
   "Pick one of the choices": "Vælg en af mulighederne",
+  "Pick the marked lines, or the selected one": "Vælg de markerede linjer, ellers den valgte",
   "Pin Emoji": "Fastgør emoji",
   "Pin Entry": "Fastgør post",
   "Pin or unpin the emoji": "Fastgør eller frigør emojien",
@@ -1034,6 +1044,7 @@
   "Type a command after >": "Skriv en kommando efter >",
   "Type something first": "Skriv noget først",
   "Type to filter entries…": "Skriv for at filtrere poster…",
+  "Type to filter…": "Skriv for at filtrere…",
   "URL": "URL",
   "US Dollar": "Amerikansk dollar",
   "Undo": "Fortryd",
@@ -1043,6 +1054,7 @@
   "Unknown command %1": "Ukendt kommando %1",
   "Unknown emoji": "Ukendt emoji",
   "Unknown window command %1": "Ukendt vindueskommando %1",
+  "Unmark": "Fjern markering",
   "Unpin Emoji": "Frigør emoji",
   "Unpin Entry": "Frigør post",
   "Unpinned": "Frigjort",

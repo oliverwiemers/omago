@@ -20,6 +20,9 @@ public:
         // When the client started, in nanoseconds on the wall clock; 0 when
         // the asker didn't say.
         qint64 clock = 0;
+        // The asker's connection, destroyed when it hangs up: an answer
+        // that waits (a pick) can be called off then.
+        QObject *asker = nullptr;
     };
     using Reply = Client::Reply;
     using Respond = std::function<void(const Reply &reply)>;

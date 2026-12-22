@@ -336,6 +336,7 @@
     "one": "Flüssigunze",
     "other": "Flüssigunzen"
   },
+  "Folder": "Ordner",
   "Food & Drink": "Essen & Trinken",
   "Forint": "Forint",
   "Frecency": "Frecency",
@@ -532,6 +533,9 @@
   "Local Time": "Ortszeit",
   "Location": "Ort",
   "Log Out": "Abmelden",
+  "Mark": "Markieren",
+  "Mark the line and go to the next": "Zeile markieren und zur nächsten",
+  "Mark the line and go to the one before": "Zeile markieren und zur vorigen",
   "Maximize": "Maximieren",
   "Maximize Height": "Höhe maximieren",
   "Maximize Width": "Breite maximieren",
@@ -767,8 +771,14 @@
     "other": "Petabyte"
   },
   "Philippine Peso": "Philippinischer Peso",
+  "Pick": "Auswählen",
+  "Pick %n Marked": {
+    "one": "Markierte auswählen (%n)",
+    "other": "Markierte auswählen (%n)"
+  },
   "Pick Color": "Farbe wählen",
   "Pick one of the choices": "Eine der Möglichkeiten wählen",
+  "Pick the marked lines, or the selected one": "Markierte Zeilen auswählen, sonst die aktuelle",
   "Pin Emoji": "Emoji anheften",
   "Pin Entry": "Eintrag anheften",
   "Pin or unpin the emoji": "Das Emoji anheften oder lösen",
@@ -1042,6 +1052,7 @@
   "Type a command after >": "Nach > einen Befehl eingeben",
   "Type something first": "Erst etwas eingeben",
   "Type to filter entries…": "Tippen, um Einträge zu filtern…",
+  "Type to filter…": "Zum Filtern tippen…",
   "URL": "URL",
   "US Dollar": "US-Dollar",
   "Undo": "Rückgängig",
@@ -1051,6 +1062,7 @@
   "Unknown command %1": "Unbekannter Befehl %1",
   "Unknown emoji": "Unbekanntes Emoji",
   "Unknown window command %1": "Unbekannter Fensterbefehl %1",
+  "Unmark": "Markierung aufheben",
   "Unpin Emoji": "Emoji lösen",
   "Unpin Entry": "Eintrag lösen",
   "Unpinned": "Gelöst",

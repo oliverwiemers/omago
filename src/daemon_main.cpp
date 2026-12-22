@@ -3,6 +3,7 @@
 
 #include <QDateTime>
 #include <QDir>
+#include <QFile>
 #include <QGuiApplication>
 #include <QIcon>
 #include <QJsonDocument>
@@ -37,6 +38,7 @@
 #include "ipc.h"
 #include "jsonstore.h"
 #include "launcher.h"
+#include "pick.h"
 #include "omarchymenu.h"
 #include "exchangerates.h"
 #include "paths.h"
@@ -117,6 +119,25 @@ int main(int argc, char *argv[]) {
         words << "toggle";
     const QString command = words.constFirst();
     const bool looking = qEnvironmentVariableIsSet("OMARCHY_LOOK_SCREENSHOT");
+    // A pick started here (the demo, a look) brings its lines on standard
+    // input, as the client does; a look picks from made-up ones.
+    if (command == "pick") {
+        QByteArray input;
+        if (looking) {
+            input = Demo::pickInput(words.contains("--files") || words.contains("-f"));
+        } else {
+            QFile in;
+            if (in.open(stdin, QIODevice::ReadOnly))
+                input = in.readAll();
+        }
+        QString error;
+        words = Client::pickWords(words.mid(1), input, looking ? Demo::PickFolder : QDir::currentPath(), &error);
+        if (words.isEmpty()) {
+            if (!error.isEmpty())
+                std::fprintf(stderr, "omago: %s\n", qPrintable(error));
+            return error.isEmpty() ? 1 : 2;
+        }
+    }
 
     // One daemon at a time: the lock is held for as long as it runs. Whoever
     // finds it taken passes its words on to the one that has it.
@@ -129,7 +150,7 @@ int main(int argc, char *argv[]) {
                 return 0;
             Client::Reply reply;
             for (int attempt = 0; attempt < 100; ++attempt) {
-                if (Client::send(Client::socketPath(demo), words, &reply))
+                if (Client::send(Client::socketPath(demo), words, &reply, command == "pick" ? -1 : 3000))
                     return answer(reply);
                 QThread::msleep(30);
             }
@@ -271,8 +292,9 @@ int main(int argc, char *argv[]) {
     // exit() rather than quit(): quitting asks every window to close first,
     // and this window answers a close by hiding, which would call it off.
     auto leave = [] { QCoreApplication::exit(0); };
-    // A demo in front has no key binding to bring it back, so hiding ends it.
-    if (demo && command != "daemon" && !looking) {
+    // A demo in front has no key binding to bring it back, so hiding ends
+    // it. A pick's ends with its answer.
+    if (demo && command != "daemon" && command != "pick" && !looking) {
         QObject::connect(&launcher, &Launcher::shownChanged, &app, [&launcher, leave] {
             if (!launcher.shown())
                 leave();
@@ -329,6 +351,7 @@ int main(int argc, char *argv[]) {
                                                                   {"active", window->isActive()},
                                                                   {"mode", mode == Surface::Mode::Remap ? "remap" : "keep-mapped"},
                                                                   {"view", launcher.viewKind()},
+                                                                  {"rows", launcher.rows()->rowCount()},
                                                                   {"screen", window->screen() ? window->screen()->name() : QString()},
                                                               })
                                                   .toJson(QJsonDocument::Compact))};
@@ -340,6 +363,19 @@ int main(int argc, char *argv[]) {
 
     Ipc ipc(Client::socketPath(demo));
     auto serve = [&](const Ipc::Request &request, const Ipc::Respond &respond) {
+        // A pick answers once something is picked, or the window closes.
+        if (request.words.value(0) == "pick") {
+            const auto pick = Pick::fromWords(request.words);
+            if (!pick)
+                return respond({false, QStringLiteral("there is nothing to pick from")});
+            const int number = launcher.pick(*pick, request.clock, [respond](bool picked, const QStringList &values) {
+                respond({picked, values.join('\n')});
+            });
+            // An asker that gives up (Ctrl+C) takes its pick with it.
+            if (request.asker)
+                QObject::connect(request.asker, &QObject::destroyed, &launcher, [&launcher, number] { launcher.cancelPick(number); });
+            return;
+        }
         // A window command answers once Hyprland has taken it, so a key
         // binding's script learns what went wrong; the OSD says it too.
         const QString id = request.words.value(1);
@@ -358,7 +394,16 @@ int main(int argc, char *argv[]) {
 
     // Mapped now, hidden, so the first show is as quick as every later one.
     surface.prepare();
-    if (command != "daemon") {
+    if (command == "pick") {
+        // Printed where it was asked, and then this one is done. A look
+        // keeps it to take its picture.
+        Ipc::Request first;
+        first.words = words;
+        serve(first, [looking](const Ipc::Reply &reply) {
+            if (!looking)
+                QCoreApplication::exit(answer(reply));
+        });
+    } else if (command != "daemon") {
         Ipc::Request first;
         first.words = words;
         const Ipc::Reply reply = handle(first);

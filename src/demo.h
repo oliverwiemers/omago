@@ -40,6 +40,11 @@ std::unique_ptr<FakeHyprland> hyprland(const QString &directory);
 // list, the bank's rates, the themes populate() drew, and the scripts.
 QByteArray output(const QString &program, const QStringList &arguments, const QByteArray &input = QByteArray());
 
+// What a look at `omago pick` picks from: made-up branch names, or with
+// `files`, made-up paths relative to PickFolder, which doesn't exist.
+QByteArray pickInput(bool files);
+inline const QString PickFolder = QStringLiteral("/home/ada/Projects");
+
 // Starts nothing and runs nothing.
 class Stage : public Platform {
 public:

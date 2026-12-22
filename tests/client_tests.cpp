@@ -309,6 +309,69 @@ private slots:
         QVERIFY(demo.waitForFinished(5000));
     }
 
+    void pickPrintsNothingAndFailsWhenClosedWithoutAPick() {
+        // An option it doesn't take, or nothing to pick from: nothing starts.
+        const Result wrong = omago({"pick", "--sideways"});
+        QCOMPARE(wrong.exitCode, 2);
+        QVERIFY(wrong.errors.contains("not '--sideways'"));
+        QProcess empty;
+        empty.setProcessEnvironment(m_environment);
+        empty.start(OMAGO_BINARY, {"pick"});
+        empty.closeWriteChannel();
+        QVERIFY(empty.waitForFinished(5000));
+        QCOMPARE(empty.exitCode(), 1);
+        QVERIFY(started().isEmpty());
+
+        // The lines go on standard input and over the socket.
+        QCOMPARE(omago({"show"}).exitCode, 0);
+        QCOMPARE(omago({"hide"}).exitCode, 0);
+        QProcess pick;
+        pick.setProcessEnvironment(m_environment);
+        pick.start(OMAGO_BINARY, {"pick", "--prompt", "Branch", "--multi"});
+        pick.write("main\nfix/focus\n\nrelease/0.2\n");
+        pick.closeWriteChannel();
+        QTRY_COMPARE_WITH_TIMEOUT(state().value("view").toString(), QString("pick"), 5000);
+        QVERIFY(state().value("shown").toBool());
+        QCOMPARE(state().value("rows").toInt(), 3);
+        QCOMPARE(pick.state(), QProcess::Running);
+        QCOMPARE(omago({"hide"}).exitCode, 0);
+        QVERIFY(pick.waitForFinished(5000));
+        QCOMPARE(pick.exitCode(), 1);
+        QVERIFY(pick.readAllStandardOutput().isEmpty());
+        QCOMPARE(state().value("view").toString(), QString("root"));
+
+        // One that gives up takes its pick with it.
+        QProcess gone;
+        gone.setProcessEnvironment(m_environment);
+        gone.start(OMAGO_BINARY, {"pick"});
+        gone.write("a\nb\n");
+        gone.closeWriteChannel();
+        QTRY_COMPARE_WITH_TIMEOUT(state().value("view").toString(), QString("pick"), 5000);
+        gone.kill();
+        QVERIFY(gone.waitForFinished(5000));
+        QTRY_VERIFY(!state().value("shown").toBool());
+        QCOMPARE(state().value("view").toString(), QString("root"));
+    }
+
+    void theDemoPicksFromTheLinesItWasGiven() {
+        QProcess pick;
+        pick.setProcessEnvironment(m_environment);
+        pick.start(OMAGO_BINARY, {"--demo", "pick", "--files"});
+        pick.write("README.md\nsrc/\n");
+        pick.closeWriteChannel();
+        auto demoState = [this] {
+            return QJsonDocument::fromJson(omago({"--demo", "call", "window.state"}).output.toUtf8()).object();
+        };
+        QTRY_COMPARE_WITH_TIMEOUT(demoState().value("view").toString(), QString("pick"), 10000);
+        QCOMPARE(demoState().value("rows").toInt(), 2);
+        // The real one was never asked.
+        QVERIFY(started().isEmpty());
+        QCOMPARE(omago({"--demo", "hide"}).exitCode, 0);
+        QVERIFY(pick.waitForFinished(5000));
+        QCOMPARE(pick.exitCode(), 1);
+        QVERIFY(pick.readAllStandardOutput().isEmpty());
+    }
+
     void importOmacastAddsItsSettingsThroughTheDaemon() {
         QCOMPARE(omago({"import"}).exitCode, 2);
         QCOMPARE(omago({"import", "tuna"}).exitCode, 2);

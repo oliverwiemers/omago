@@ -11,6 +11,7 @@
 
 #include "clipboardhistory.h"
 #include "config.h"
+#include "pick.h"
 #include "rootsearch.h"
 #include "scripts.h"
 #include "shell.h"
@@ -34,7 +35,8 @@ class WindowManager;
 // that asks for one text (an alias, a web search's query).
 struct View {
     // root, menu, input, calculator-history, windows, themes, clipboard,
-    // emoji, or script-output (a script's output as it comes)
+    // emoji, script-output (a script's output as it comes), script-filter
+    // or pick (`omago pick`'s lines)
     QString kind = QStringLiteral("root");
     QString title;
     QString menuId;
@@ -187,6 +189,11 @@ public:
     bool filterRunning() const { return m_filter.running; }
     static constexpr int FilterDebounceMs = 120;
 
+    // `omago pick`'s lines, listed in its view while it is open.
+    void setPick(const Pick::Request &request);
+    void clearPick();
+    bool picking() const { return m_pick.has_value(); }
+
     // Where `>` finds programs to complete ($PATH, unless a test says).
     void setProgramPath(const QString &path);
 
@@ -206,6 +213,8 @@ signals:
     void notify(const Toast &toast);
     // The output view's text or state changed.
     void outputChanged();
+    // ↵ in a pick's view: what was picked, before the view closes.
+    void picked(const QStringList &values);
 
 private:
     RootSearch::Context context() const;
@@ -320,6 +329,8 @@ private:
     QString shellFile(const QString &command, bool terminal, QString *error);
     bool startShell(const QString &command, QString *error);
     Outcome shellAction(const RootSearch::Candidate &c, const QString &action);
+    std::optional<Pick::List> m_pick;
+    Outcome pickAction(const RootSearch::Candidate &c, const QString &action);
     QString m_programPath;
     mutable std::optional<QList<Shell::Executable>> m_executables;
     std::optional<RootSearch::Candidate> itemCandidate(const QString &id) const;

@@ -493,6 +493,15 @@ std::unique_ptr<FakeHyprland> Demo::hyprland(const QString &directory) {
 
 bool Demo::Stage::start(const QString &, const QStringList &, const QString &) { return true; }
 
+QByteArray Demo::pickInput(bool files) {
+    if (files)
+        return "omago/README.md\nomago/docs/SPEC.md\nomago/docs/ROADMAP.md\nomago/src/\nomago/src/launcher.cpp\n"
+               "omago/src/Main.qml\nomago/share/omago.svg\nnotes/groceries.txt\nnotes/trip-to-aarhus.md\n"
+               "talks/launcher-ideas.pdf\n";
+    return "main\nfeature/argument-pills\nfeature/script-filters\nfeature/shell-runner\nfix/focus-on-other-monitor\n"
+           "fix/emoji-skin-tones\ndocs/readme-shortcuts\nrelease/0.2\nexperiment/quicklinks\n";
+}
+
 QByteArray Demo::output(const QString &program, const QStringList &arguments, const QByteArray &input) {
     if (const QString file = scriptFile(program, arguments); !file.isEmpty())
         return scriptOutput(file, arguments.mid(5), input);

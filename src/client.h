@@ -38,6 +38,13 @@ QStringList viewNames();
 // The builtin that opens the view, or nothing for a name that isn't one.
 QString viewCommand(const QString &name);
 
+// `omago pick`'s words for the daemon: pick, the prompt, files or text,
+// multi or one, the folder relative paths are from, then the lines of
+// `input`, one item a line. Blank lines are left out. Empty, with `error`
+// set, for an option it doesn't take; empty alone when there is nothing to
+// pick from.
+QStringList pickWords(const QStringList &options, const QByteArray &input, const QString &folder, QString *error);
+
 // The daemon program: beside this one in a build, or where it is installed.
 QString daemonPath();
 

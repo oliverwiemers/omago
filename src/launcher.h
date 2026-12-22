@@ -158,6 +158,8 @@ class Launcher : public QObject {
 public:
     explicit Launcher(QObject *parent = nullptr);
 
+    using Picked = std::function<void(bool picked, const QStringList &values)>;
+
     // Without one (a test of this alone), shown is all there is.
     void setSurface(Surface *surface);
     // Without one, the rows are what setRows() gives.
@@ -227,6 +229,13 @@ public:
     // it needs the window (a view, a question). `values` fill its arguments
     // in order. The error, or empty.
     QString run(const QString &id, qint64 clientClock = 0, const QStringList &values = {});
+    // `omago pick`: shows the lines to choose from, in place of whatever was
+    // open. `done` gets what is picked, or nothing once the view closes
+    // without; a pick that comes while one is open ends that one. Returns
+    // the pick's number, for cancelPick().
+    int pick(const Pick::Request &request, qint64 clientClock, Picked done);
+    // The asker went away: its pick closes, and nobody is told.
+    void cancelPick(int number);
     // Moves the selection by `delta` rows, past the headings, stopping at
     // the ends; in a panel, its selection.
     Q_INVOKABLE void move(int delta);
@@ -359,6 +368,8 @@ private:
     void updateArguments();
     // What a view leaves behind when it closes: a script still running.
     void leave(const View &view);
+    bool pickOpen() const;
+    void finishPick(bool picked, const QStringList &values);
     // The arguments typed for `id`, when they are for it.
     QHash<QString, QString> argumentsFor(const QString &id) const;
 
@@ -391,6 +402,8 @@ private:
     int m_historyIndex = -1;
     bool m_settingQuery = false;
     std::optional<double> m_zoom;
+    Picked m_picked;
+    int m_pickNumber = 0;
     // Since the window was hidden, for the pop-to-root timeout.
     QElapsedTimer m_hiddenFor;
 };

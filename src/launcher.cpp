@@ -3,7 +3,9 @@
 #include <QCoreApplication>
 #include <QJsonObject>
 #include <QUrl>
+#include <algorithm>
 #include <cmath>
+#include <utility>
 
 #include "clipboardhistory.h"
 #include "emoji.h"
@@ -179,6 +181,7 @@ void Launcher::setBackend(Backend *backend) {
                 m_backend->hud(toast.title, toast.failure, toast.printed);
         });
         connect(m_backend, &Backend::outputChanged, this, &Launcher::outputChanged);
+        connect(m_backend, &Backend::picked, this, [this](const QStringList &values) { finishPick(true, values); });
         m_backend->setConfig(m_config);
     }
     refresh();
@@ -269,6 +272,8 @@ QString Launcher::placeholder() const {
         return tr("Search %1…").arg(view.title);
     if (view.kind == "script-filter")
         return view.placeholder.isEmpty() ? tr("Search %1…").arg(view.title) : view.placeholder;
+    if (view.kind == "pick")
+        return tr("Type to filter…");
     if (view.kind == "calculator-history")
         return tr("Search calculations…");
     if (view.kind == "windows")
@@ -557,6 +562,9 @@ void Launcher::hide() {
     clearToast();
     if (m_surface)
         m_surface->hide();
+    // A pick is over once the window goes: it isn't there to come back to.
+    if (pickOpen())
+        popToRoot();
     emit shownChanged();
 }
 
@@ -610,6 +618,40 @@ QString Launcher::run(const QString &id, qint64 clientClock, const QStringList &
     }
     apply(outcome);
     return QString();
+}
+
+int Launcher::pick(const Pick::Request &request, qint64 clientClock, Picked done) {
+    // Whatever was open goes, a pick still waiting included.
+    popToRoot();
+    if (!m_backend) {
+        done(false, {});
+        return 0;
+    }
+    m_picked = std::move(done);
+    m_backend->setPick(request);
+    show(clientClock);
+    View view;
+    view.kind = QStringLiteral("pick");
+    view.title = request.prompt.isEmpty() ? tr("Pick") : request.prompt;
+    push(view);
+    return ++m_pickNumber;
+}
+
+void Launcher::cancelPick(int number) {
+    if (number != m_pickNumber || !m_picked)
+        return;
+    m_picked = nullptr;
+    m_shown ? hide() : popToRoot();
+}
+
+bool Launcher::pickOpen() const {
+    return std::any_of(m_stack.cbegin(), m_stack.cend(), [](const Frame &frame) { return frame.view.kind == "pick"; });
+}
+
+void Launcher::finishPick(bool picked, const QStringList &values) {
+    const Picked done = std::exchange(m_picked, nullptr);
+    if (done)
+        done(picked, values);
 }
 
 void Launcher::move(int delta) {
@@ -1005,6 +1047,11 @@ void Launcher::push(const View &view) {
 void Launcher::popView() {
     if (depth() == 0 || !m_panel.isEmpty() || m_alert)
         return;
+    // A pick has nothing behind it to go back to: the window closes.
+    if (current().view.kind == "pick") {
+        hide();
+        return;
+    }
     leave(current().view);
     m_stack.removeLast();
     const Frame frame = current();
@@ -1026,6 +1073,10 @@ void Launcher::leave(const View &view) {
         m_backend->stopOutput();
     if (view.kind == "script-filter")
         m_backend->stopFilter();
+    if (view.kind == "pick") {
+        m_backend->clearPick();
+        finishPick(false, {});
+    }
 }
 
 void Launcher::popToRoot() {
@@ -1311,6 +1362,12 @@ void Launcher::cycleArgument(int step) {
 void Launcher::tab(bool back) {
     if (!m_panel.isEmpty() || m_alert || m_help)
         return;
+    // A pick of several marks the line and goes on to the next.
+    if (current().view.kind == "pick") {
+        if (runShortcut("pick-mark"))
+            move(back ? -1 : 1);
+        return;
+    }
     if (m_argumentList.isEmpty() || selectedId() != m_argumentsFor) {
         // Keep calculating with an answer, or complete a program's name.
         if (!back && !runShortcut("keep-calculating"))

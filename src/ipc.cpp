@@ -29,6 +29,7 @@ bool Ipc::serve(Handler handler) {
                 for (const QJsonValue &word : object.value("words").toArray())
                     request.words << word.toString();
                 request.clock = object.value("clock").toString().toLongLong();
+                request.asker = socket;
                 // The asker may have given up by the time the answer comes.
                 m_handler(request, [socket = QPointer<QLocalSocket>(socket)](const Reply &reply) {
                     if (!socket)

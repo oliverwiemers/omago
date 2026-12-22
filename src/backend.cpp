@@ -263,6 +263,8 @@ QList<RootSearch::Section> Backend::sections(const View &view, const QString &qu
         }
         return RootSearch::emojiSections(m_sources.emoji->data(), query, state);
     }
+    if (view.kind == "pick")
+        return m_pick ? m_pick->sections(query) : QList<RootSearch::Section>();
     if (view.kind == "script-filter") {
         const Scripts::Command *command = m_sources.scripts ? m_sources.scripts->command(m_filter.path) : nullptr;
         if (!command || view.commandId != m_filter.path)
@@ -369,6 +371,8 @@ std::optional<RootSearch::Candidate> Backend::candidate(const QString &id, const
     }
     if (id.startsWith(Scripts::ItemPrefix))
         return itemCandidate(id);
+    if (id.startsWith(Pick::Prefix))
+        return m_pick ? m_pick->candidate(id) : std::nullopt;
     if (id.startsWith("fallback:")) {
         for (const RootSearch::Candidate &fallback : RootSearch::fallbacks(query.trimmed()))
             if (fallback.id == id)
@@ -423,6 +427,8 @@ QList<RootSearch::Action> Backend::actions(const QString &id, const QString &que
         const auto c = candidate(id, query);
         return c ? Shell::actions(*c) : QList<RootSearch::Action>();
     }
+    if (id.startsWith(Pick::Prefix))
+        return m_pick ? m_pick->actions(id) : QList<RootSearch::Action>();
     const auto c = candidate(id, query);
     return c ? RootSearch::actionsFor(*c) : QList<RootSearch::Action>();
 }
@@ -502,6 +508,8 @@ Outcome Backend::perform(const QString &id, const QString &action, const QString
         return itemAction(c, action);
     if (c.kind == "shell")
         return shellAction(c, action);
+    if (c.kind == "pick")
+        return pickAction(c, action);
     if (c.kind == "theme") {
         if (action != "open")
             return failure(tr("Unknown action %1").arg(action));
@@ -1860,4 +1868,31 @@ Outcome Backend::shellAction(const RootSearch::Candidate &c, const QString &acti
         return push;
     }
     return failure(tr("Unknown action %1").arg(action));
+}
+
+void Backend::setPick(const Pick::Request &request) {
+    m_pick.emplace(request, QDir::homePath());
+    emit changed();
+}
+
+void Backend::clearPick() {
+    if (!m_pick)
+        return;
+    m_pick.reset();
+    emit changed();
+}
+
+Outcome Backend::pickAction(const RootSearch::Candidate &c, const QString &action) {
+    if (action == "pick-mark") {
+        if (m_pick->toggle(c.id))
+            emit changed();
+        return {};
+    }
+    if (action != "pick" && action != "open")
+        return failure(tr("Unknown action %1").arg(action));
+    // Said before the view closes, which ends the pick unpicked.
+    emit picked(m_pick->picked(c.id));
+    Outcome done;
+    done.close = true;
+    return done;
 }

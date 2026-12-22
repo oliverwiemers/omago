@@ -102,6 +102,14 @@ Rectangle {
             ]
         },
         {
+            title: qsTr("Pick"),
+            keys: [
+                ["Tab", qsTr("Mark the line and go to the next")],
+                ["Shift Tab", qsTr("Mark the line and go to the one before")],
+                ["↵", qsTr("Pick the marked lines, or the selected one")]
+            ]
+        },
+        {
             title: qsTr("Switch Windows"),
             keys: [
                 ["Ctrl W", qsTr("Close the window in Switch Windows")],

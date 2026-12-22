@@ -24,6 +24,7 @@
 #include "launcher.h"
 #include "omarchymenu.h"
 #include "paths.h"
+#include "pick.h"
 #include "scripts.h"
 #include "scriptsource.h"
 #include "shell.h"
@@ -1164,6 +1165,85 @@ private slots:
         QTest::keyClick(f.window, Qt::Key_Return);
         QTRY_VERIFY(!f.launcher.shown());
         QCOMPARE(f.platform.lastStarted().program, QString("omarchy-launch-terminal"));
+        QVERIFY2(f.warnings.isEmpty(), qPrintable(f.warnings.join('\n')));
+    }
+
+    void aPickListsItsLinesAndAnswersWithWhatWasPicked() {
+        Fixture f;
+        f.surface->prepare();
+        int answers = 0;
+        bool picked = false;
+        QStringList values;
+        auto done = [&](bool yes, const QStringList &lines) {
+            ++answers;
+            picked = yes;
+            values = lines;
+        };
+        Pick::Request request;
+        request.prompt = "Branch";
+        request.multi = true;
+        request.lines = {"main", "feature/pills", "feature/filters", "fix/focus"};
+        f.launcher.pick(request, 0, done);
+        QVERIFY(f.launcher.shown());
+        QVERIFY(QTest::qWaitForWindowActive(f.window));
+        QCOMPARE(f.launcher.viewKind(), QString("pick"));
+        QCOMPARE(f.find("viewChip")->isVisible(), true);
+        QCOMPARE(f.launcher.placeholder(), QString("Type to filter…"));
+        QTRY_COMPARE(f.row(f.launcher.selected()), QString("pick:0"));
+        QCOMPARE(f.launcher.rows()->rowCount(), 4);
+
+        // Typing narrows the lines; Tab marks one and goes to the next.
+        type(f.window, "feat");
+        QTRY_COMPARE(f.launcher.rows()->rowCount(), 2);
+        QTest::keyClick(f.window, Qt::Key_Tab);
+        QTest::keyClick(f.window, Qt::Key_Tab);
+        QTRY_COMPARE(f.launcher.primaryAction(), QString("Pick 2 Marked"));
+        QCOMPARE(f.row(0, RowsModel::CheckedRole), QString("true"));
+        QTest::keyClick(f.window, Qt::Key_Return);
+        QTRY_VERIFY(!f.launcher.shown());
+        QCOMPARE(answers, 1);
+        QVERIFY(picked);
+        QCOMPARE(values, (QStringList{"feature/pills", "feature/filters"}));
+        QCOMPARE(f.launcher.viewKind(), QString("root"));
+        QVERIFY(!f.backend->picking());
+
+        // Esc on an empty field closes it, unpicked.
+        request.multi = false;
+        f.launcher.pick(request, 0, done);
+        QVERIFY(QTest::qWaitForWindowActive(f.window));
+        QTest::keyClick(f.window, Qt::Key_Down);
+        QTest::keyClick(f.window, Qt::Key_Tab);
+        QCOMPARE(f.launcher.primaryAction(), QString("Pick"));
+        QTest::keyClick(f.window, Qt::Key_Escape);
+        QTRY_VERIFY(!f.launcher.shown());
+        QCOMPARE(answers, 2);
+        QVERIFY(!picked);
+        QCOMPARE(f.launcher.viewKind(), QString("root"));
+
+        // A pick that comes while one is open ends that one; one whose
+        // asker went away closes, and nobody is told.
+        f.launcher.pick(request, 0, done);
+        request.lines = {"other"};
+        const int second = f.launcher.pick(request, 0, done);
+        QCOMPARE(answers, 3);
+        QVERIFY(!picked);
+        QCOMPARE(f.launcher.rows()->rowCount(), 1);
+        f.launcher.cancelPick(second - 1);
+        QVERIFY(f.launcher.shown());
+        f.launcher.cancelPick(second);
+        QVERIFY(!f.launcher.shown());
+        QCOMPARE(answers, 3);
+
+        // ↵ picks the one selected, and the toggle key ends a pick too.
+        f.launcher.pick(request, 0, done);
+        QVERIFY(QTest::qWaitForWindowActive(f.window));
+        QTest::keyClick(f.window, Qt::Key_Return);
+        QTRY_COMPARE(answers, 4);
+        QCOMPARE(values, QStringList{"other"});
+        f.launcher.pick(request, 0, done);
+        f.launcher.toggle();
+        QCOMPARE(answers, 5);
+        QVERIFY(!picked);
         QVERIFY2(f.warnings.isEmpty(), qPrintable(f.warnings.join('\n')));
     }
 
