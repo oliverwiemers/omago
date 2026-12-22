@@ -1,5 +1,14 @@
 {
+  "%1 (+%n days)": {
+    "one": "%1 (+%n Tag)",
+    "other": "%1 (+%n Tage)"
+  },
+  "%1 (-%n days)": {
+    "one": "%1 (-%n Tag)",
+    "other": "%1 (-%n Tage)"
+  },
   "%1 (optional)": "%1 (optional)",
+  "%1 at %2": "%1 um %2",
   "%1 can't be disabled": "%1 kann nicht deaktiviert werden",
   "%1 can't be opened": "%1 kann nicht geöffnet werden",
   "%1 can't be read: %2": "%1 kann nicht gelesen werden: %2",
@@ -9,6 +18,10 @@
   "%1 enabled": "%1 aktiviert",
   "%1 is already set up": "%1 ist schon eingerichtet",
   "%1 is no longer installed": "%1 ist nicht mehr installiert",
+  "%Ln days ago": {
+    "one": "Vor %Ln Tag",
+    "other": "Vor %Ln Tagen"
+  },
   "%n days ago": {
     "one": "vor %n Tag",
     "other": "vor %n Tagen"
@@ -22,6 +35,10 @@
     "other": "vor %n Min."
   },
   "About the selected row": "Über die gewählte Zeile",
+  "Acres": {
+    "one": "Acre",
+    "other": "Acres"
+  },
   "Action": "Aktion",
   "Actions": "Aktionen",
   "Add to Favorites": "Zu Favoriten hinzufügen",
@@ -33,44 +50,469 @@
   "Alias saved": "Alias gespeichert",
   "All": "Alle",
   "All actions": "Alle Aktionen",
+  "Amperes": {
+    "one": "Ampere",
+    "other": "Ampere"
+  },
   "Application": "Anwendung",
   "Applications": "Anwendungen",
+  "Arcminutes": {
+    "one": "Bogenminute",
+    "other": "Bogenminuten"
+  },
+  "Arcseconds": {
+    "one": "Bogensekunde",
+    "other": "Bogensekunden"
+  },
   "Are you sure you want to log out?": "Möchtest du dich wirklich abmelden?",
   "Are you sure you want to restart?": "Möchtest du wirklich neu starten?",
   "Are you sure you want to shut down?": "Möchtest du wirklich herunterfahren?",
   "Arguments": "Argumente",
+  "Astronomical Units": {
+    "one": "Astronomische Einheit",
+    "other": "Astronomische Einheiten"
+  },
+  "Athens": "Athen",
+  "Atmospheres": {
+    "one": "Atmosphäre",
+    "other": "Atmosphären"
+  },
+  "Australian Dollar": "Australischer Dollar",
   "Back one step": "Einen Schritt zurück",
   "Back one view": "Eine Ansicht zurück",
   "Back to the start": "Zurück zum Anfang",
+  "Bars": {
+    "one": "Bar",
+    "other": "Bar"
+  },
+  "Beijing": "Peking",
+  "Binary": "Binär",
+  "Bits": {
+    "one": "Bit",
+    "other": "Bit"
+  },
+  "Brazilian Real": "Brasilianischer Real",
+  "British Pound": "Britisches Pfund",
+  "British Thermal Units": {
+    "one": "British Thermal Unit",
+    "other": "British Thermal Units"
+  },
+  "British Time": "Britische Zeit",
+  "Brussels": "Brüssel",
+  "Bytes": {
+    "one": "Byte",
+    "other": "Byte"
+  },
+  "Cairo": "Kairo",
+  "Calories": {
+    "one": "Kalorie",
+    "other": "Kalorien"
+  },
+  "Canadian Dollar": "Kanadischer Dollar",
   "Cancel": "Abbrechen",
+  "Cape Town": "Kapstadt",
+  "Carats": {
+    "one": "Karat",
+    "other": "Karat"
+  },
+  "Celsius": {
+    "one": "Grad Celsius",
+    "other": "Grad Celsius"
+  },
+  "Centiliters": {
+    "one": "Zentiliter",
+    "other": "Zentiliter"
+  },
+  "Centimeters": {
+    "one": "Zentimeter",
+    "other": "Zentimeter"
+  },
+  "Central European Time": "Mitteleuropäische Zeit",
+  "Central Time": "US-Zentralzeit",
+  "Centuries": {
+    "one": "Jahrhundert",
+    "other": "Jahrhunderte"
+  },
   "Change Alias": "Alias ändern",
+  "Color": "Farbe",
   "Command": "Befehl",
   "Commands": "Befehle",
+  "Copenhagen": "Kopenhagen",
   "Copied to Clipboard": "In die Zwischenablage kopiert",
   "Copy Command": "Befehl kopieren",
   "Copy Desktop ID": "Desktop-ID kopieren",
   "Copy Error Message": "Fehlermeldung kopieren",
   "Copy the desktop ID or command": "Desktop-ID oder Befehl kopieren",
   "Copying failed: %1": "Kopieren fehlgeschlagen: %1",
+  "Cubic Centimeters": {
+    "one": "Kubikzentimeter",
+    "other": "Kubikzentimeter"
+  },
+  "Cubic Feet": {
+    "one": "Kubikfuß",
+    "other": "Kubikfuß"
+  },
+  "Cubic Inches": {
+    "one": "Kubikzoll",
+    "other": "Kubikzoll"
+  },
+  "Cubic Meters": {
+    "one": "Kubikmeter",
+    "other": "Kubikmeter"
+  },
+  "Cups": {
+    "one": "Tasse",
+    "other": "Tassen"
+  },
+  "Current Time": "Aktuelle Uhrzeit",
+  "Czech Koruna": "Tschechische Krone",
+  "Danish Krone": "Dänische Krone",
+  "Date": "Datum",
+  "Days": {
+    "one": "Tag",
+    "other": "Tage"
+  },
+  "Decades": {
+    "one": "Jahrzehnt",
+    "other": "Jahrzehnte"
+  },
+  "Deciliters": {
+    "one": "Deziliter",
+    "other": "Deziliter"
+  },
+  "Decimal": "Dezimal",
+  "Decimeters": {
+    "one": "Dezimeter",
+    "other": "Dezimeter"
+  },
+  "Degrees": {
+    "one": "Grad",
+    "other": "Grad"
+  },
   "Desktop Entry": "Desktop-Eintrag",
   "Disable Command": "Befehl deaktivieren",
   "Disable the command": "Befehl deaktivieren",
   "Earlier searches, in an empty search": "Frühere Suchen, bei leerer Suche",
+  "Eastern Time": "US-Ostküstenzeit",
+  "Electronvolts": {
+    "one": "Elektronenvolt",
+    "other": "Elektronenvolt"
+  },
+  "Ems": {
+    "one": "Em",
+    "other": "Em"
+  },
+  "Euro": "Euro",
+  "Expression": "Ausdruck",
+  "Fahrenheit": {
+    "one": "Grad Fahrenheit",
+    "other": "Grad Fahrenheit"
+  },
   "Fallback": "Ausweichsuche",
   "Favorite": "Favorit",
   "Favorites": "Favoriten",
   "Favorites can't be saved": "Favoriten können nicht gespeichert werden",
+  "Feet": {
+    "one": "Fuß",
+    "other": "Fuß"
+  },
+  "Feet Per Second": {
+    "one": "Fuß pro Sekunde",
+    "other": "Fuß pro Sekunde"
+  },
+  "Fluid Ounces": {
+    "one": "Flüssigunze",
+    "other": "Flüssigunzen"
+  },
+  "Forint": "Forint",
   "Frecency": "Frecency",
+  "Gallons": {
+    "one": "Gallone",
+    "other": "Gallonen"
+  },
+  "Gibibytes": {
+    "one": "Gibibyte",
+    "other": "Gibibyte"
+  },
+  "Gigabits": {
+    "one": "Gigabit",
+    "other": "Gigabit"
+  },
+  "Gigabits Per Second": {
+    "one": "Gigabit pro Sekunde",
+    "other": "Gigabit pro Sekunde"
+  },
+  "Gigabytes": {
+    "one": "Gigabyte",
+    "other": "Gigabyte"
+  },
+  "Gigahertz": {
+    "one": "Gigahertz",
+    "other": "Gigahertz"
+  },
+  "Gigawatt Hours": {
+    "one": "Gigawattstunde",
+    "other": "Gigawattstunden"
+  },
+  "Gigawatts": {
+    "one": "Gigawatt",
+    "other": "Gigawatt"
+  },
+  "Gradians": {
+    "one": "Gon",
+    "other": "Gon"
+  },
+  "Grams": {
+    "one": "Gramm",
+    "other": "Gramm"
+  },
+  "Hectares": {
+    "one": "Hektar",
+    "other": "Hektar"
+  },
+  "Hectopascals": {
+    "one": "Hektopascal",
+    "other": "Hektopascal"
+  },
+  "Hertz": {
+    "one": "Hertz",
+    "other": "Hertz"
+  },
+  "Hexadecimal": "Hexadezimal",
+  "Hong Kong": "Hongkong",
+  "Hong Kong Dollar": "Hongkong-Dollar",
+  "Horsepower": {
+    "one": "Pferdestärke",
+    "other": "Pferdestärken"
+  },
+  "Hours": {
+    "one": "Stunde",
+    "other": "Stunden"
+  },
   "ID": "ID",
+  "Icelandic Krona": "Isländische Krone",
+  "Imperial Gallons": {
+    "one": "Britische Gallone",
+    "other": "Britische Gallonen"
+  },
+  "In %Ln days": {
+    "one": "In %Ln Tag",
+    "other": "In %Ln Tagen"
+  },
+  "Inches": {
+    "one": "Zoll",
+    "other": "Zoll"
+  },
+  "India": "Indien",
+  "Indian Rupee": "Indische Rupie",
+  "Indonesian Rupiah": "Indonesische Rupiah",
+  "Japanese Yen": "Japanischer Yen",
+  "Joules": {
+    "one": "Joule",
+    "other": "Joule"
+  },
   "Jump between sections": "Zwischen Abschnitten springen",
   "Just now": "Gerade eben",
+  "Kelvins": {
+    "one": "Kelvin",
+    "other": "Kelvin"
+  },
   "Keyboard Shortcuts": "Tastenkürzel",
   "Keywords": "Stichwörter",
+  "Kibibytes": {
+    "one": "Kibibyte",
+    "other": "Kibibyte"
+  },
+  "Kilobits": {
+    "one": "Kilobit",
+    "other": "Kilobit"
+  },
+  "Kilobits Per Second": {
+    "one": "Kilobit pro Sekunde",
+    "other": "Kilobit pro Sekunde"
+  },
+  "Kilobytes": {
+    "one": "Kilobyte",
+    "other": "Kilobyte"
+  },
+  "Kilocalories": {
+    "one": "Kilokalorie",
+    "other": "Kilokalorien"
+  },
+  "Kilograms": {
+    "one": "Kilogramm",
+    "other": "Kilogramm"
+  },
+  "Kilohertz": {
+    "one": "Kilohertz",
+    "other": "Kilohertz"
+  },
+  "Kilojoules": {
+    "one": "Kilojoule",
+    "other": "Kilojoule"
+  },
+  "Kilometers": {
+    "one": "Kilometer",
+    "other": "Kilometer"
+  },
+  "Kilometers Per Hour": {
+    "one": "Kilometer pro Stunde",
+    "other": "Kilometer pro Stunde"
+  },
+  "Kilonewtons": {
+    "one": "Kilonewton",
+    "other": "Kilonewton"
+  },
+  "Kilopascals": {
+    "one": "Kilopascal",
+    "other": "Kilopascal"
+  },
+  "Kilovolts": {
+    "one": "Kilovolt",
+    "other": "Kilovolt"
+  },
+  "Kilowatt Hours": {
+    "one": "Kilowattstunde",
+    "other": "Kilowattstunden"
+  },
+  "Kilowatts": {
+    "one": "Kilowatt",
+    "other": "Kilowatt"
+  },
+  "Knots": {
+    "one": "Knoten",
+    "other": "Knoten"
+  },
+  "Korean Won": "Südkoreanischer Won",
+  "Kyiv": "Kiew",
   "Last Opened": "Zuletzt geöffnet",
+  "Light Years": {
+    "one": "Lichtjahr",
+    "other": "Lichtjahre"
+  },
+  "Lisbon": "Lissabon",
+  "Liters": {
+    "one": "Liter",
+    "other": "Liter"
+  },
+  "Local Time": "Ortszeit",
   "Location": "Ort",
   "Log Out": "Abmelden",
+  "Mebibytes": {
+    "one": "Mebibyte",
+    "other": "Mebibyte"
+  },
+  "Megabits": {
+    "one": "Megabit",
+    "other": "Megabit"
+  },
+  "Megabits Per Second": {
+    "one": "Megabit pro Sekunde",
+    "other": "Megabit pro Sekunde"
+  },
+  "Megabytes": {
+    "one": "Megabyte",
+    "other": "Megabyte"
+  },
+  "Megahertz": {
+    "one": "Megahertz",
+    "other": "Megahertz"
+  },
+  "Megajoules": {
+    "one": "Megajoule",
+    "other": "Megajoule"
+  },
+  "Megapascals": {
+    "one": "Megapascal",
+    "other": "Megapascal"
+  },
+  "Megawatt Hours": {
+    "one": "Megawattstunde",
+    "other": "Megawattstunden"
+  },
+  "Megawatts": {
+    "one": "Megawatt",
+    "other": "Megawatt"
+  },
   "Menu": "Menü",
   "Menu %1 not found": "Menü %1 nicht gefunden",
+  "Meters": {
+    "one": "Meter",
+    "other": "Meter"
+  },
+  "Meters Per Second": {
+    "one": "Meter pro Sekunde",
+    "other": "Meter pro Sekunde"
+  },
+  "Mexican Peso": "Mexikanischer Peso",
+  "Mexico City": "Mexiko-Stadt",
+  "Micrograms": {
+    "one": "Mikrogramm",
+    "other": "Mikrogramm"
+  },
+  "Micrometers": {
+    "one": "Mikrometer",
+    "other": "Mikrometer"
+  },
+  "Microseconds": {
+    "one": "Mikrosekunde",
+    "other": "Mikrosekunden"
+  },
+  "Milan": "Mailand",
+  "Miles": {
+    "one": "Meile",
+    "other": "Meilen"
+  },
+  "Miles Per Hour": {
+    "one": "Meile pro Stunde",
+    "other": "Meilen pro Stunde"
+  },
+  "Milliamperes": {
+    "one": "Milliampere",
+    "other": "Milliampere"
+  },
+  "Millibars": {
+    "one": "Millibar",
+    "other": "Millibar"
+  },
+  "Milligrams": {
+    "one": "Milligramm",
+    "other": "Milligramm"
+  },
+  "Milliliters": {
+    "one": "Milliliter",
+    "other": "Milliliter"
+  },
+  "Millimeters": {
+    "one": "Millimeter",
+    "other": "Millimeter"
+  },
+  "Millimeters Of Mercury": {
+    "one": "Millimeter Quecksilbersäule",
+    "other": "Millimeter Quecksilbersäule"
+  },
+  "Milliseconds": {
+    "one": "Millisekunde",
+    "other": "Millisekunden"
+  },
+  "Millivolts": {
+    "one": "Millivolt",
+    "other": "Millivolt"
+  },
+  "Milliwatts": {
+    "one": "Milliwatt",
+    "other": "Milliwatt"
+  },
+  "Minutes": {
+    "one": "Minute",
+    "other": "Minuten"
+  },
+  "Months": {
+    "one": "Monat",
+    "other": "Monate"
+  },
+  "Moscow": "Moskau",
+  "Mountain Time": "US-Gebirgszeit",
   "Move": "Bewegen",
   "Move Down in Favorites": "In Favoriten nach unten",
   "Move Up in Favorites": "In Favoriten nach oben",
@@ -79,9 +521,31 @@
   "Moved Down": "Nach unten verschoben",
   "Moved Up": "Nach oben verschoben",
   "Moving": "Bewegen",
+  "Nanometers": {
+    "one": "Nanometer",
+    "other": "Nanometer"
+  },
+  "Nanoseconds": {
+    "one": "Nanosekunde",
+    "other": "Nanosekunden"
+  },
+  "Nautical Miles": {
+    "one": "Seemeile",
+    "other": "Seemeilen"
+  },
+  "New Delhi": "Neu-Delhi",
+  "New Zealand": "Neuseeland",
+  "New Zealand Dollar": "Neuseeland-Dollar",
+  "Newtons": {
+    "one": "Newton",
+    "other": "Newton"
+  },
   "No actions": "Keine Aktionen",
   "No alias": "Kein Alias",
   "No results": "Keine Treffer",
+  "Norwegian Krone": "Norwegische Krone",
+  "Number": "Zahl",
+  "Octal": "Oktal",
   "Omarchy Menu": "Omarchy-Menü",
   "Omarchy's menu can't be read: %1": "Omarchys Menü kann nicht gelesen werden: %1",
   "Omarchy's menu isn't at %1": "Omarchys Menü fehlt unter %1",
@@ -94,48 +558,309 @@
   "Open the nth row": "Die n-te Zeile öffnen",
   "Open the original Omarchy menu": "Das originale Omarchy-Menü öffnen",
   "Opens": "Öffnet",
+  "Ounces": {
+    "one": "Unze",
+    "other": "Unzen"
+  },
+  "Pacific Time": "US-Westküstenzeit",
+  "Pascals": {
+    "one": "Pascal",
+    "other": "Pascal"
+  },
+  "Pebibytes": {
+    "one": "Pebibyte",
+    "other": "Pebibyte"
+  },
+  "Percent": "Prozent",
+  "Percentage": "Prozentsatz",
   "Personalizing": "Anpassen",
+  "Petabits": {
+    "one": "Petabit",
+    "other": "Petabit"
+  },
+  "Petabits Per Second": {
+    "one": "Petabit pro Sekunde",
+    "other": "Petabit pro Sekunde"
+  },
+  "Petabytes": {
+    "one": "Petabyte",
+    "other": "Petabyte"
+  },
+  "Philippine Peso": "Philippinischer Peso",
+  "Pints": {
+    "one": "Pint",
+    "other": "Pints"
+  },
+  "Pixels": {
+    "one": "Pixel",
+    "other": "Pixel"
+  },
+  "Points": {
+    "one": "Punkt",
+    "other": "Punkte"
+  },
+  "Polish Zloty": "Polnischer Złoty",
+  "Pounds": {
+    "one": "Pfund",
+    "other": "Pfund"
+  },
+  "Pounds Force": {
+    "one": "Pfundkraft",
+    "other": "Pfundkraft"
+  },
+  "Prague": "Prag",
+  "Psi": {
+    "one": "Psi",
+    "other": "Psi"
+  },
+  "Quarts": {
+    "one": "Quart",
+    "other": "Quarts"
+  },
   "Query": "Suchbegriff",
   "Quicklink": "Quicklink",
+  "Radians": {
+    "one": "Radiant",
+    "other": "Radiant"
+  },
   "Ranking reset": "Rangfolge zurückgesetzt",
   "Remove Alias": "Alias entfernen",
   "Remove from Favorites": "Aus Favoriten entfernen",
   "Removed from Favorites": "Aus Favoriten entfernt",
+  "Rems": {
+    "one": "Rem",
+    "other": "Rem"
+  },
   "Reset Ranking": "Rangfolge zurücksetzen",
   "Restart": "Neu starten",
   "Results": "Ergebnisse",
+  "Ringgit": "Ringgit",
+  "Riyadh": "Riad",
+  "Romanian Leu": "Rumänischer Leu",
+  "Rome": "Rom",
   "Run": "Ausführen",
   "Run the first action": "Erste Aktion ausführen",
   "Run the second action": "Zweite Aktion ausführen",
   "Run the third action": "Dritte Aktion ausführen",
   "Save Alias": "Alias speichern",
+  "Scientific Notation": "Wissenschaftliche Notation",
   "Search %1…": "%1 durchsuchen…",
   "Search DuckDuckGo": "Mit DuckDuckGo suchen",
   "Search Google": "Mit Google suchen",
   "Search actions…": "Aktionen durchsuchen…",
   "Search for apps and commands…": "Apps und Befehle suchen…",
+  "Seconds": {
+    "one": "Sekunde",
+    "other": "Sekunden"
+  },
   "Set Alias": "Alias festlegen",
+  "Shekel": "Schekel",
   "Show all, apps or commands": "Alles, Apps oder Befehle zeigen",
   "Show in File Manager": "Im Dateimanager zeigen",
   "Shut Down": "Herunterfahren",
+  "Singapore": "Singapur",
+  "Singapore Dollar": "Singapur-Dollar",
+  "South African Rand": "Südafrikanischer Rand",
+  "Square Centimeters": {
+    "one": "Quadratzentimeter",
+    "other": "Quadratzentimeter"
+  },
+  "Square Feet": {
+    "one": "Quadratfuß",
+    "other": "Quadratfuß"
+  },
+  "Square Inches": {
+    "one": "Quadratzoll",
+    "other": "Quadratzoll"
+  },
+  "Square Kilometers": {
+    "one": "Quadratkilometer",
+    "other": "Quadratkilometer"
+  },
+  "Square Meters": {
+    "one": "Quadratmeter",
+    "other": "Quadratmeter"
+  },
+  "Square Miles": {
+    "one": "Quadratmeile",
+    "other": "Quadratmeilen"
+  },
+  "Square Millimeters": {
+    "one": "Quadratmillimeter",
+    "other": "Quadratmillimeter"
+  },
+  "Square Yards": {
+    "one": "Quadratyard",
+    "other": "Quadratyards"
+  },
+  "Stones": {
+    "one": "Stone",
+    "other": "Stone"
+  },
   "Suggestions": "Vorschläge",
+  "Swedish Krona": "Schwedische Krone",
+  "Swiss Franc": "Schweizer Franken",
+  "Tablespoons": {
+    "one": "Esslöffel",
+    "other": "Esslöffel"
+  },
+  "Taipei": "Taipeh",
+  "Teaspoons": {
+    "one": "Teelöffel",
+    "other": "Teelöffel"
+  },
+  "Tebibytes": {
+    "one": "Tebibyte",
+    "other": "Tebibyte"
+  },
+  "Tehran": "Teheran",
+  "Terabits": {
+    "one": "Terabit",
+    "other": "Terabit"
+  },
+  "Terabits Per Second": {
+    "one": "Terabit pro Sekunde",
+    "other": "Terabit pro Sekunde"
+  },
+  "Terabytes": {
+    "one": "Terabyte",
+    "other": "Terabyte"
+  },
+  "Thai Baht": "Thailändischer Baht",
   "The alias can't be saved": "Der Alias kann nicht gespeichert werden",
   "The browser could not be opened": "Der Browser konnte nicht geöffnet werden",
   "The file manager could not be opened": "Der Dateimanager konnte nicht geöffnet werden",
   "The toast's actions": "Aktionen der Meldung",
   "This overview": "Diese Übersicht",
   "Title": "Titel",
+  "Today": "Heute",
+  "Tokyo": "Tokio",
+  "Tomorrow": "Morgen",
+  "Tonnes": {
+    "one": "Tonne",
+    "other": "Tonnen"
+  },
+  "Tons": {
+    "one": "Short Ton",
+    "other": "Short Tons"
+  },
+  "Torr": {
+    "one": "Torr",
+    "other": "Torr"
+  },
+  "Turkish Lira": "Türkische Lira",
+  "Turns": {
+    "one": "Umdrehung",
+    "other": "Umdrehungen"
+  },
   "Type": "Art",
   "Type something first": "Erst etwas eingeben",
   "URL": "URL",
+  "US Dollar": "US-Dollar",
   "Undo": "Rückgängig",
+  "United Kingdom": "Vereinigtes Königreich",
+  "Unix Timestamp": "Unix-Zeitstempel",
   "Unknown action %1": "Unbekannte Aktion %1",
   "Unknown command %1": "Unbekannter Befehl %1",
   "Use “%1” with…": "„%1“ verwenden mit…",
+  "Vienna": "Wien",
+  "Volts": {
+    "one": "Volt",
+    "other": "Volt"
+  },
+  "Warsaw": "Warschau",
+  "Watt Hours": {
+    "one": "Wattstunde",
+    "other": "Wattstunden"
+  },
+  "Watts": {
+    "one": "Watt",
+    "other": "Watt"
+  },
+  "Weeks": {
+    "one": "Woche",
+    "other": "Wochen"
+  },
   "Window": "Fenster",
+  "Work Days": {
+    "one": "Arbeitstag",
+    "other": "Arbeitstage"
+  },
+  "Work Weeks": {
+    "one": "Arbeitswoche",
+    "other": "Arbeitswochen"
+  },
+  "Yards": {
+    "one": "Yard",
+    "other": "Yards"
+  },
+  "Years": {
+    "one": "Jahr",
+    "other": "Jahre"
+  },
   "Yesterday": "Gestern",
+  "Yuan": "Yuan",
   "Zoom": "Zoom",
+  "Zurich": "Zürich",
   "bash could not be started": "bash konnte nicht gestartet werden",
+  "centuries": {
+    "one": "Jahrhundert",
+    "other": "Jahrhunderte"
+  },
+  "cups": {
+    "one": "Tasse",
+    "other": "Tassen"
+  },
+  "days": {
+    "one": "Tag",
+    "other": "Tage"
+  },
+  "dddd, d MMMM": "dddd, d. MMMM",
+  "dddd, d MMMM yyyy": "dddd, d. MMMM yyyy",
+  "decades": {
+    "one": "Jahrzehnt",
+    "other": "Jahrzehnte"
+  },
+  "hours": {
+    "one": "Stunde",
+    "other": "Stunden"
+  },
+  "minutes": {
+    "one": "Minute",
+    "other": "Minuten"
+  },
+  "months": {
+    "one": "Monat",
+    "other": "Monate"
+  },
   "omarchy-launch-browser could not be started": "omarchy-launch-browser konnte nicht gestartet werden",
-  "omarchy-shell could not be started": "omarchy-shell konnte nicht gestartet werden"
+  "omarchy-shell could not be started": "omarchy-shell konnte nicht gestartet werden",
+  "pints": {
+    "one": "Pint",
+    "other": "Pints"
+  },
+  "seconds": {
+    "one": "Sekunde",
+    "other": "Sekunden"
+  },
+  "tons": {
+    "one": "Short Ton",
+    "other": "Short Tons"
+  },
+  "weeks": {
+    "one": "Woche",
+    "other": "Wochen"
+  },
+  "work days": {
+    "one": "Arbeitstag",
+    "other": "Arbeitstage"
+  },
+  "work weeks": {
+    "one": "Arbeitswoche",
+    "other": "Arbeitswochen"
+  },
+  "years": {
+    "one": "Jahr",
+    "other": "Jahre"
+  }
 }

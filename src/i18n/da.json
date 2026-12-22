@@ -1,5 +1,14 @@
 {
+  "%1 (+%n days)": {
+    "one": "%1 (+%n dag)",
+    "other": "%1 (+%n dage)"
+  },
+  "%1 (-%n days)": {
+    "one": "%1 (-%n dag)",
+    "other": "%1 (-%n dage)"
+  },
   "%1 (optional)": "%1 (valgfri)",
+  "%1 at %2": "%1 kl. %2",
   "%1 can't be disabled": "%1 kan ikke deaktiveres",
   "%1 can't be opened": "%1 kan ikke åbnes",
   "%1 can't be read: %2": "%1 kan ikke læses: %2",
@@ -9,6 +18,10 @@
   "%1 enabled": "%1 aktiveret",
   "%1 is already set up": "%1 er allerede sat op",
   "%1 is no longer installed": "%1 er ikke længere installeret",
+  "%Ln days ago": {
+    "one": "For %Ln dag siden",
+    "other": "For %Ln dage siden"
+  },
   "%n days ago": {
     "one": "for %n dag siden",
     "other": "for %n dage siden"
@@ -22,6 +35,10 @@
     "other": "for %n min. siden"
   },
   "About the selected row": "Om den valgte række",
+  "Acres": {
+    "one": "Acre",
+    "other": "Acres"
+  },
   "Action": "Handling",
   "Actions": "Handlinger",
   "Add to Favorites": "Føj til favoritter",
@@ -33,44 +50,467 @@
   "Alias saved": "Alias gemt",
   "All": "Alle",
   "All actions": "Alle handlinger",
+  "Amperes": {
+    "one": "Ampere",
+    "other": "Ampere"
+  },
   "Application": "Program",
   "Applications": "Programmer",
+  "Arcminutes": {
+    "one": "Bueminut",
+    "other": "Bueminutter"
+  },
+  "Arcseconds": {
+    "one": "Buesekund",
+    "other": "Buesekunder"
+  },
   "Are you sure you want to log out?": "Er du sikker på, at du vil logge ud?",
   "Are you sure you want to restart?": "Er du sikker på, at du vil genstarte?",
   "Are you sure you want to shut down?": "Er du sikker på, at du vil lukke ned?",
   "Arguments": "Argumenter",
+  "Astronomical Units": {
+    "one": "Astronomisk enhed",
+    "other": "Astronomiske enheder"
+  },
+  "Athens": "Athen",
+  "Atmospheres": {
+    "one": "Atmosfære",
+    "other": "Atmosfærer"
+  },
+  "Australian Dollar": "Australsk dollar",
   "Back one step": "Et skridt tilbage",
   "Back one view": "En visning tilbage",
   "Back to the start": "Tilbage til starten",
+  "Bars": {
+    "one": "Bar",
+    "other": "Bar"
+  },
+  "Binary": "Binær",
+  "Bits": {
+    "one": "Bit",
+    "other": "Bit"
+  },
+  "Brazilian Real": "Brasiliansk real",
+  "British Pound": "Britisk pund",
+  "British Thermal Units": {
+    "one": "British thermal unit",
+    "other": "British thermal units"
+  },
+  "British Time": "Britisk tid",
+  "Brussels": "Bruxelles",
+  "Bytes": {
+    "one": "Byte",
+    "other": "Byte"
+  },
+  "Cairo": "Kairo",
+  "Calories": {
+    "one": "Kalorie",
+    "other": "Kalorier"
+  },
+  "Canadian Dollar": "Canadisk dollar",
   "Cancel": "Annuller",
+  "Cape Town": "Kapstaden",
+  "Carats": {
+    "one": "Karat",
+    "other": "Karat"
+  },
+  "Celsius": {
+    "one": "Grad celsius",
+    "other": "Grader celsius"
+  },
+  "Centiliters": {
+    "one": "Centiliter",
+    "other": "Centiliter"
+  },
+  "Centimeters": {
+    "one": "Centimeter",
+    "other": "Centimeter"
+  },
+  "Central European Time": "Centraleuropæisk tid",
+  "Central Time": "Centralamerikansk tid (USA)",
+  "Centuries": {
+    "one": "Århundrede",
+    "other": "Århundreder"
+  },
   "Change Alias": "Skift alias",
+  "China": "Kina",
+  "Color": "Farve",
   "Command": "Kommando",
   "Commands": "Kommandoer",
+  "Copenhagen": "København",
   "Copied to Clipboard": "Kopieret til udklipsholderen",
   "Copy Command": "Kopiér kommando",
   "Copy Desktop ID": "Kopiér desktop-id",
   "Copy Error Message": "Kopiér fejlmeddelelse",
   "Copy the desktop ID or command": "Kopiér desktop-id eller kommando",
   "Copying failed: %1": "Kopiering mislykkedes: %1",
+  "Cubic Centimeters": {
+    "one": "Kubikcentimeter",
+    "other": "Kubikcentimeter"
+  },
+  "Cubic Feet": {
+    "one": "Kubikfod",
+    "other": "Kubikfod"
+  },
+  "Cubic Inches": {
+    "one": "Kubiktomme",
+    "other": "Kubiktommer"
+  },
+  "Cubic Meters": {
+    "one": "Kubikmeter",
+    "other": "Kubikmeter"
+  },
+  "Cups": {
+    "one": "Kop",
+    "other": "Kopper"
+  },
+  "Current Time": "Aktuelt klokkeslæt",
+  "Czech Koruna": "Tjekkisk koruna",
+  "Danish Krone": "Dansk krone",
+  "Date": "Dato",
+  "Days": {
+    "one": "Dag",
+    "other": "Dage"
+  },
+  "Decades": {
+    "one": "Årti",
+    "other": "Årtier"
+  },
+  "Deciliters": {
+    "one": "Deciliter",
+    "other": "Deciliter"
+  },
+  "Decimal": "Decimal",
+  "Decimeters": {
+    "one": "Decimeter",
+    "other": "Decimeter"
+  },
+  "Degrees": {
+    "one": "Grad",
+    "other": "Grader"
+  },
   "Desktop Entry": "Desktopfil",
   "Disable Command": "Deaktivér kommando",
   "Disable the command": "Deaktiver kommandoen",
   "Earlier searches, in an empty search": "Tidligere søgninger, i en tom søgning",
+  "Eastern Time": "Østamerikansk tid",
+  "Electronvolts": {
+    "one": "Elektronvolt",
+    "other": "Elektronvolt"
+  },
+  "Ems": {
+    "one": "Em",
+    "other": "Em"
+  },
+  "Euro": "Euro",
+  "Expression": "Udtryk",
+  "Fahrenheit": {
+    "one": "Grad fahrenheit",
+    "other": "Grader fahrenheit"
+  },
   "Fallback": "Reservesøgning",
   "Favorite": "Favorit",
   "Favorites": "Favoritter",
   "Favorites can't be saved": "Favoritter kan ikke gemmes",
+  "Feet": {
+    "one": "Fod",
+    "other": "Fod"
+  },
+  "Feet Per Second": {
+    "one": "Fod i sekundet",
+    "other": "Fod i sekundet"
+  },
+  "Fluid Ounces": {
+    "one": "Flydende unse",
+    "other": "Flydende unser"
+  },
+  "Forint": "Forint",
   "Frecency": "Frecency",
+  "Gallons": {
+    "one": "Gallon",
+    "other": "Gallons"
+  },
+  "Gibibytes": {
+    "one": "Gibibyte",
+    "other": "Gibibyte"
+  },
+  "Gigabits": {
+    "one": "Gigabit",
+    "other": "Gigabit"
+  },
+  "Gigabits Per Second": {
+    "one": "Gigabit i sekundet",
+    "other": "Gigabit i sekundet"
+  },
+  "Gigabytes": {
+    "one": "Gigabyte",
+    "other": "Gigabyte"
+  },
+  "Gigahertz": {
+    "one": "Gigahertz",
+    "other": "Gigahertz"
+  },
+  "Gigawatt Hours": {
+    "one": "Gigawatttime",
+    "other": "Gigawatttimer"
+  },
+  "Gigawatts": {
+    "one": "Gigawatt",
+    "other": "Gigawatt"
+  },
+  "Gradians": {
+    "one": "Nygrad",
+    "other": "Nygrader"
+  },
+  "Grams": {
+    "one": "Gram",
+    "other": "Gram"
+  },
+  "Hectares": {
+    "one": "Hektar",
+    "other": "Hektar"
+  },
+  "Hectopascals": {
+    "one": "Hektopascal",
+    "other": "Hektopascal"
+  },
+  "Hertz": {
+    "one": "Hertz",
+    "other": "Hertz"
+  },
+  "Hexadecimal": "Hexadecimal",
+  "Hong Kong": "Hongkong",
+  "Hong Kong Dollar": "Hongkongdollar",
+  "Horsepower": {
+    "one": "Hestekraft",
+    "other": "Hestekræfter"
+  },
+  "Hours": {
+    "one": "Time",
+    "other": "Timer"
+  },
   "ID": "Id",
+  "Icelandic Krona": "Islandsk krone",
+  "Imperial Gallons": {
+    "one": "Britisk gallon",
+    "other": "Britiske gallons"
+  },
+  "In %Ln days": {
+    "one": "Om %Ln dag",
+    "other": "Om %Ln dage"
+  },
+  "Inches": {
+    "one": "Tomme",
+    "other": "Tommer"
+  },
+  "India": "Indien",
+  "Indian Rupee": "Indisk rupee",
+  "Indonesian Rupiah": "Indonesisk rupiah",
+  "Japanese Yen": "Japansk yen",
+  "Joules": {
+    "one": "Joule",
+    "other": "Joule"
+  },
   "Jump between sections": "Spring mellem afsnit",
   "Just now": "Lige nu",
+  "Kelvins": {
+    "one": "Kelvin",
+    "other": "Kelvin"
+  },
   "Keyboard Shortcuts": "Tastaturgenveje",
   "Keywords": "Nøgleord",
+  "Kibibytes": {
+    "one": "Kibibyte",
+    "other": "Kibibyte"
+  },
+  "Kilobits": {
+    "one": "Kilobit",
+    "other": "Kilobit"
+  },
+  "Kilobits Per Second": {
+    "one": "Kilobit i sekundet",
+    "other": "Kilobit i sekundet"
+  },
+  "Kilobytes": {
+    "one": "Kilobyte",
+    "other": "Kilobyte"
+  },
+  "Kilocalories": {
+    "one": "Kilokalorie",
+    "other": "Kilokalorier"
+  },
+  "Kilograms": {
+    "one": "Kilogram",
+    "other": "Kilogram"
+  },
+  "Kilohertz": {
+    "one": "Kilohertz",
+    "other": "Kilohertz"
+  },
+  "Kilojoules": {
+    "one": "Kilojoule",
+    "other": "Kilojoule"
+  },
+  "Kilometers": {
+    "one": "Kilometer",
+    "other": "Kilometer"
+  },
+  "Kilometers Per Hour": {
+    "one": "Kilometer i timen",
+    "other": "Kilometer i timen"
+  },
+  "Kilonewtons": {
+    "one": "Kilonewton",
+    "other": "Kilonewton"
+  },
+  "Kilopascals": {
+    "one": "Kilopascal",
+    "other": "Kilopascal"
+  },
+  "Kilovolts": {
+    "one": "Kilovolt",
+    "other": "Kilovolt"
+  },
+  "Kilowatt Hours": {
+    "one": "Kilowatttime",
+    "other": "Kilowatttimer"
+  },
+  "Kilowatts": {
+    "one": "Kilowatt",
+    "other": "Kilowatt"
+  },
+  "Knots": {
+    "one": "Knob",
+    "other": "Knob"
+  },
+  "Korean Won": "Sydkoreansk won",
   "Last Opened": "Sidst åbnet",
+  "Light Years": {
+    "one": "Lysår",
+    "other": "Lysår"
+  },
+  "Lisbon": "Lissabon",
+  "Liters": {
+    "one": "Liter",
+    "other": "Liter"
+  },
+  "Local Time": "Lokal tid",
   "Location": "Placering",
   "Log Out": "Log ud",
+  "Mebibytes": {
+    "one": "Mebibyte",
+    "other": "Mebibyte"
+  },
+  "Megabits": {
+    "one": "Megabit",
+    "other": "Megabit"
+  },
+  "Megabits Per Second": {
+    "one": "Megabit i sekundet",
+    "other": "Megabit i sekundet"
+  },
+  "Megabytes": {
+    "one": "Megabyte",
+    "other": "Megabyte"
+  },
+  "Megahertz": {
+    "one": "Megahertz",
+    "other": "Megahertz"
+  },
+  "Megajoules": {
+    "one": "Megajoule",
+    "other": "Megajoule"
+  },
+  "Megapascals": {
+    "one": "Megapascal",
+    "other": "Megapascal"
+  },
+  "Megawatt Hours": {
+    "one": "Megawatttime",
+    "other": "Megawatttimer"
+  },
+  "Megawatts": {
+    "one": "Megawatt",
+    "other": "Megawatt"
+  },
   "Menu": "Menu",
   "Menu %1 not found": "Menuen %1 blev ikke fundet",
+  "Meters": {
+    "one": "Meter",
+    "other": "Meter"
+  },
+  "Meters Per Second": {
+    "one": "Meter i sekundet",
+    "other": "Meter i sekundet"
+  },
+  "Mexican Peso": "Mexicansk peso",
+  "Micrograms": {
+    "one": "Mikrogram",
+    "other": "Mikrogram"
+  },
+  "Micrometers": {
+    "one": "Mikrometer",
+    "other": "Mikrometer"
+  },
+  "Microseconds": {
+    "one": "Mikrosekund",
+    "other": "Mikrosekunder"
+  },
+  "Milan": "Milano",
+  "Miles": {
+    "one": "Engelsk mil",
+    "other": "Engelske mil"
+  },
+  "Miles Per Hour": {
+    "one": "Engelsk mil i timen",
+    "other": "Engelske mil i timen"
+  },
+  "Milliamperes": {
+    "one": "Milliampere",
+    "other": "Milliampere"
+  },
+  "Millibars": {
+    "one": "Millibar",
+    "other": "Millibar"
+  },
+  "Milligrams": {
+    "one": "Milligram",
+    "other": "Milligram"
+  },
+  "Milliliters": {
+    "one": "Milliliter",
+    "other": "Milliliter"
+  },
+  "Millimeters": {
+    "one": "Millimeter",
+    "other": "Millimeter"
+  },
+  "Millimeters Of Mercury": {
+    "one": "Millimeter kviksølv",
+    "other": "Millimeter kviksølv"
+  },
+  "Milliseconds": {
+    "one": "Millisekund",
+    "other": "Millisekunder"
+  },
+  "Millivolts": {
+    "one": "Millivolt",
+    "other": "Millivolt"
+  },
+  "Milliwatts": {
+    "one": "Milliwatt",
+    "other": "Milliwatt"
+  },
+  "Minutes": {
+    "one": "Minut",
+    "other": "Minutter"
+  },
+  "Months": {
+    "one": "Måned",
+    "other": "Måneder"
+  },
+  "Moscow": "Moskva",
+  "Mountain Time": "Mountain-tid (USA)",
   "Move": "Flyt",
   "Move Down in Favorites": "Flyt ned i favoritter",
   "Move Up in Favorites": "Flyt op i favoritter",
@@ -79,9 +519,29 @@
   "Moved Down": "Flyttet ned",
   "Moved Up": "Flyttet op",
   "Moving": "Navigation",
+  "Nanometers": {
+    "one": "Nanometer",
+    "other": "Nanometer"
+  },
+  "Nanoseconds": {
+    "one": "Nanosekund",
+    "other": "Nanosekunder"
+  },
+  "Nautical Miles": {
+    "one": "Sømil",
+    "other": "Sømil"
+  },
+  "New Zealand Dollar": "New Zealandsk dollar",
+  "Newtons": {
+    "one": "Newton",
+    "other": "Newton"
+  },
   "No actions": "Ingen handlinger",
   "No alias": "Intet alias",
   "No results": "Ingen resultater",
+  "Norwegian Krone": "Norsk krone",
+  "Number": "Tal",
+  "Octal": "Oktal",
   "Omarchy Menu": "Omarchy-menu",
   "Omarchy's menu can't be read: %1": "Omarchys menu kan ikke læses: %1",
   "Omarchy's menu isn't at %1": "Omarchys menu findes ikke i %1",
@@ -94,48 +554,305 @@
   "Open the nth row": "Åbn den n'te række",
   "Open the original Omarchy menu": "Åbn den oprindelige Omarchy-menu",
   "Opens": "Åbner",
+  "Ounces": {
+    "one": "Unse",
+    "other": "Unser"
+  },
+  "Pacific Time": "Vestamerikansk tid",
+  "Pascals": {
+    "one": "Pascal",
+    "other": "Pascal"
+  },
+  "Pebibytes": {
+    "one": "Pebibyte",
+    "other": "Pebibyte"
+  },
+  "Percent": "Procent",
+  "Percentage": "Procentsats",
   "Personalizing": "Tilpasning",
+  "Petabits": {
+    "one": "Petabit",
+    "other": "Petabit"
+  },
+  "Petabits Per Second": {
+    "one": "Petabit i sekundet",
+    "other": "Petabit i sekundet"
+  },
+  "Petabytes": {
+    "one": "Petabyte",
+    "other": "Petabyte"
+  },
+  "Philippine Peso": "Filippinsk peso",
+  "Pints": {
+    "one": "Pint",
+    "other": "Pints"
+  },
+  "Pixels": {
+    "one": "Pixel",
+    "other": "Pixels"
+  },
+  "Points": {
+    "one": "Punkt",
+    "other": "Punkter"
+  },
+  "Polish Zloty": "Polsk zloty",
+  "Pounds": {
+    "one": "Pund",
+    "other": "Pund"
+  },
+  "Pounds Force": {
+    "one": "Pund-kraft",
+    "other": "Pund-kraft"
+  },
+  "Prague": "Prag",
+  "Psi": {
+    "one": "Psi",
+    "other": "Psi"
+  },
+  "Quarts": {
+    "one": "Quart",
+    "other": "Quarts"
+  },
   "Query": "Søgning",
   "Quicklink": "Quicklink",
+  "Radians": {
+    "one": "Radian",
+    "other": "Radianer"
+  },
   "Ranking reset": "Rangering nulstillet",
   "Remove Alias": "Fjern alias",
   "Remove from Favorites": "Fjern fra favoritter",
   "Removed from Favorites": "Fjernet fra favoritter",
+  "Rems": {
+    "one": "Rem",
+    "other": "Rem"
+  },
   "Reset Ranking": "Nulstil rangering",
   "Restart": "Genstart",
   "Results": "Resultater",
+  "Ringgit": "Ringgit",
+  "Romanian Leu": "Rumænsk leu",
+  "Rome": "Rom",
   "Run": "Kør",
   "Run the first action": "Kør den første handling",
   "Run the second action": "Kør den anden handling",
   "Run the third action": "Kør den tredje handling",
   "Save Alias": "Gem alias",
+  "Scientific Notation": "Videnskabelig notation",
   "Search %1…": "Søg i %1…",
   "Search DuckDuckGo": "Søg med DuckDuckGo",
   "Search Google": "Søg med Google",
   "Search actions…": "Søg i handlinger…",
   "Search for apps and commands…": "Søg efter apps og kommandoer…",
+  "Seconds": {
+    "one": "Sekund",
+    "other": "Sekunder"
+  },
   "Set Alias": "Angiv alias",
+  "Shekel": "Shekel",
   "Show all, apps or commands": "Vis alt, programmer eller kommandoer",
   "Show in File Manager": "Vis i filhåndtering",
   "Shut Down": "Luk ned",
+  "Singapore Dollar": "Singaporeansk dollar",
+  "South African Rand": "Sydafrikansk rand",
+  "Square Centimeters": {
+    "one": "Kvadratcentimeter",
+    "other": "Kvadratcentimeter"
+  },
+  "Square Feet": {
+    "one": "Kvadratfod",
+    "other": "Kvadratfod"
+  },
+  "Square Inches": {
+    "one": "Kvadrattomme",
+    "other": "Kvadrattommer"
+  },
+  "Square Kilometers": {
+    "one": "Kvadratkilometer",
+    "other": "Kvadratkilometer"
+  },
+  "Square Meters": {
+    "one": "Kvadratmeter",
+    "other": "Kvadratmeter"
+  },
+  "Square Miles": {
+    "one": "Engelsk kvadratmil",
+    "other": "Engelske kvadratmil"
+  },
+  "Square Millimeters": {
+    "one": "Kvadratmillimeter",
+    "other": "Kvadratmillimeter"
+  },
+  "Square Yards": {
+    "one": "Kvadratyard",
+    "other": "Kvadratyards"
+  },
+  "Stones": {
+    "one": "Stone",
+    "other": "Stone"
+  },
   "Suggestions": "Forslag",
+  "Swedish Krona": "Svensk krone",
+  "Swiss Franc": "Schweizerfranc",
+  "Tablespoons": {
+    "one": "Spiseske",
+    "other": "Spiseskeer"
+  },
+  "Teaspoons": {
+    "one": "Teske",
+    "other": "Teskeer"
+  },
+  "Tebibytes": {
+    "one": "Tebibyte",
+    "other": "Tebibyte"
+  },
+  "Tehran": "Teheran",
+  "Terabits": {
+    "one": "Terabit",
+    "other": "Terabit"
+  },
+  "Terabits Per Second": {
+    "one": "Terabit i sekundet",
+    "other": "Terabit i sekundet"
+  },
+  "Terabytes": {
+    "one": "Terabyte",
+    "other": "Terabyte"
+  },
+  "Thai Baht": "Thailandsk baht",
   "The alias can't be saved": "Aliasset kan ikke gemmes",
   "The browser could not be opened": "Browseren kunne ikke åbnes",
   "The file manager could not be opened": "Filhåndteringen kunne ikke åbnes",
   "The toast's actions": "Meddelelsens handlinger",
   "This overview": "Denne oversigt",
   "Title": "Titel",
+  "Today": "I dag",
+  "Tomorrow": "I morgen",
+  "Tonnes": {
+    "one": "Ton",
+    "other": "Ton"
+  },
+  "Tons": {
+    "one": "Short ton",
+    "other": "Short tons"
+  },
+  "Torr": {
+    "one": "Torr",
+    "other": "Torr"
+  },
+  "Turkish Lira": "Tyrkisk lira",
+  "Turns": {
+    "one": "Omdrejning",
+    "other": "Omdrejninger"
+  },
   "Type": "Type",
   "Type something first": "Skriv noget først",
   "URL": "URL",
+  "US Dollar": "Amerikansk dollar",
   "Undo": "Fortryd",
+  "United Kingdom": "Storbritannien",
+  "Unix Timestamp": "Unix-tidsstempel",
   "Unknown action %1": "Ukendt handling %1",
   "Unknown command %1": "Ukendt kommando %1",
   "Use “%1” with…": "Brug “%1” med…",
+  "Vienna": "Wien",
+  "Volts": {
+    "one": "Volt",
+    "other": "Volt"
+  },
+  "Warsaw": "Warszawa",
+  "Watt Hours": {
+    "one": "Watttime",
+    "other": "Watttimer"
+  },
+  "Watts": {
+    "one": "Watt",
+    "other": "Watt"
+  },
+  "Weeks": {
+    "one": "Uge",
+    "other": "Uger"
+  },
   "Window": "Vindue",
+  "Work Days": {
+    "one": "Arbejdsdag",
+    "other": "Arbejdsdage"
+  },
+  "Work Weeks": {
+    "one": "Arbejdsuge",
+    "other": "Arbejdsuger"
+  },
+  "Yards": {
+    "one": "Yard",
+    "other": "Yards"
+  },
+  "Years": {
+    "one": "År",
+    "other": "År"
+  },
   "Yesterday": "I går",
+  "Yuan": "Yuan",
   "Zoom": "Zoom",
+  "Zurich": "Zürich",
   "bash could not be started": "bash kunne ikke startes",
+  "centuries": {
+    "one": "århundrede",
+    "other": "århundreder"
+  },
+  "cups": {
+    "one": "kop",
+    "other": "kopper"
+  },
+  "days": {
+    "one": "dag",
+    "other": "dage"
+  },
+  "dddd, d MMMM": "dddd 'den' d. MMMM",
+  "dddd, d MMMM yyyy": "dddd 'den' d. MMMM yyyy",
+  "decades": {
+    "one": "årti",
+    "other": "årtier"
+  },
+  "hours": {
+    "one": "time",
+    "other": "timer"
+  },
+  "minutes": {
+    "one": "minut",
+    "other": "minutter"
+  },
+  "months": {
+    "one": "måned",
+    "other": "måneder"
+  },
   "omarchy-launch-browser could not be started": "omarchy-launch-browser kunne ikke startes",
-  "omarchy-shell could not be started": "omarchy-shell kunne ikke startes"
+  "omarchy-shell could not be started": "omarchy-shell kunne ikke startes",
+  "pints": {
+    "one": "pint",
+    "other": "pints"
+  },
+  "seconds": {
+    "one": "sekund",
+    "other": "sekunder"
+  },
+  "tons": {
+    "one": "short ton",
+    "other": "short tons"
+  },
+  "weeks": {
+    "one": "uge",
+    "other": "uger"
+  },
+  "work days": {
+    "one": "arbejdsdag",
+    "other": "arbejdsdage"
+  },
+  "work weeks": {
+    "one": "arbejdsuge",
+    "other": "arbejdsuger"
+  },
+  "years": {
+    "one": "år",
+    "other": "år"
+  }
 }

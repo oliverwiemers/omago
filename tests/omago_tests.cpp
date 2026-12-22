@@ -121,7 +121,10 @@ QMap<QString, bool> translatables(const QString &folder, QStringList *problems) 
                     ++i;
                 const QString word = code.mid(start, i - start);
                 skipSpace();
-                if ((word != "qsTr" && word != "tr") || i >= code.size() || code[i] != '(')
+                // Tables of texts mark theirs with QT_TR_NOOP, or QT_TR_N_NOOP
+                // when they are counted, and translate them where shown.
+                const bool marked = word == "QT_TR_NOOP" || word == "QT_TR_N_NOOP";
+                if ((word != "qsTr" && word != "tr" && !marked) || i >= code.size() || code[i] != '(')
                     continue;
                 ++i;
                 skipSpace();
@@ -151,7 +154,7 @@ QMap<QString, bool> translatables(const QString &folder, QStringList *problems) 
                         ++commas;
                     ++i;
                 }
-                found[text] = found.value(text) || commas >= 2;
+                found[text] = found.value(text) || commas >= 2 || word == "QT_TR_N_NOOP";
             } else {
                 ++i;
             }
