@@ -38,7 +38,7 @@ Item {
             // No alignment set: copied text starts where its own script starts, so a command
             // stays left to right in Arabic and an Arabic line stays right to left in English.
             text: pane.detail.text || ""
-            wrapMode: Text.WrapAnywhere
+            wrapMode: Text.WrapAtWordBoundaryOrAnywhere
             elide: Text.ElideRight
             maximumLineCount: Math.max(1, Math.floor(height / Math.max(1, fontMetrics.lineSpacing)))
             color: theme.foreground

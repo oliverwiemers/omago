@@ -21,6 +21,7 @@
 #include "omarchymenu.h"
 #include "paths.h"
 #include "scriptsource.h"
+#include "snippets.h"
 #include "terminal.h"
 #include "stores.h"
 #include "support.h"
@@ -61,6 +62,7 @@ struct Desk {
     std::unique_ptr<ClipboardStore> clipboard;
     std::unique_ptr<EmojiStore> emoji;
     std::unique_ptr<ScriptSource> scripts;
+    std::unique_ptr<SnippetSource> snippets;
     std::unique_ptr<Backend> backend;
     // Until a test lets go, the keyboard stays with Omago.
     QList<std::function<void()>> released;
@@ -99,9 +101,10 @@ struct Desk {
         clipboard = std::make_unique<ClipboardStore>(paths.data);
         emoji = std::make_unique<EmojiStore>(paths.data, Support::emojiKeywords(dir.path()));
         scripts = std::make_unique<ScriptSource>(paths.scripts());
+        snippets = std::make_unique<SnippetSource>(paths.snippets());
         backend = std::make_unique<Backend>(Backend::Sources{apps.get(), menuSource.get(), commands.get(), frecency.get(),
                                                              calculator.get(), rates.get(), windows.get(), themes.get(),
-                                                             clipboard.get(), emoji.get(), scripts.get()},
+                                                             clipboard.get(), emoji.get(), scripts.get(), snippets.get()},
                                             &platform, hyprland.get(), dir.path() + "/runtime");
         backend->setKeyboardRelease([this](std::function<void()> then) {
             if (holdKeyboard)
@@ -660,6 +663,96 @@ private slots:
         const Outcome done = desk.backend->perform("builtin:paste-next", "open", QString());
         QVERIFY(done.toast && done.toast->failure);
         QCOMPARE(done.toast->title, QString("Nothing to paste next"));
+    }
+
+    void snippetsPasteWithTheirPlaceholdersFilledIn() {
+        Desk desk;
+        desk.fake->answers["activewindow"] = "{\"class\":\"chromium\"}";
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        desk.clipboard->record(copied("older"), now - 1000);
+        desk.clipboard->record(copied("newest"), now);
+        Support::write(desk.paths.snippets() + "/reply.md",
+                       "---\nname: Reply\nkeyword: ;re\n---\nHi {argument name=\"Name\"}, {clipboard} / {clipboard offset=1}{cursor}!\n");
+        Support::write(desk.paths.snippets() + "/quote.md", "> {selection}\n");
+        desk.snippets->rescan();
+        QTRY_VERIFY(desk.backend->candidate("snippet:reply.md"));
+
+        // Its keyword finds it first, as an alias does; its argument is a pill.
+        QCOMPARE(desk.backend->sections(View{}, ";re", "all").value(0).rows.value(0).id, QString("snippet:reply.md"));
+        QCOMPARE(desk.backend->candidate("snippet:reply.md")->arguments.value(0).name, QString("Name"));
+        desk.backend->refresh();
+        QTRY_COMPARE(desk.backend->actions("snippet:reply.md").value(0).title, QString("Paste to Chromium"));
+
+        // Without the argument nothing is pasted.
+        const Outcome missing = desk.backend->perform("snippet:reply.md", "open", ";re");
+        QVERIFY(missing.toast && missing.toast->failure);
+        QVERIFY(!desk.platform.used("wl-copy"));
+
+        // ↵ pastes it filled in, then steps back to {cursor}.
+        QVERIFY(desk.backend->perform("snippet:reply.md", "open", ";re", {{"Name", "Ada"}}).close);
+        QCOMPARE(runsOf(desk.platform, "wl-copy"), QStringList{"|Hi Ada, newest / older!"});
+        QTRY_COMPARE(desk.platform.lastStarted().arguments.join(' '), QString("-M shift -k Insert -m shift -k Left"));
+        QVERIFY(desk.frecency->items().contains("snippet:reply.md"));
+
+        // The selection is read only for a snippet that uses it.
+        QVERIFY(!desk.platform.used("wl-paste"));
+        desk.platform.answers["wl-paste"] = {0, "picked words", {}};
+        QCOMPARE(desk.backend->perform("snippet:quote.md", "copy", QString()).hud, QString("Copied to Clipboard"));
+        QCOMPARE(desk.platform.last("wl-paste").arguments, QStringList({"--primary", "--no-newline"}));
+        QCOMPARE(runsOf(desk.platform, "wl-copy").value(1), QString("|> picked words"));
+
+        // Search Snippets lists them by name, the text as written beside.
+        const Outcome view = desk.backend->perform("builtin:search-snippets", "open", QString());
+        QVERIFY(view.push);
+        QCOMPARE(view.push->kind, QString("snippets"));
+        const auto rows = desk.backend->sections(*view.push, QString(), "all").value(0).rows;
+        QCOMPARE(rows.size(), 2);
+        QCOMPARE(rows[0].title, QString("quote"));
+        QCOMPARE(desk.backend->sections(*view.push, "rep", "all").value(0).rows.value(0).title, QString("Reply"));
+        QVERIFY(desk.backend->clipboardDetail("snippet:reply.md")->text.startsWith("Hi {argument name=\"Name\"}"));
+
+        // Deleting asks first.
+        QVERIFY(desk.backend->perform("snippet:quote.md", "delete-snippet", QString()).confirm);
+        QVERIFY(QFile::exists(desk.paths.snippets() + "/quote.md"));
+        QCOMPARE(desk.backend->perform("snippet:quote.md", "delete-snippet", QString(), {}, true).toast->title,
+                 QString("Snippet deleted"));
+        QVERIFY(!QFile::exists(desk.paths.snippets() + "/quote.md"));
+    }
+
+    void snippetsAreMadeInTheEditorFromTheSelectionOrFromACopy() {
+        Desk desk;
+        QCOMPARE(desk.backend->candidate("builtin:create-snippet")->arguments.size(), 2);
+        QVERIFY(desk.backend->perform("builtin:create-snippet", "open", QString(), {{"name", "Pull Request"}, {"keyword", ";pr"}}).close);
+        const QString path = desk.paths.snippets() + "/pull-request.md";
+        QCOMPARE(Support::read(path), QByteArray("---\nname: Pull Request\nkeyword: ;pr\n---\n"));
+        QCOMPARE(desk.platform.lastStarted().program, QString("omarchy-launch-editor"));
+        QCOMPARE(desk.platform.lastStarted().arguments, QStringList{path});
+        desk.backend->perform("builtin:create-snippet", "open", QString(), {{"name", "Pull Request"}});
+        QVERIFY(QFile::exists(desk.paths.snippets() + "/pull-request-2.md"));
+
+        // What is selected becomes the text.
+        desk.platform.answers["wl-paste"] = {0, "selected text", {}};
+        QVERIFY(desk.backend->perform("builtin:save-selection-as-snippet", "open", QString(), {{"name", "Chosen"}}).close);
+        QTRY_COMPARE(Support::read(desk.paths.snippets() + "/chosen.md"), QByteArray("---\nname: Chosen\n---\nselected text\n"));
+        desk.platform.answers["wl-paste"] = {1, {}, {}};
+        desk.backend->perform("builtin:save-selection-as-snippet", "open", QString(), {{"name", "Empty"}});
+        QTest::qWait(50);
+        QVERIFY(!QFile::exists(desk.paths.snippets() + "/empty.md"));
+
+        // A copied text: its name asked for, then saved.
+        desk.clipboard->record(copied("copied text"), QDateTime::currentMSecsSinceEpoch());
+        const QString entry = RootSearch::ClipboardPrefix + desk.clipboard->entries().value(0).id;
+        bool offered = false;
+        for (const RootSearch::Action &action : desk.backend->actions(entry))
+            offered = offered || action.id == "save-as-snippet";
+        QVERIFY(offered);
+        const Outcome ask = desk.backend->perform(entry, "save-as-snippet", QString());
+        QVERIFY(ask.push);
+        QCOMPARE(ask.push->kind, QString("input"));
+        QCOMPARE(ask.push->action, QString("save-as-snippet"));
+        QCOMPARE(desk.backend->perform(entry, "save-as-snippet", QString(), {{ask.push->argument, "From a Copy"}}).hud,
+                 QString("Snippet saved"));
+        QCOMPARE(Support::read(desk.paths.snippets() + "/from-a-copy.md"), QByteArray("---\nname: From a Copy\n---\ncopied text\n"));
     }
 
     void pasteAsPlainTextReadsTheClipboardAsText() {

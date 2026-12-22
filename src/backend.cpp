@@ -13,6 +13,7 @@
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QSet>
+#include <QTextBoundaryFinder>
 #include <QUrl>
 #include <QUuid>
 
@@ -25,6 +26,7 @@
 #include "paths.h"
 #include "platform.h"
 #include "scriptsource.h"
+#include "snippets.h"
 #include "stores.h"
 #include "themes.h"
 #include "windowmanager.h"
@@ -100,6 +102,8 @@ Backend::Backend(const Sources &sources, Platform *platform, Hyprland *hyprland,
         connect(m_sources.emoji, &EmojiStore::changed, this, &Backend::changed);
     if (m_sources.scripts)
         connect(m_sources.scripts, &ScriptSource::changed, &m_rebuild, qOverload<>(&QTimer::start));
+    if (m_sources.snippets)
+        connect(m_sources.snippets, &SnippetSource::changed, &m_rebuild, qOverload<>(&QTimer::start));
     m_programPath = qEnvironmentVariable("PATH");
     // Inline scripts are asked again while the window is up, never behind it.
     m_inlineTimer.setInterval(inlineCheckMs);
@@ -142,6 +146,11 @@ void Backend::rebuild() {
     if (m_sources.scripts)
         for (const Scripts::Command &command : m_sources.scripts->commands())
             next << scriptCandidate(command);
+    if (m_sources.snippets) {
+        const Placeholders::SnippetLookup lookup = m_sources.snippets->lookup();
+        for (const Snippets::Snippet &snippet : m_sources.snippets->snippets())
+            next << Snippets::candidate(snippet, lookup);
+    }
     // Omago's own picker stands in for the menu row it replaces.
     QSet<QString> superseded;
     for (const RootSearch::Candidate &builtin : builtins)
@@ -265,6 +274,8 @@ QList<RootSearch::Section> Backend::sections(const View &view, const QString &qu
     }
     if (view.kind == "pick")
         return m_pick ? m_pick->sections(query) : QList<RootSearch::Section>();
+    if (view.kind == "snippets")
+        return Snippets::sections(m_candidates, query, ctx);
     if (view.kind == "script-filter") {
         const Scripts::Command *command = m_sources.scripts ? m_sources.scripts->command(m_filter.path) : nullptr;
         if (!command || view.commandId != m_filter.path)
@@ -430,7 +441,15 @@ QList<RootSearch::Action> Backend::actions(const QString &id, const QString &que
     if (id.startsWith(Pick::Prefix))
         return m_pick ? m_pick->actions(id) : QList<RootSearch::Action>();
     const auto c = candidate(id, query);
-    return c ? RootSearch::actionsFor(*c) : QList<RootSearch::Action>();
+    if (!c)
+        return {};
+    QList<RootSearch::Action> list = RootSearch::actionsFor(*c);
+    if (c->kind == "snippet" && !list.isEmpty()) {
+        // Pasted where the keyboard goes back to, named as Clipboard History names it.
+        const QString app = RootSearch::appName(appEntries(), m_activeClass);
+        list[0].title = app.isEmpty() ? tr("Paste to Active App") : tr("Paste to %1").arg(app);
+    }
+    return list;
 }
 
 QStringList Backend::emojiGroups() const { return m_sources.emoji ? m_sources.emoji->data().groups : QStringList(); }
@@ -447,6 +466,10 @@ QList<QPair<QString, QString>> Backend::about(const QString &id, const QString &
 }
 
 std::optional<ClipboardHistory::Detail> Backend::clipboardDetail(const QString &id) const {
+    if (id.startsWith(Snippets::Prefix)) {
+        const Snippets::Snippet *snippet = m_sources.snippets ? m_sources.snippets->snippet(id.mid(Snippets::Prefix.size())) : nullptr;
+        return snippet ? std::optional(Snippets::detail(*snippet)) : std::nullopt;
+    }
     if (!id.startsWith(RootSearch::ClipboardPrefix) || !m_sources.clipboard)
         return std::nullopt;
     const auto entry = m_sources.clipboard->entry(id.mid(RootSearch::ClipboardPrefix.size()));
@@ -494,6 +517,16 @@ Outcome Backend::perform(const QString &id, const QString &action, const QString
 
     if (c.kind == "calculator" || c.kind == "calculator-history")
         return calculatorAction(c, action);
+    if (c.kind == "snippet")
+        return snippetAction(c, action, q, arguments);
+    if (c.kind == "clipboard" && action == "save-as-snippet")
+        return saveAsSnippet(c, arguments.value(QStringLiteral("snippet-name")));
+    if (id == "builtin:create-snippet" || id == "builtin:save-selection-as-snippet") {
+        if (action != "open")
+            return failure(tr("Unknown action %1").arg(action));
+        visit();
+        return createSnippet(arguments, id == "builtin:save-selection-as-snippet");
+    }
     if (c.kind == "window")
         return windowAction(c, action);
     if (c.kind == "clipboard")
@@ -995,7 +1028,7 @@ void Backend::copy(const QString &text) { copyData(text.toUtf8(), QString(), fal
 
 void Backend::paste(const QString &text) { copyData(text.toUtf8(), QString(), true); }
 
-void Backend::copyData(const QByteArray &data, const QString &mime, bool paste) {
+void Backend::copyData(const QByteArray &data, const QString &mime, bool paste, int left) {
     if (!m_platform)
         return;
     // Omago's own copy comes back through the clipboard watcher; it moves
@@ -1007,7 +1040,7 @@ void Backend::copyData(const QByteArray &data, const QString &mime, bool paste) 
     if (!mime.isEmpty())
         arguments << "--type" << mime;
     QPointer<Backend> self(this);
-    m_platform->run("wl-copy", arguments, data, [self, paste](int code, const QByteArray &, const QByteArray &errors) {
+    m_platform->run("wl-copy", arguments, data, [self, paste, left](int code, const QByteArray &, const QByteArray &errors) {
         if (!self)
             return;
         if (code != 0) {
@@ -1015,23 +1048,27 @@ void Backend::copyData(const QByteArray &data, const QString &mime, bool paste) 
             return;
         }
         if (paste)
-            self->pressPaste();
+            self->pressPaste(left);
     });
 }
 
-void Backend::pressPaste() {
+void Backend::pressPaste(int left) {
     // The keystroke goes to the window that has the keyboard once Omago's
     // layer has let go of it.
     QPointer<Backend> self(this);
-    m_release([self] {
+    m_release([self, left] {
         if (!self)
             return;
-        auto press = [self](const QString &windowClass) {
+        auto press = [self, left](const QString &windowClass) {
             if (!self)
                 return;
-            const QStringList keys = isTerminal(windowClass)
-                                         ? QStringList{"wtype", "-M", "ctrl", "-M", "shift", "-k", "v", "-m", "shift", "-m", "ctrl"}
-                                         : QStringList{"wtype", "-M", "shift", "-k", "Insert", "-m", "shift"};
+            QStringList keys = isTerminal(windowClass)
+                                   ? QStringList{"wtype", "-M", "ctrl", "-M", "shift", "-k", "v", "-m", "shift", "-m", "ctrl"}
+                                   : QStringList{"wtype", "-M", "shift", "-k", "Insert", "-m", "shift"};
+            // Then back to a snippet's {cursor}, in the same wtype so the
+            // keys can't overtake the paste.
+            for (int i = 0; i < left; ++i)
+                keys << "-k" << "Left";
             if (!self->start(keys))
                 emit self->failed(tr("wtype could not be started"));
         };
@@ -1894,5 +1931,182 @@ Outcome Backend::pickAction(const RootSearch::Candidate &c, const QString &actio
     emit picked(m_pick->picked(c.id));
     Outcome done;
     done.close = true;
+    return done;
+}
+
+namespace {
+
+// How many characters a caret steps over to cross `text`: one per grapheme,
+// as an editor's Left key moves.
+int graphemes(const QString &text) {
+    QTextBoundaryFinder finder(QTextBoundaryFinder::Grapheme, text);
+    int count = 0;
+    while (finder.toNextBoundary() > 0)
+        ++count;
+    return count;
+}
+
+// A {cursor} further back than this isn't walked to, key by key.
+constexpr int MaxCursorSteps = 2000;
+
+} // namespace
+
+Placeholders::Env Backend::placeholderEnv(const QString &selection) const {
+    Placeholders::Env env;
+    env.now = QDateTime::fromMSecsSinceEpoch(m_clock());
+    env.locale = QLocale();
+    env.selection = selection;
+    // The texts in Clipboard History, newest first: {clipboard offset=n}.
+    QList<ClipboardHistory::Entry> texts;
+    if (m_sources.clipboard)
+        for (const ClipboardHistory::Entry &entry : m_sources.clipboard->entries())
+            if (entry.type == "text")
+                texts << entry;
+    std::stable_sort(texts.begin(), texts.end(), [](const ClipboardHistory::Entry &a, const ClipboardHistory::Entry &b) {
+        return a.updatedAt > b.updatedAt;
+    });
+    QStringList copies;
+    for (const ClipboardHistory::Entry &entry : texts)
+        copies << entry.text;
+    env.clipboard = [copies](int offset) { return copies.value(offset); };
+    if (m_sources.snippets)
+        env.snippet = m_sources.snippets->lookup();
+    return env;
+}
+
+void Backend::withSelection(const QString &text, std::function<void(const QString &selection)> then) {
+    const Placeholders::SnippetLookup lookup = m_sources.snippets ? m_sources.snippets->lookup() : Placeholders::SnippetLookup();
+    if (!m_platform || !Placeholders::uses(text, QStringLiteral("selection"), lookup)) {
+        then(QString());
+        return;
+    }
+    m_platform->run("wl-paste", {"--primary", "--no-newline"}, QByteArray(),
+                    [then](int code, const QByteArray &output, const QByteArray &) {
+                        then(code == 0 ? QString::fromUtf8(output) : QString());
+                    });
+}
+
+Outcome Backend::snippetAction(const RootSearch::Candidate &c, const QString &action, const QString &query,
+                               const QHash<QString, QString> &arguments) {
+    const Snippets::Snippet *found = m_sources.snippets ? m_sources.snippets->snippet(c.target) : nullptr;
+    if (!found)
+        return failure(tr("The snippet %1 is gone").arg(c.title));
+    const Snippets::Snippet snippet = *found;
+    Outcome done;
+    done.close = true;
+    if (action == "edit-snippet") {
+        if (!start({"omarchy-launch-editor", snippet.path}))
+            return failure(tr("%1 could not be started").arg("omarchy-launch-editor"));
+        return done;
+    }
+    if (action == "show-in-file-manager") {
+        if (!showInFileManager(snippet.path))
+            return failure(tr("The file manager could not be opened"));
+        return done;
+    }
+    if (action == "delete-snippet") {
+        QString error;
+        if (!m_sources.snippets->remove(snippet.file, &error))
+            return failure(tr("The snippet could not be deleted"), error);
+        Outcome deleted;
+        deleted.toast = Toast{false, tr("Snippet deleted"), {}, {}};
+        return deleted;
+    }
+    if (action != "open" && action != "copy")
+        return failure(tr("Unknown action %1").arg(action));
+    // An argument left empty is reported before anything is read.
+    const Placeholders::Expansion check = Placeholders::expand(snippet.text, arguments, placeholderEnv(), Placeholders::Use::Snippet);
+    if (!check.error.isEmpty())
+        return failure(check.error);
+    if (m_sources.frecency)
+        m_sources.frecency->recordVisit(c.id, query, m_clock());
+    const bool paste = action == "open";
+    QPointer<Backend> self(this);
+    withSelection(snippet.text, [self, snippet, arguments, paste](const QString &selection) {
+        if (!self)
+            return;
+        const Placeholders::Expansion e =
+            Placeholders::expand(snippet.text, arguments, self->placeholderEnv(selection), Placeholders::Use::Snippet);
+        const int left = e.cursor < 0 ? 0 : graphemes(e.text.mid(e.cursor));
+        self->copyData(e.text.toUtf8(), QString(), paste, left <= MaxCursorSteps ? left : 0);
+    });
+    if (!paste)
+        done.hud = tr("Copied to Clipboard");
+    return done;
+}
+
+Outcome Backend::createSnippet(const QHash<QString, QString> &arguments, bool fromSelection) {
+    if (!m_sources.snippets)
+        return failure(tr("Snippets can't be saved"));
+    const QString name = arguments.value(QStringLiteral("name")).simplified();
+    if (name.isEmpty())
+        return failure(tr("Fill in “%1” first").arg(tr("Name")));
+    const QString keyword = arguments.value(QStringLiteral("keyword")).simplified();
+    Outcome done;
+    done.close = true;
+    if (!fromSelection) {
+        // The text is written where text is best written: in the editor.
+        QString error;
+        const QString file = m_sources.snippets->create(name, QString(), &error, keyword);
+        if (file.isEmpty())
+            return failure(tr("The snippet could not be saved"), error);
+        if (!start({"omarchy-launch-editor", m_sources.snippets->directory() + "/" + file}))
+            return failure(tr("%1 could not be started").arg("omarchy-launch-editor"));
+        return done;
+    }
+    if (!m_platform)
+        return failure(tr("Nothing is selected"));
+    QPointer<Backend> self(this);
+    m_platform->run("wl-paste", {"--primary", "--no-newline"}, QByteArray(),
+                    [self, name, keyword](int code, const QByteArray &output, const QByteArray &) {
+                        if (!self)
+                            return;
+                        const QString text = code == 0 ? QString::fromUtf8(output) : QString();
+                        if (text.trimmed().isEmpty()) {
+                            self->hud(tr("Nothing is selected"), true);
+                            return;
+                        }
+                        QString error;
+                        if (self->m_sources.snippets->create(name, text, &error, keyword).isEmpty())
+                            self->hud(tr("The snippet could not be saved"), true);
+                        else
+                            self->hud(tr("Snippet saved"));
+                    });
+    return done;
+}
+
+Outcome Backend::saveAsSnippet(const RootSearch::Candidate &c, const QString &name) {
+    if (!m_sources.snippets || !m_sources.clipboard)
+        return failure(tr("Snippets can't be saved"));
+    const auto entry = m_sources.clipboard->entry(c.id.mid(RootSearch::ClipboardPrefix.size()));
+    if (!entry || entry->type != "text")
+        return failure(tr("Only text can be saved as a snippet"));
+    if (name.trimmed().isEmpty()) {
+        // Its name, asked in a field of its own.
+        View input;
+        input.kind = QStringLiteral("input");
+        input.purpose = QStringLiteral("argument");
+        input.commandId = c.id;
+        input.argument = QStringLiteral("snippet-name");
+        input.action = QStringLiteral("save-as-snippet");
+        input.title = tr("Save as Snippet");
+        input.placeholder = tr("Name");
+        Outcome ask;
+        ask.push = input;
+        return ask;
+    }
+    // A long copy keeps its whole text in a file of its own.
+    QString text = entry->text;
+    if (!entry->path.isEmpty()) {
+        QFile file(entry->path);
+        if (file.open(QIODevice::ReadOnly))
+            text = QString::fromUtf8(file.readAll());
+    }
+    QString error;
+    if (m_sources.snippets->create(name, text, &error).isEmpty())
+        return failure(tr("The snippet could not be saved"), error);
+    Outcome done;
+    done.close = true;
+    done.hud = tr("Snippet saved");
     return done;
 }

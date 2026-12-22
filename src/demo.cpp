@@ -323,6 +323,22 @@ Demo::Files Demo::populate(const QString &root, const Paths &paths) {
         QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
     }
 
+    // Made-up snippets, with a header, placeholders and arguments.
+    const struct {
+        const char *file;
+        const char *text;
+    } snippets[] = {
+        {"home-address.md", "---\nname: Home Address\nkeyword: ;addr\n---\nAda Example\n12 Sample Street\n1234 Demotown\n"},
+        {"signature.md", "---\nname: Signature\nkeyword: ;sig\n---\nBest regards,\nAda\n"},
+        {"meeting-reply.md",
+         "---\nname: Meeting Reply\n---\nHi {argument name=\"Name\"},\n\nthanks for the invitation. "
+         "{argument name=\"Answer\" options=\"I'll be there, I can't make it\"}.\n\n{snippet name=\"Signature\"}\n"},
+        {"todays-date.md", "---\nname: Today's Date\nkeyword: ;date\n---\n{date format=\"yyyy-MM-dd\"}\n"},
+        {"bug-report.md", "---\nname: Bug Report\n---\n## Steps\n{cursor}\n\n## Expected\n\n## Actual\n"},
+    };
+    for (const auto &snippet : snippets)
+        write(paths.snippets() + "/" + snippet.file, QByteArray(snippet.text));
+
     // Omarchy's state: a block of workspaces for each monitor, and the
     // theme in use.
     files.workspaces = root + "/omarchy/state/monitors/workspaces";

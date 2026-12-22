@@ -277,6 +277,21 @@ QList<RootSearch::Candidate> RootSearch::builtins() {
                                QStringLiteral(u"\uf1fb"), {"color", "colour", "picker", "eyedropper", "hyprpicker", "hex"});
     // It is Omarchy's colour picker, with the colour handed back as a row.
     color.supersedes = {"omarchy:trigger.capture.color"};
+
+    command("search-snippets", Text::tr("Search Snippets"), "Search Snippets", Text::tr("Snippets"), QStringLiteral(u"\uf036"),
+            {"snippets", "snippet", "text", "templates", "paste"})
+        .view = "snippets";
+    // A new snippet's name and keyword, asked in pills; its text is written
+    // in the editor, or is what is selected.
+    QList<Argument> naming;
+    naming << Argument{"name", Text::tr("Name"), true};
+    naming << Argument{"keyword", Text::tr("Keyword"), false};
+    command("create-snippet", Text::tr("Create Snippet"), "Create Snippet", Text::tr("Snippets"), QStringLiteral(u"\uf067"),
+            {"snippet", "new", "add", "create", "text"})
+        .arguments = naming;
+    command("save-selection-as-snippet", Text::tr("Save Selection as Snippet"), "Save Selection as Snippet",
+            Text::tr("Snippets"), QStringLiteral(u"\uf0c7"), {"snippet", "selection", "save", "new", "text"})
+        .arguments = naming;
     return out;
 }
 
@@ -493,7 +508,8 @@ QList<RootSearch::Section> RootSearch::historySections(const QList<Calculator::H
 RootSearch::Candidate RootSearch::decorate(const Candidate &candidate, const Context &context) {
     Candidate out = candidate;
     const Settings settings = context.commands.value(candidate.id);
-    out.alias = settings.alias.toLower();
+    // An alias the user set; a snippet's keyword otherwise.
+    out.alias = settings.alias.isEmpty() ? candidate.alias : settings.alias.toLower();
     out.favoriteOrder = settings.favoriteOrder;
     const auto visits = context.frecency.constFind(candidate.id);
     if (visits != context.frecency.constEnd()) {
@@ -663,6 +679,9 @@ QList<RootSearch::Action> RootSearch::actionsFor(const Candidate &candidate) {
     else if (kind == "script")
         list << action("open", candidate.scriptMode == "filter" ? Text::tr("Open Command") : Text::tr("Run Script"), "↵",
                        "primary", QStringLiteral(u"\uf04b"));
+    else if (kind == "snippet")
+        list << action("open", Text::tr("Paste Snippet"), "↵", "primary", QStringLiteral(u"\uf0ea"))
+             << action("copy", Text::tr("Copy to Clipboard"), "Ctrl ↵", "primary", QStringLiteral(u"\uf0c5"));
     else
         list << action("open", Text::tr("Open Command"), "↵", "primary", QStringLiteral(u"\uf054"));
 
@@ -681,6 +700,10 @@ QList<RootSearch::Action> RootSearch::actionsFor(const Candidate &candidate) {
         list << action("show-in-file-manager", Text::tr("Show in File Manager"), "", "copy", QStringLiteral(u"\uf07c"));
     if (kind == "script")
         list << action("edit-script", Text::tr("Edit Script"), "", "copy", QStringLiteral(u"\uf044"));
+    if (kind == "snippet") {
+        list << action("edit-snippet", Text::tr("Edit Snippet"), "", "copy", QStringLiteral(u"\uf044"));
+        list << action("show-in-file-manager", Text::tr("Show in File Manager"), "", "copy", QStringLiteral(u"\uf07c"));
+    }
 
     if (!candidate.favoriteOrder) {
         list << action("favorite-add", Text::tr("Add to Favorites"), "Ctrl Shift F", "favorites", QStringLiteral(u"\uf005"));
@@ -695,6 +718,8 @@ QList<RootSearch::Action> RootSearch::actionsFor(const Candidate &candidate) {
         list << action("remove-alias", Text::tr("Remove Alias"), "", "configure", QStringLiteral(u"\uf02b"));
     if (candidate.frecency > 1)
         list << action("reset-ranking", Text::tr("Reset Ranking"), "", "configure", QStringLiteral(u"\uf0e2"));
+    if (kind == "snippet")
+        list << action("delete-snippet", Text::tr("Delete Snippet"), "Ctrl D", "delete", QStringLiteral(u"\uf1f8"));
     list << action("disable", Text::tr("Disable Command"), "Alt Shift D", "delete", QStringLiteral(u"\uf05e"));
     return list;
 }
@@ -766,6 +791,8 @@ std::optional<RootSearch::Confirmation> RootSearch::confirmationFor(const QStrin
         return Confirmation{Text::tr("Delete All Entries?"),
                             Text::tr("This removes every unpinned entry from Clipboard History. Pinned entries are kept."),
                             Text::tr("Delete All")};
+    if (action == "delete-snippet" && id.startsWith(QStringLiteral("snippet:")))
+        return Confirmation{Text::tr("Delete Snippet?"), Text::tr("This deletes the snippet's file."), Text::tr("Delete")};
     // Raycast's System commands ask before they act; Omarchy's scripts don't.
     if (action != "open")
         return std::nullopt;
@@ -958,6 +985,8 @@ QList<RootSearch::Action> RootSearch::clipboardActions(const ClipboardHistory::E
     else if (files)
         list << action("open-link", Text::tr("Open File"), "Ctrl O", "primary", QStringLiteral(u"\uf35d"));
     list << action("paste-sequence", Text::tr("Paste Sequentially from Here"), "", "paste", QStringLiteral(u"\uf0cb"));
+    if (entry.type == "text" && !files)
+        list << action("save-as-snippet", Text::tr("Save as Snippet"), "", "paste", QStringLiteral(u"\uf036"));
     if (category == "image") {
         list << action("copy-image-text", Text::tr("Copy Text from Image"), "", "image", QStringLiteral(u"\uf031"));
         list << action("copy-qr-code", Text::tr("Copy Text from QR Code"), "", "image", QStringLiteral(u"\uf029"));

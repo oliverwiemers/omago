@@ -26,6 +26,7 @@
 #include "paths.h"
 #include "pick.h"
 #include "scripts.h"
+#include "snippets.h"
 #include "scriptsource.h"
 #include "shell.h"
 #include "stores.h"
@@ -105,6 +106,7 @@ struct Fixture {
     std::unique_ptr<ClipboardStore> clipboard;
     std::unique_ptr<EmojiStore> emoji;
     std::unique_ptr<ScriptSource> scripts;
+    std::unique_ptr<SnippetSource> snippets;
     std::unique_ptr<Backend> backend;
     std::unique_ptr<JsonStore> state;
     Launcher launcher;
@@ -148,9 +150,10 @@ struct Fixture {
         clipboard = std::make_unique<ClipboardStore>(paths.data);
         emoji = std::make_unique<EmojiStore>(paths.data, Support::emojiKeywords(dir.path()));
         scripts = std::make_unique<ScriptSource>(paths.scripts());
+        snippets = std::make_unique<SnippetSource>(paths.snippets());
         backend = std::make_unique<Backend>(Backend::Sources{apps.get(), menu.get(), commands.get(), frecency.get(),
                                                              calculator.get(), rates.get(), windows.get(), themes.get(),
-                                                             clipboard.get(), emoji.get(), scripts.get()},
+                                                             clipboard.get(), emoji.get(), scripts.get(), snippets.get()},
                                             &platform, hyprland, dir.path() + "/runtime");
         backend->setProgramPath(files.programs);
         backend->rebuild();
@@ -862,6 +865,39 @@ private slots:
         QCOMPARE(f.platform.lastStarted().arguments, QStringList({"rose-pine"}));
         QVERIFY(!f.launcher.shown());
         QVERIFY2(f.warnings.isEmpty(), qPrintable(f.warnings.join('\n')));
+    }
+
+    void snippetsAreFoundByKeywordAndShownWithTheirText() {
+        QTemporaryDir hypr;
+        const std::unique_ptr<FakeHyprland> fake = Demo::hyprland(hypr.path());
+        Hyprland hyprland(hypr.path());
+        Fixture f(Surface::Mode::KeepMapped, false, "en", &hyprland);
+        QVERIFY(f.open());
+        // A keyword finds its snippet first, as an alias does.
+        type(f.window, ";addr");
+        QTRY_COMPARE(f.launcher.selectedId(), QString("snippet:home-address.md"));
+        QTRY_COMPARE(f.launcher.primaryAction(), QString("Paste to Chromium"));
+
+        // Search Snippets: by name, the text beside the list.
+        f.launcher.setQuery(QString());
+        type(f.window, "search snippets");
+        QCOMPARE(f.launcher.selectedId(), QString("builtin:search-snippets"));
+        QTest::keyClick(f.window, Qt::Key_Return);
+        QCOMPARE(f.launcher.viewKind(), QString("snippets"));
+        QCOMPARE(f.launcher.placeholder(), QString("Search by name or keyword…"));
+        QTRY_VERIFY(f.find("detail") && f.find("detail")->isVisible());
+        QCOMPARE(f.launcher.selectedId(), QString("snippet:bug-report.md"));
+        QVERIFY(f.find("clipboardText")->property("text").toString().startsWith("## Steps\n{cursor}"));
+
+        // A snippet with arguments asks for them in pills before it pastes.
+        type(f.window, "meeting");
+        QTRY_COMPARE(f.launcher.selectedId(), QString("snippet:meeting-reply.md"));
+        QCOMPARE(f.launcher.arguments().size(), 2);
+        // The dropdown starts on its first option.
+        QCOMPARE(f.launcher.argumentValues().value("Answer").toString(), QString("I'll be there"));
+        QTest::keyClick(f.window, Qt::Key_Return);
+        QCOMPARE(f.launcher.argumentFocus(), 0);
+        QVERIFY(f.launcher.shown());
     }
 
     void clipboardHistoryShowsEachEntryBesideTheList() {

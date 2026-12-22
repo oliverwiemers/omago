@@ -12,6 +12,7 @@
 #include "clipboardhistory.h"
 #include "config.h"
 #include "pick.h"
+#include "placeholders.h"
 #include "rootsearch.h"
 #include "scripts.h"
 #include "shell.h"
@@ -28,6 +29,7 @@ class Hyprland;
 class MenuSource;
 class Platform;
 class ScriptSource;
+class SnippetSource;
 class ThemeSource;
 class WindowManager;
 
@@ -35,8 +37,8 @@ class WindowManager;
 // that asks for one text (an alias, a web search's query).
 struct View {
     // root, menu, input, calculator-history, windows, themes, clipboard,
-    // emoji, script-output (a script's output as it comes), script-filter
-    // or pick (`omago pick`'s lines)
+    // emoji, script-output (a script's output as it comes), script-filter,
+    // pick (`omago pick`'s lines) or snippets
     QString kind = QStringLiteral("root");
     QString title;
     QString menuId;
@@ -49,6 +51,9 @@ struct View {
     // The row to select once it is listed (the current theme), which may be
     // after the view opens.
     QString select = {};
+    // What an input view's text is for, when not the command's "open"
+    // (save-as-snippet).
+    QString action = {};
 };
 
 // A message at the bottom of the card. Its actions are reached with Ctrl+T.
@@ -98,6 +103,7 @@ public:
         ClipboardStore *clipboard = nullptr;
         EmojiStore *emoji = nullptr;
         ScriptSource *scripts = nullptr;
+        SnippetSource *snippets = nullptr;
     };
 
     Backend(const Sources &sources, Platform *platform, Hyprland *hyprland, const QString &runtimeDirectory,
@@ -142,15 +148,19 @@ public:
     // the keyboard back: Ctrl+Shift+V in a terminal, Shift+Insert elsewhere.
     void paste(const QString &text);
     // The same for any content: `mime` names its type for wl-copy, which
-    // otherwise guesses it.
-    void copyData(const QByteArray &data, const QString &mime, bool paste);
+    // otherwise guesses it. `left` moves the caret back that many characters
+    // after a paste: a snippet's {cursor}.
+    void copyData(const QByteArray &data, const QString &mime, bool paste, int left = 0);
+    // What snippets and quicklinks fill their placeholders from; the
+    // selection is read only for a template that asks for it.
+    Placeholders::Env placeholderEnv(const QString &selection = QString()) const;
 
     // A copy the clipboard watcher saw: recorded with the app in front as
     // its source, unless that app's copies are ignored.
     void recordClipboard(const ClipboardHistory::Observation &observation);
     // Emoji & Symbols' categories, in Unicode's order, for its filter.
     QStringList emojiGroups() const;
-    // What the detail pane shows for a Clipboard History row.
+    // What the detail pane shows for a Clipboard History row or a snippet.
     std::optional<ClipboardHistory::Detail> clipboardDetail(const QString &id) const;
     // The entries a paste sequence goes through, and how far it has come.
     QStringList pasteSequence() const { return m_sequence; }
@@ -247,7 +257,15 @@ private:
     void copyFromImage(const ClipboardHistory::Entry &entry, bool qr);
     // Opens a link through a private page, or a file with its app.
     bool openLink(const ClipboardHistory::Entry &entry, QString *error);
-    void pressPaste();
+    void pressPaste(int left = 0);
+    // Calls `then` with the selection when `text` uses it, else at once.
+    void withSelection(const QString &text, std::function<void(const QString &selection)> then);
+    Outcome snippetAction(const RootSearch::Candidate &c, const QString &action, const QString &query,
+                          const QHash<QString, QString> &arguments);
+    // Create Snippet (its text then written in the editor) and Save
+    // Selection as Snippet.
+    Outcome createSnippet(const QHash<QString, QString> &arguments, bool fromSelection);
+    Outcome saveAsSnippet(const RootSearch::Candidate &c, const QString &name);
     Outcome openView(const RootSearch::Candidate &candidate);
     Outcome openMenu(const QString &menuId);
     Outcome failure(const QString &title, const QString &message = QString()) const;

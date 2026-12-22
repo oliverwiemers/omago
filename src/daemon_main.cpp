@@ -43,6 +43,7 @@
 #include "exchangerates.h"
 #include "paths.h"
 #include "scriptsource.h"
+#include "snippets.h"
 #include "platform.h"
 #include "stores.h"
 #include "submap.h"
@@ -223,7 +224,11 @@ int main(int argc, char *argv[]) {
     // The scripts folder is made, empty and private, so it is there to find.
     Private::makeDirectory(paths.config, paths.scripts());
     ScriptSource scripts(paths.scripts());
-    Backend backend({&apps, &menu, &commands, &frecency, &calculator, &rates, &windows, &themes, &clipboard, &emoji, &scripts},
+    // Snippets hold the user's own text: their folder is private too.
+    Private::makeDirectory(paths.config, paths.snippets());
+    SnippetSource snippets(paths.snippets());
+    Backend backend({&apps, &menu, &commands, &frecency, &calculator, &rates, &windows, &themes, &clipboard, &emoji, &scripts,
+                     &snippets},
                     platform, &hyprland, runtime);
     if (demo)
         backend.setProgramPath(made.programs);

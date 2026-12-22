@@ -482,7 +482,8 @@ ApplicationWindow {
                 id: detail
                 objectName: "detail"
                 readonly property bool shown: !launcher.compact
-                                              && (launcher.viewKind === "themes" || launcher.viewKind === "clipboard")
+                                              && (launcher.viewKind === "themes" || launcher.viewKind === "clipboard"
+                                                  || launcher.viewKind === "snippets")
                 visible: shown
                 anchors.right: parent.right
                 anchors.top: cardHeader.bottom
@@ -500,7 +501,7 @@ ApplicationWindow {
 
                 ClipboardDetail {
                     anchors.fill: parent
-                    visible: launcher.viewKind === "clipboard" && list.count > 0
+                    visible: (launcher.viewKind === "clipboard" || launcher.viewKind === "snippets") && list.count > 0
                     detail: launcher.detail
                     unit: win.unit
                 }

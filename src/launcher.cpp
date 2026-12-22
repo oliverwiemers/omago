@@ -282,7 +282,7 @@ QString Launcher::placeholder() const {
         return tr("Search themes…");
     if (view.kind == "clipboard")
         return tr("Type to filter entries…");
-    if (view.kind == "emoji")
+    if (view.kind == "emoji" || view.kind == "snippets")
         return tr("Search by name or keyword…");
     return tr("Search for apps and commands…");
 }
@@ -1115,7 +1115,8 @@ void Launcher::submitInput() {
         return;
     }
     const QString rootQuery = m_stack.value(m_stack.size() - 2).query;
-    apply(m_backend->perform(view.commandId, "open", rootQuery, {{view.argument, text}}));
+    apply(m_backend->perform(view.commandId, view.action.isEmpty() ? QStringLiteral("open") : view.action, rootQuery,
+                             {{view.argument, text}}));
 }
 
 void Launcher::showToast(const Toast &toast) {
@@ -1324,9 +1325,17 @@ void Launcher::updateArguments() {
         m_argumentList = list;
         emit argumentsChanged();
     }
-    if (another && !m_argumentValues.isEmpty()) {
-        m_argumentValues.clear();
-        emit argumentValuesChanged();
+    if (another) {
+        // Another command starts empty, but for a dropdown with a default
+        // (a snippet's first option), which shows it chosen.
+        QHash<QString, QString> fresh;
+        for (const RootSearch::Argument &argument : std::as_const(m_argumentList))
+            if (argument.type == "dropdown" && !argument.defaultValue.isEmpty())
+                fresh.insert(argument.name, argument.defaultValue);
+        if (fresh != m_argumentValues) {
+            m_argumentValues = fresh;
+            emit argumentValuesChanged();
+        }
     }
     if (another || m_argumentFocus >= m_argumentList.size())
         focusArgument(-1);
