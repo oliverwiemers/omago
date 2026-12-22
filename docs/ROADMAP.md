@@ -46,11 +46,11 @@ Beyond omacast: the display follows the Omarchy language (group separators, deci
 
 ## Phase 3: Windows and themes
 
-- [ ] Port the 52 window commands: geometry as pure functions with omacast's golden table; gaps; halves cycling; Restore per window (200 kept); float on, resize, move, sent twice on odd size changes; title bars and borders counted.
-- [ ] `omago run builtin:window-management.<name>` works without showing the window, and a failure shows a HUD.
-- [ ] Next and previous monitor, move to a workspace (from the Tuna version); Minimize, Toggle Fullscreen, Always on Top.
-- [ ] Switch Windows view: every window, with switch to, close, move to a workspace and the layouts as actions.
-- [ ] Switch Theme view with previews, opening on the current theme; replaces Omarchy's theme row.
+- [x] Port the 52 window commands: geometry as pure functions with omacast's golden table; gaps; halves cycling; Restore per window (200 kept); float on, resize, move, sent twice on odd size changes; title bars and borders counted.
+- [x] `omago run builtin:window-management.<name>` works without showing the window, and a failure shows a HUD.
+- [x] Next and previous monitor, move to a workspace (from the Tuna version); Minimize, Toggle Fullscreen, Always on Top.
+- [x] Switch Windows view: every window, with switch to, close, move to a workspace and the layouts as actions.
+- [x] Switch Theme view with previews, opening on the current theme; replaces Omarchy's theme row.
 
 ## Phase 4: Clipboard, emoji and pasting
 
