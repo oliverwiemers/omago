@@ -9,6 +9,7 @@
 #include <QTemporaryDir>
 #include <QtTest>
 #include <memory>
+#include <qpa/qwindowsysteminterface.h>
 
 #include "apps.h"
 #include "backend.h"
@@ -52,8 +53,13 @@ public:
     explicit FakeRole(QWindow *window, bool fills) : m_window(window), m_fills(fills) {}
     void setKeyboard(bool exclusive) override {
         keyboard << exclusive;
+        // As Hyprland does: the keyboard enters when the layer asks for it
+        // and leaves when it lets it go.
         if (exclusive)
             m_window->requestActivate();
+        else if (m_window->isActive())
+            QWindowSystemInterface::handleFocusWindowChanged<QWindowSystemInterface::SynchronousDelivery>(
+                nullptr, Qt::ActiveWindowFocusReason);
     }
     void setScreen(QScreen *screen) override {
         screens << screen;
@@ -63,9 +69,11 @@ public:
         m_window->setGeometry(screen->geometry());
     }
     bool fillsScreen() const override { return m_fills; }
+    void setGrab(bool active) override { grabs << active; }
 
     QList<bool> keyboard;
     QList<QScreen *> screens;
+    QList<bool> grabs;
 
 private:
     QWindow *m_window;
@@ -687,6 +695,58 @@ private slots:
         f.launcher.setConfig(Config(), {});
         QTest::mouseClick(f.window, Qt::LeftButton, {}, QPoint(5, 5));
         QVERIFY(!f.launcher.shown());
+    }
+
+    // The window covers only its own monitor; a click on another one ends
+    // Hyprland's focus grab instead, and the window clicked gets the keyboard.
+    void aClickOnAnotherMonitorHidesAndFocusesTheWindowThere() {
+        QTemporaryDir hypr;
+        // The pointer is over the terminal on HDMI-A-1.
+        const std::unique_ptr<FakeHyprland> fake = Demo::hyprland(hypr.path());
+        Hyprland hyprland(hypr.path());
+        Fixture f(Surface::Mode::KeepMapped, false, "en", &hyprland);
+        QTRY_COMPARE(hyprland.focusedMonitor(), QString("DP-1"));
+        // Grabbed once the window has the keyboard, let go when it hides.
+        QVERIFY(f.open());
+        QCOMPARE(f.surface->monitor(), QString("DP-1"));
+        QCOMPARE(f.role->grabs, QList<bool>{true});
+        f.launcher.hide();
+        QCOMPARE(f.role->grabs, (QList<bool>{true, false}));
+        QVERIFY(fake->received.filter("dispatch").isEmpty());
+
+        // The compositor ended it: nothing is left to let go.
+        f.role->grabs.clear();
+        QVERIFY(f.open());
+        f.role->grabCleared();
+        QVERIFY(!f.launcher.shown());
+        QCOMPARE(f.role->grabs, QList<bool>{true});
+        QTRY_COMPARE(fake->received.filter("dispatch").size(), 2);
+        QCOMPARE(fake->received.filter("dispatch"),
+                 (QStringList{"/dispatch hl.dsp.focus({ window = \"address:0xdeadbeef03\" })",
+                              "/dispatch hl.dsp.cursor.move({ x = 2500, y = 500 })"}));
+
+        // On the launcher's own monitor the keyboard is already where it was.
+        fake->received.clear();
+        fake->answers["cursorpos"] = R"({"x": 300, "y": 300})";
+        QVERIFY(f.open());
+        f.role->grabCleared();
+        QVERIFY(!f.launcher.shown());
+        QTRY_VERIFY(fake->received.contains("j/clients"));
+        QTest::qWait(50);
+        QVERIFY(fake->received.filter("dispatch").isEmpty());
+
+        // Kept open when the setting says so; a grab ended while hidden says nothing.
+        Config config;
+        config.keepVisibleOnFocusLoss = true;
+        f.launcher.setConfig(config, {});
+        QVERIFY(f.open());
+        f.role->grabCleared();
+        QVERIFY(f.launcher.shown());
+        f.launcher.setConfig(Config(), {});
+        f.launcher.hide();
+        f.role->grabCleared();
+        QVERIFY(!f.launcher.shown());
+        QVERIFY2(f.warnings.isEmpty(), qPrintable(f.warnings.join('\n')));
     }
 
     void compactModeIsOnlyTheSearchFieldUntilTyping() {

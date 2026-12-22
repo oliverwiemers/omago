@@ -28,6 +28,12 @@ Surface::Surface(QQuickWindow *window, Role *role, Hyprland *hyprland, Mode mode
         const bool active = m_window->isActive();
         if (active && m_shown && !m_timings.isEmpty() && m_timings.last().keyboard == 0)
             m_timings.last().keyboard = Client::now();
+        // Hyprland ends any grab when a layer takes the keyboard, so the grab
+        // starts once the keyboard has come.
+        if (active && m_shown && m_role && !m_grabbed) {
+            m_grabbed = true;
+            m_role->setGrab(true);
+        }
         emit keyboardChanged(active);
     });
     for (auto signal : {&QWindow::widthChanged, &QWindow::heightChanged})
@@ -81,6 +87,19 @@ Surface::Surface(QQuickWindow *window, Role *role, Hyprland *hyprland, Mode mode
     });
     if (hyprland && mode == Mode::KeepMapped)
         connect(hyprland, &Hyprland::focusedMonitorChanged, &m_follow, qOverload<>(&QTimer::start));
+
+    if (role)
+        role->grabCleared = [this] {
+            m_grabbed = false;
+            if (m_shown)
+                emit clickedElsewhere();
+        };
+}
+
+Surface::~Surface() {
+    // The role can outlive the surface.
+    if (m_role)
+        m_role->grabCleared = nullptr;
 }
 
 void Surface::prepare() {
@@ -129,6 +148,10 @@ void Surface::hide() {
         return;
     m_shown = false;
     m_revealAnyway.stop();
+    if (m_grabbed) {
+        m_grabbed = false;
+        m_role->setGrab(false);
+    }
     updateContent();
     if (m_mode == Mode::Remap) {
         m_window->hide();
@@ -162,6 +185,11 @@ QScreen *Surface::focusedScreen() const {
         if (screen->name() == m_hyprland->focusedMonitor())
             return screen;
     return nullptr;
+}
+
+QString Surface::monitor() const {
+    QScreen *screen = m_window ? m_window->screen() : nullptr;
+    return screen ? screen->name() : QString();
 }
 
 bool Surface::sized() const {
@@ -215,7 +243,11 @@ QJsonArray Surface::timingsJson() const {
     return all;
 }
 
-LayerRole::LayerRole(QWindow *window) : m_window(window) {
+LayerRole::LayerRole(QWindow *window) : m_window(window), m_grab(window) {
+    QObject::connect(&m_grab, &FocusGrab::cleared, &m_grab, [this] {
+        if (grabCleared)
+            grabCleared();
+    });
     // All of this has to be said before the window is first shown.
     auto *layer = LayerShellQt::Window::get(window);
     layer->setLayer(LayerShellQt::Window::LayerOverlay);

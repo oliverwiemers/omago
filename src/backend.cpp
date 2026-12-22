@@ -816,6 +816,46 @@ void Backend::focus(const QString &address, const QString &workspace) {
     });
 }
 
+void Backend::focusUnderCursor(const QString &launcherMonitor) {
+    if (!m_hyprland)
+        return;
+    QPointer<Backend> self(this);
+    auto ask = [self](const QByteArray &command, std::function<void(const QByteArray &)> then) {
+        if (!self || !self->m_hyprland)
+            return;
+        self->m_hyprland->request(command, [self, then](bool ok, const QByteArray &reply) {
+            if (ok && self && self->m_hyprland)
+                then(reply);
+        });
+    };
+    m_release([self, ask, launcherMonitor] {
+        ask("j/cursorpos", [self, ask, launcherMonitor](const QByteArray &cursor) {
+            ask("j/monitors", [self, ask, launcherMonitor, cursor](const QByteArray &monitors) {
+                ask("j/clients", [self, launcherMonitor, cursor, monitors](const QByteArray &clients) {
+                    const QJsonObject point = QJsonDocument::fromJson(cursor).object();
+                    const int x = point.value("x").toInt(), y = point.value("y").toInt();
+                    const WindowManagement::Spot spot = WindowManagement::spotAt(
+                        QJsonDocument::fromJson(clients).array(), QJsonDocument::fromJson(monitors).array(), x, y);
+                    // On the launcher's own monitor the keyboard went back
+                    // where it was, which is right there.
+                    if (spot.address.isEmpty() || spot.monitor == launcherMonitor)
+                        return;
+                    const QString window = "address:" + spot.address;
+                    self->m_hyprland->dispatch("hl.dsp.focus({ window = " + luaString(window) + " })", "focuswindow " + window,
+                                               [self, x, y](bool) {
+                                                   // Focusing moves the pointer to the window's middle; it
+                                                   // goes back to where the user clicked.
+                                                   if (self && self->m_hyprland)
+                                                       self->m_hyprland->dispatch(
+                                                           QStringLiteral("hl.dsp.cursor.move({ x = %1, y = %2 })").arg(x).arg(y),
+                                                           QStringLiteral("movecursor %1 %2").arg(x).arg(y));
+                                               });
+                });
+            });
+        });
+    });
+}
+
 void Backend::runShell(const QString &command) {
     if (const auto plugin = OmarchyMenu::summonAction(command)) {
         summon(plugin->id, plugin->payload);

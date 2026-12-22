@@ -350,6 +350,8 @@ std::unique_ptr<FakeHyprland> Demo::hyprland(const QString &directory) {
     };
     hyprland->answers["clients"] = QJsonDocument(clients).toJson(QJsonDocument::Compact);
     hyprland->answers["activewindow"] = QJsonDocument(clients.first().toObject()).toJson(QJsonDocument::Compact);
+    // Over the terminal on the second monitor.
+    hyprland->answers["cursorpos"] = R"({"x":2500,"y":500})";
     return hyprland;
 }
 

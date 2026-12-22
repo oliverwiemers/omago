@@ -52,7 +52,7 @@ The Tuna version's `ipc`, `platform` and client code is the starting point (see 
 - **Card:** 750 × 475 logical pixels scaled by `uiZoom` (0.8–1.5), header 66, footer 42, centred horizontally at a quarter of the height; list and detail split 40/60 in views that have a detail pane. Corners from `theme.radius`. Under Omarchy's Glassy Windows the card's alpha is capped at 0.65 and the user's Hyprland `layer_rule` for namespace `omago` blurs behind it.
 - **Keys typed right after the hotkey belong to Omago.** The daemon takes keyboard focus as it shows and keeps what arrives before the first frame (omacast couldn't; lesson 10).
 - **Super+J/K:** Hyprland handles Super binds first, so on show Omago enters a Hyprland submap named `omago` and resets it on hide (lesson 18). The submap itself comes from the user's config (`omago setup hyprland` will offer it).
-- A click outside the card dismisses unless `keep_visible_on_focus_loss` is set.
+- A click outside the card dismisses unless `keep_visible_on_focus_loss` is set. That includes a click on another monitor, which Omago learns through Hyprland's focus grab; the window clicked there then gets the keyboard.
 - Text input goes through an input that accepts input-method commits (fcitx5, Superwhisper; lesson 21). Dynamic text is `PlainText` (lesson 27).
 
 ### 3.3 Talking to Hyprland

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(omago VERSION 0.2.0 LANGUAGES CXX)
+project(omago VERSION 0.2.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -9,7 +9,13 @@ if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
 endif()
 
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Network Qml Quick QuickControls2 DBus Test)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Network Qml Quick QuickControls2 DBus Test WaylandClient)
+# Hyprland's focus grab, which tells the launcher of a click on another
+# monitor, is a protocol of its own; its XML is kept in protocols/. It is
+# given the window's wl_surface, which Qt hands out only through a private
+# interface, the same LayerShellQt uses, so that is accepted here.
+set(QT_NO_PRIVATE_MODULE_WARNING ON)
+find_package(Qt6 REQUIRED COMPONENTS GuiPrivate)
 # The launcher is an overlay on the desktop rather than a window among the
 # others, which on Wayland is a layer-shell surface.
 find_package(LayerShellQt REQUIRED)
@@ -45,7 +51,11 @@ target_include_directories(omago_core PUBLIC src)
 target_link_libraries(omago_core PUBLIC
   omago_client Qt6::Core Qt6::Gui Qt6::Network Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::DBus
   LayerShellQt::Interface)
-target_link_libraries(omago_core PRIVATE tomlplusplus::tomlplusplus)
+target_link_libraries(omago_core PRIVATE tomlplusplus::tomlplusplus Qt6::WaylandClient Qt6::GuiPrivate)
+qt6_generate_wayland_protocol_client_sources(omago_core PRIVATE_CODE
+  FILES ${CMAKE_SOURCE_DIR}/protocols/hyprland-focus-grab-v1.xml)
+# The generated protocol headers are written beside the build.
+target_include_directories(omago_core PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
 target_compile_options(omago_core PUBLIC -Wall -Wextra)
 target_compile_definitions(omago_core PUBLIC OMAGO_VERSION="${PROJECT_VERSION}")
 
@@ -63,7 +73,8 @@ file(GLOB omago_tests CONFIGURE_DEPENDS tests/*_tests.cpp)
 foreach(test_source ${omago_tests})
   get_filename_component(test_name ${test_source} NAME_WE)
   add_executable(${test_name} ${test_source} src/resources.qrc)
-  target_link_libraries(${test_name} PRIVATE omago_core Qt6::Test tomlplusplus::tomlplusplus)
+  # GuiPrivate: the window tests let the keyboard go as a compositor would.
+  target_link_libraries(${test_name} PRIVATE omago_core Qt6::Test Qt6::GuiPrivate tomlplusplus::tomlplusplus)
   # Test data (tests/fixtures) is read where it is checked in.
   target_compile_definitions(${test_name} PRIVATE OMAGO_TESTS_DIR="${CMAKE_SOURCE_DIR}/tests")
   add_test(NAME ${test_name} COMMAND ${test_name})

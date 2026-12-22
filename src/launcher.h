@@ -148,7 +148,7 @@ public:
     explicit Launcher(QObject *parent = nullptr);
 
     // Without one (a test of this alone), shown is all there is.
-    void setSurface(Surface *surface) { m_surface = surface; }
+    void setSurface(Surface *surface);
     // Without one, the rows are what setRows() gives.
     void setBackend(Backend *backend);
     // Where the zoom set with the keyboard is kept.
@@ -251,6 +251,9 @@ public:
     Q_INVOKABLE void escape();
     // A click beside the card.
     Q_INVOKABLE void clickedOutside();
+    // A click on another monitor: it closes the launcher like one beside the
+    // card, and the window clicked gets the keyboard.
+    void clickedElsewhere();
     // Ctrl+= and Ctrl+- by a step of 0.1, Ctrl+0 back to the setting.
     Q_INVOKABLE void zoomBy(int steps);
     Q_INVOKABLE void zoomReset();

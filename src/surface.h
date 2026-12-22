@@ -9,6 +9,8 @@
 #include <atomic>
 #include <functional>
 
+#include "focusgrab.h"
+
 class Hyprland;
 class QScreen;
 
@@ -38,6 +40,12 @@ public:
         virtual void setScreen(QScreen *screen) = 0;
         // Whether the window covers its screen, so its size is the screen's.
         virtual bool fillsScreen() const = 0;
+        // Holds Hyprland's focus grab on the window, from when it has the
+        // keyboard until it is hidden, or lets it go. The window covers only
+        // its own monitor, so a click on another one reaches it only this way.
+        virtual void setGrab(bool active) { (void)active; }
+        // Set by the surface: called when the compositor ends the grab.
+        std::function<void()> grabCleared;
     };
 
     // Hidden content waits for the monitor's size and scale at most this long; a
@@ -64,6 +72,7 @@ public:
     // `role` may be null (an ordinary window). `hyprland` may be null too;
     // then the window stays on the screen it is on.
     Surface(QQuickWindow *window, Role *role, Hyprland *hyprland, Mode mode, QObject *parent = nullptr);
+    ~Surface() override;
 
     bool shown() const { return m_shown; }
     bool contentVisible() const { return m_contentVisible; }
@@ -84,6 +93,8 @@ public:
     QJsonArray timingsJson() const;
     // The screen Hyprland has focused, or null when that isn't known.
     QScreen *focusedScreen() const;
+    // The name of the monitor the window is on.
+    QString monitor() const;
 
     static constexpr int maxTimings = 100;
 
@@ -92,6 +103,9 @@ signals:
     void contentVisibleChanged();
     // The window got or lost the keyboard.
     void keyboardChanged(bool has);
+    // While shown, the user clicked outside the window: on another monitor,
+    // since it covers its own.
+    void clickedElsewhere();
 
 private:
     void map(QScreen *screen);
@@ -105,6 +119,8 @@ private:
     Mode m_mode;
     bool m_shown = false;
     bool m_contentVisible = false;
+    // Hyprland's focus grab is held (Role::setGrab).
+    bool m_grabbed = false;
     QList<Timing> m_timings;
     QTimer m_revealAnyway;
     QTimer m_follow;
@@ -122,7 +138,9 @@ public:
     void setKeyboard(bool exclusive) override;
     void setScreen(QScreen *screen) override;
     bool fillsScreen() const override { return true; }
+    void setGrab(bool active) override { m_grab.setActive(active); }
 
 private:
     QWindow *m_window;
+    FocusGrab m_grab;
 };

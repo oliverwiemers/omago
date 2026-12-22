@@ -55,6 +55,20 @@ int workspaceSlot(const QString &name);
 // mode's over the scale, turned for a rotated output), less what bars
 // reserve and the screen gap.
 Rect workArea(const QJsonObject &monitor, int screenGap);
+// A monitor's rectangle in layout coordinates, at its logical size.
+Rect monitorRect(const QJsonObject &monitor);
+
+// What lies under a point of the layout.
+struct Spot {
+    QString monitor; // the monitor's name; empty off every monitor
+    QString address; // the window's; empty over none
+};
+// The window under a point, as Hyprland stacks them on the monitor there: a
+// window on its special workspace over the rest, a fullscreen one over
+// floating and pinned ones, those over tiled ones, and a later one in
+// `clients` over an earlier one. `clients` and `monitors` are hyprctl's.
+Spot spotAt(const QJsonArray &clients, const QJsonArray &monitors, double x, double y);
+
 // A part of the work area. Edges are rounded rather than sizes, so
 // neighbours meet exactly; an edge inside the area gives up half the gap.
 Rect fractionRect(const Rect &area, double x, double y, double w, double h, double windowGap);

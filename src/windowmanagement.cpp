@@ -275,6 +275,62 @@ int WindowManagement::workspaceSlot(const QString &name) {
     return match.hasMatch() ? match.captured(1).toInt() : 0;
 }
 
+Rect WindowManagement::monitorRect(const QJsonObject &monitor) {
+    const double scale = monitor.value("scale").toDouble(1) > 0 ? monitor.value("scale").toDouble(1) : 1;
+    double width = monitor.value("width").toDouble() / scale;
+    double height = monitor.value("height").toDouble() / scale;
+    if (monitor.value("transform").toInt() % 2 == 1)
+        std::swap(width, height);
+    return {rounded(monitor.value("x").toDouble()), rounded(monitor.value("y").toDouble()), rounded(width), rounded(height)};
+}
+
+WindowManagement::Spot WindowManagement::spotAt(const QJsonArray &clients, const QJsonArray &monitors, double x, double y) {
+    auto inside = [x, y](double left, double top, double width, double height) {
+        return x >= left && x < left + width && y >= top && y < top + height;
+    };
+    Spot spot;
+    QJsonObject monitor;
+    for (const QJsonValue &value : monitors) {
+        const Rect rect = monitorRect(value.toObject());
+        if (inside(rect.x, rect.y, rect.w, rect.h)) {
+            monitor = value.toObject();
+            break;
+        }
+    }
+    if (monitor.isEmpty())
+        return spot;
+    spot.monitor = monitor.value("name").toString();
+    const int id = monitor.value("id").toInt();
+    const int active = monitor.value("activeWorkspace").toObject().value("id").toInt();
+    // Hyprland says id 0 when no special workspace is shown.
+    const int special = monitor.value("specialWorkspace").toObject().value("id").toInt();
+
+    int best = -1;
+    for (const QJsonValue &value : clients) {
+        const QJsonObject client = value.toObject();
+        if (!client.value("mapped").toBool(true) || client.value("hidden").toBool() || client.value("monitor").toInt() != id)
+            continue;
+        const int workspace = client.value("workspace").toObject().value("id").toInt();
+        const bool pinned = client.value("pinned").toBool();
+        const bool onSpecial = special != 0 && workspace == special;
+        if (!onSpecial && workspace != active && !pinned)
+            continue;
+        const QJsonArray at = client.value("at").toArray(), size = client.value("size").toArray();
+        if (!inside(at.at(0).toDouble(), at.at(1).toDouble(), size.at(0).toDouble(), size.at(1).toDouble()))
+            continue;
+        const int layer = onSpecial                                       ? 3
+                          : client.value("fullscreen").toInt() > 0        ? 2
+                          : client.value("floating").toBool() || pinned ? 1
+                                                                          : 0;
+        // Later ones are above earlier ones in the same layer.
+        if (layer >= best) {
+            best = layer;
+            spot.address = client.value("address").toString();
+        }
+    }
+    return spot;
+}
+
 Rect WindowManagement::workArea(const QJsonObject &monitor, int screenGap) {
     const double scale = monitor.value("scale").toDouble(1) > 0 ? monitor.value("scale").toDouble(1) : 1;
     double width = monitor.value("width").toDouble() / scale;

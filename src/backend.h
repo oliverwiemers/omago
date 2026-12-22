@@ -122,6 +122,10 @@ public:
                     const QHash<QString, QString> &arguments = {}, bool confirmed = false);
     // Saves an alias typed in the alias view.
     Outcome saveAlias(const QString &id, const QString &alias);
+    // Once the keyboard is back, focuses the window under the pointer, when
+    // it is on another monitor than `launcherMonitor`: where the user just
+    // clicked to leave the launcher.
+    void focusUnderCursor(const QString &launcherMonitor);
     // Puts text on the clipboard (wl-copy, the text on its input).
     void copy(const QString &text);
     // Puts text on the clipboard and pastes it into the window that gets

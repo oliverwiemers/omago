@@ -451,6 +451,72 @@ private slots:
         QCOMPARE(names(plan("alwaysOnTop", tiled({{"floating", true}}))), QStringList({"pin", "alterzorder"}));
         QCOMPARE(classic(plan("alwaysOnTop", tiled({{"floating", true}, {"pinned", true}}))), QStringList({"pin address:0xabc"}));
     }
+
+    // What a click on another monitor lands on, for the launcher to hand the
+    // keyboard to: the monitors above, the second at 1080x1920 logical.
+    void theSpotUnderAPointIsTheTopWindowOnTheWorkspaceShownThere() {
+        QJsonArray screens = monitors();
+        QJsonObject first = screens.at(0).toObject(), second = screens.at(1).toObject();
+        first["name"] = "DP-1";
+        first["activeWorkspace"] = QJsonObject{{"id", 1}, {"name", "1"}};
+        first["specialWorkspace"] = QJsonObject{{"id", 0}, {"name", ""}};
+        second["name"] = "DP-2";
+        second["activeWorkspace"] = QJsonObject{{"id", 4}, {"name", "4"}};
+        second["specialWorkspace"] = QJsonObject{{"id", 0}, {"name", ""}};
+        screens = {first, second};
+        auto window = [](const char *address, int monitor, int workspace, QJsonArray at, QJsonArray size,
+                         const QJsonObject &changes = {}) {
+            QJsonObject out{{"address", address}, {"monitor", monitor}, {"workspace", QJsonObject{{"id", workspace}}},
+                            {"at", at},           {"size", size},       {"mapped", true},
+                            {"hidden", false},    {"floating", false},  {"fullscreen", 0},
+                            {"pinned", false}};
+            for (auto it = changes.begin(); it != changes.end(); ++it)
+                out[it.key()] = it.value();
+            return out;
+        };
+        QJsonArray clients{
+            window("0xa", 0, 1, {0, 40}, {1280, 1400}),
+            window("0xb", 0, 1, {1280, 40}, {1280, 1400}),
+            window("0xc", 0, 2, {0, 40}, {2560, 1400}),
+            window("0xd", 1, 4, {2560, 0}, {1080, 1890}),
+            // Floating above the tiled one, though earlier in the list.
+            window("0xe", 0, 1, {200, 200}, {400, 300}, {{"floating", true}}),
+            window("0xf", 0, 1, {300, 300}, {400, 300}, {{"floating", true}}),
+            window("0x10", 0, 1, {100, 900}, {300, 300}, {{"hidden", true}, {"floating", true}}),
+        };
+
+        auto at = [&](double x, double y) { return WindowManagement::spotAt(clients, screens, x, y); };
+        QCOMPARE(at(100, 100).monitor, QString("DP-1"));
+        QCOMPARE(at(100, 100).address, QString("0xa"));
+        QCOMPARE(at(2000, 100).address, QString("0xb"));
+        // On the turned monitor, below its first 1080 rows as well.
+        QCOMPARE(at(3000, 1500).monitor, QString("DP-2"));
+        QCOMPARE(at(3000, 1500).address, QString("0xd"));
+        // Two floating windows overlap; the later one is on top.
+        QCOMPARE(at(250, 250).address, QString("0xe"));
+        QCOMPARE(at(350, 350).address, QString("0xf"));
+        // A hidden one is not there.
+        QCOMPARE(at(150, 950).address, QString("0xa"));
+        // On a monitor, over no window: the bar, or an empty workspace.
+        QCOMPARE(at(100, 10).monitor, QString("DP-1"));
+        QVERIFY(at(100, 10).address.isEmpty());
+        // Off every monitor.
+        QVERIFY(at(5000, 100).monitor.isEmpty());
+        QVERIFY(at(5000, 100).address.isEmpty());
+
+        // A fullscreen window covers the floating ones.
+        clients[1] = window("0xb", 0, 1, {0, 0}, {2560, 1440}, {{"fullscreen", 2}});
+        QCOMPARE(at(350, 350).address, QString("0xb"));
+        // A pinned window shows on whatever workspace is there.
+        clients << window("0x11", 1, 7, {3000, 100}, {200, 200}, {{"floating", true}, {"pinned", true}});
+        QCOMPARE(at(3050, 150).address, QString("0x11"));
+        // The special workspace shown over a monitor is over all of it.
+        first["specialWorkspace"] = QJsonObject{{"id", -98}, {"name", "special:scratch"}};
+        screens[0] = first;
+        clients << window("0x12", 0, -98, {400, 200}, {1760, 1000});
+        QCOMPARE(at(350, 350).address, QString("0xb"));
+        QCOMPARE(at(450, 350).address, QString("0x12"));
+    }
 };
 
 QTEST_GUILESS_MAIN(WindowManagementTests)

@@ -138,6 +138,14 @@ Launcher::Launcher(QObject *parent) : QObject(parent) {
     connect(this, &Launcher::selectedChanged, this, &Launcher::detailChanged);
 }
 
+void Launcher::setSurface(Surface *surface) {
+    if (m_surface)
+        disconnect(m_surface, nullptr, this, nullptr);
+    m_surface = surface;
+    if (surface)
+        connect(surface, &Surface::clickedElsewhere, this, &Launcher::clickedElsewhere);
+}
+
 void Launcher::setBackend(Backend *backend) {
     m_backend = backend;
     if (m_backend) {
@@ -1063,6 +1071,17 @@ void Launcher::escape() {
 void Launcher::clickedOutside() {
     if (!m_config.keepVisibleOnFocusLoss)
         hide();
+}
+
+void Launcher::clickedElsewhere() {
+    if (m_config.keepVisibleOnFocusLoss || !m_shown)
+        return;
+    const QString monitor = m_surface ? m_surface->monitor() : QString();
+    hide();
+    // Hyprland gives the keyboard back to the window last focused on the
+    // launcher's monitor, not to the one clicked on the other.
+    if (m_backend)
+        m_backend->focusUnderCursor(monitor);
 }
 
 void Launcher::zoomBy(int steps) {
