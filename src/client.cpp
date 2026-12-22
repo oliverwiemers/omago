@@ -45,6 +45,13 @@ const char *usage = "Usage: omago [command]\n"
                     "  import omacast [dir]  Add omacast's aliases, favorites, disabled commands,\n"
                     "                        what it learned, Calculator and Clipboard History and\n"
                     "                        emoji to Omago's; nothing Omago has is replaced\n"
+                    "  import snippets <path>\n"
+                    "                        Add snippets from Raycast's JSON export, an espanso\n"
+                    "                        match file or espanso's match folder\n"
+                    "  import quicklinks <path>\n"
+                    "                        Add quicklinks from Raycast's JSON export\n"
+                    "  export snippets [raycast|espanso], export quicklinks\n"
+                    "                        Print them for Raycast (the default) or espanso\n"
                     "  call <method> [json]  Call a method of the running Omago and print its answer\n"
                     "\n"
                     "Options:\n"
@@ -53,7 +60,7 @@ const char *usage = "Usage: omago [command]\n"
                     "  -h, --help     Show this\n"
                     "  -v, --version  Show the version\n";
 
-const QStringList commands{"toggle", "show", "hide", "daemon", "quit", "call", "run", "import", "pick"};
+const QStringList commands{"toggle", "show", "hide", "daemon", "quit", "call", "run", "import", "export", "pick"};
 
 const struct {
     const char *name;
@@ -308,8 +315,17 @@ int Client::main(int argc, char **argv, Options options) {
                      qPrintable(viewNames().join(", ")));
         return 2;
     }
-    if (command == "import" && (words.value(1) != "omacast" || words.size() > 3)) {
-        std::fputs("omago: import takes omacast and, if its data is elsewhere, its folder: omago import omacast\n", stderr);
+    if (command == "import"
+        && !((words.value(1) == "omacast" && words.size() <= 3)
+             || ((words.value(1) == "snippets" || words.value(1) == "quicklinks") && words.size() == 3))) {
+        std::fputs("omago: import takes omacast [folder], snippets <file or folder> or quicklinks <file>\n", stderr);
+        return 2;
+    }
+    if (command == "export"
+        && !((words.value(1) == "snippets" && words.size() <= 3
+              && (words.size() == 2 || words[2] == "raycast" || words[2] == "espanso"))
+             || (words.value(1) == "quicklinks" && words.size() == 2))) {
+        std::fputs("omago: export takes snippets [raycast|espanso] or quicklinks\n", stderr);
         return 2;
     }
     // The daemon runs elsewhere: a folder goes to it whole.
@@ -326,7 +342,7 @@ int Client::main(int argc, char **argv, Options options) {
         }
     }
     const bool takesView = command == "toggle" || command == "show";
-    if (command != "call" && command != "run" && command != "import" && command != "pick"
+    if (command != "call" && command != "run" && command != "import" && command != "export" && command != "pick"
         && words.size() > (takesView ? 2 : 1)) {
         std::fprintf(stderr, "omago: %s takes no arguments\n", qPrintable(command));
         return 2;
@@ -356,7 +372,7 @@ int Client::main(int argc, char **argv, Options options) {
     const QString socket = options.socket.isEmpty() ? socketPath(demo) : options.socket;
     Reply reply;
     // A pick waits for the user, however long they take.
-    const int timeout = command == "pick" ? -1 : command == "import" ? 60000 : command == "call" || command == "run" ? 10000 : 3000;
+    const int timeout = command == "pick" ? -1 : command == "import" ? 60000 : command == "call" || command == "run" || command == "export" ? 10000 : 3000;
     if (send(socket, words, &reply, timeout, started))
         return answer(reply);
 

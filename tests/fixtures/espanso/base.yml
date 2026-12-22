@@ -1,0 +1,74 @@
+# espanso match file, as people write them
+global_vars:
+  - name: today
+    type: date
+    params:
+      format: "%A, %-d. %B %Y"
+
+matches:
+  # Simple text replacement
+  - trigger: ":espanso"
+    replace: "Hi there!"
+
+  - trigger: ':sig'
+    label: Signature
+    replace: |
+      Best regards,
+      Ada   # not a comment inside a block
+
+  - triggers: [":addr", ":address"]
+    replace: >-
+      12 Sample Street,
+      1234 Demotown
+
+  - trigger: ":cur"
+    replace: "<div>$|$</div>"
+
+  - trigger: ":clip"
+    replace: "Copied: {{clipboard}}"
+    vars:
+      - name: clipboard
+        type: clipboard
+
+  - trigger: ":tomorrow"
+    replace: "{{tomorrow}}"
+    vars:
+      - name: tomorrow
+        type: date
+        params:
+          format: "%Y-%m-%d"
+          offset: 86400
+
+  - trigger: ":greet"
+    replace: "{{greeting}}, {{today}}"
+    vars:
+      - name: greeting
+        type: choice
+        params:
+          values:
+            - Hello
+            - label: "Good morning"
+              id: "Morning"
+
+  - trigger: ":ip"
+    replace: "{{output}}"
+    vars:
+      - name: output
+        type: shell
+        params:
+          cmd: "curl 'https://api.ipify.org'"
+
+  - regex: ":(?P<name>.*)greet"
+    replace: "Hi {{name}}!"
+
+  - trigger: ":cat"
+    image_path: "/home/someone/cat.png"
+
+  - trigger: ":quote"
+    replace: "She said \"hi\"\tand left\u0021"
+
+  - trigger: ":multi"
+    replace: "one
+      two
+
+      three"

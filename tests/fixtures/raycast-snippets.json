@@ -1,0 +1,5 @@
+[
+  {"name": "Signature", "text": "Best,\n{cursor}\nAda", "keyword": "!sig"},
+  {"name": "Today", "text": "{date format=\"yyyy-MM-dd\"}"},
+  {"name": "Empty", "text": ""}
+]

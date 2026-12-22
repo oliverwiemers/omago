@@ -35,6 +35,7 @@
 #include "config.h"
 #include "bookmarks.h"
 #include "demo.h"
+#include "transfer.h"
 #include "hyprland.h"
 #include "icons.h"
 #include "ipc.h"
@@ -328,10 +329,29 @@ int main(int argc, char *argv[]) {
             // The demo's stores are made up and thrown away.
             if (demo)
                 return {false, QStringLiteral("the demo imports nothing; it runs apart from your own Omago")};
+            const QString kind = request.words.value(1);
+            if (kind == "snippets" || kind == "quicklinks") {
+                const QString path = request.words.value(2);
+                const Transfer::Report report = kind == "snippets" ? Transfer::importSnippets(path, &snippets)
+                                                                   : Transfer::importQuicklinks(path, &quicklinks);
+                return {report.read, Transfer::summary(report, kind, path)};
+            }
             const QString folder = request.words.size() > 2 ? request.words[2] : Import::omacastFolder();
             const Import::Report report = Import::omacast(folder, {&commands, &frecency, &calculator, &clipboard, &emoji},
                                                           QDateTime::currentMSecsSinceEpoch());
             return {report.found, Import::summary(report, folder)};
+        }
+        // The user's snippets or quicklinks, for Raycast or espanso, to
+        // standard output.
+        if (what == "export") {
+            QString text = request.words.value(1) == "quicklinks"
+                               ? QString::fromUtf8(Transfer::toRaycastQuicklinks(quicklinks.links()))
+                           : request.words.value(2) == "espanso"
+                               ? Transfer::toEspanso(snippets.snippets())
+                               : QString::fromUtf8(Transfer::toRaycastSnippets(snippets.snippets()));
+            while (text.endsWith('\n'))
+                text.chop(1);
+            return {true, text};
         }
         // A view by name (a key binding's `omago toggle clipboard`): opened
         // over the root, or hidden when it is what's in front.

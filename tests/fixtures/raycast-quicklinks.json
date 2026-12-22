@@ -1,0 +1,6 @@
+[
+  {"name": "Search Docs", "link": "https://docs.example.org/search?q={argument name=\"Query\"}", "openWith": "com.google.Chrome"},
+  {"name": "Private Board", "link": "https://board.example.com", "openWith": "private"},
+  {"name": "GitHub", "link": "https://github.com/search?q={query}"},
+  {"name": "", "link": "https://nameless.example.org"}
+]

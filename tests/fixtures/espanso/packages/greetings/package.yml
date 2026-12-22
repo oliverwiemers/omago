@@ -1,0 +1,5 @@
+matches:
+- trigger: ":hello"
+  replace: Hello from a package # a comment
+- trigger: ":empty"
+  replace: ''

@@ -72,12 +72,12 @@ Beyond omacast: the display follows the Omarchy language (group separators, deci
 
 ## Phase 6: Snippets, quicklinks and the web
 
-- [ ] Placeholder engine shared by snippets and quicklinks, with Raycast's grammar and modifiers; tests per placeholder.
-- [ ] Snippets as Markdown files: search by name or keyword, paste with arguments asked in pills, create from the clipboard or selection.
-- [ ] Quicklinks: arguments, any scheme or path, Open With (browser, private window, Omarchy web app), favicons, usable as fallbacks; the Tuna version's links and the ChatGPT and Claude defaults carried over.
-- [ ] Browser bookmarks from Chromium-family profiles and Firefox/Zen (read-only copies), reloaded when they change.
-- [ ] Configurable fallbacks; a typed URL opens directly.
-- [ ] Import and export: Raycast snippets and quicklinks JSON, espanso YAML.
+- [x] Placeholder engine shared by snippets and quicklinks, with Raycast's grammar and modifiers; tests per placeholder.
+- [x] Snippets as Markdown files: search by name or keyword, paste with arguments asked in pills, create from the clipboard or selection.
+- [x] Quicklinks: arguments, any scheme or path, Open With (browser, private window, Omarchy web app), favicons, usable as fallbacks; the Tuna version's links and the ChatGPT and Claude defaults carried over.
+- [x] Browser bookmarks from Chromium-family profiles and Firefox/Zen (read-only copies), reloaded when they change.
+- [x] Configurable fallbacks; a typed URL opens directly.
+- [x] Import and export: Raycast snippets and quicklinks JSON, espanso YAML.
 
 ## Phase 7: Files
 

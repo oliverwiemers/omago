@@ -410,6 +410,43 @@ private slots:
         QVERIFY(omago({"import", "omacast", "--demo"}).errors.contains("the demo imports nothing"));
     }
 
+    void snippetsAndQuicklinksComeInAndGoOutThroughTheDaemon() {
+        QCOMPARE(omago({"import", "snippets"}).exitCode, 2);
+        QCOMPARE(omago({"import", "quicklinks", "a", "b"}).exitCode, 2);
+        QCOMPARE(omago({"export"}).exitCode, 2);
+        QCOMPARE(omago({"export", "snippets", "yaml"}).exitCode, 2);
+        QCOMPARE(omago({"export", "quicklinks", "espanso"}).exitCode, 2);
+        QVERIFY(started().isEmpty());
+
+        // A file given relative to where it is run; the daemon reads it.
+        QVERIFY(Support::write(m_home.path() + "/match.yml",
+                               "matches:\n  - trigger: \";sig\"\n    label: Signature\n    replace: \"Best,\\n$|$\"\n"));
+        QProcess process;
+        process.setProcessEnvironment(m_environment);
+        process.setWorkingDirectory(m_home.path());
+        process.start(OMAGO_BINARY, {"import", "snippets", "match.yml"});
+        QVERIFY(process.waitForFinished(15000));
+        QCOMPARE(process.exitCode(), 0);
+        QCOMPARE(QString::fromUtf8(process.readAllStandardOutput()).trimmed(),
+                 "Imported 1 snippets from " + m_home.path() + "/match.yml");
+        QVERIFY(QFile::exists(m_home.path() + "/.config/omago/snippets/signature.md"));
+        // Printed for espanso, and for Raycast.
+        QTRY_VERIFY(omago({"export", "snippets", "espanso"}).output.contains("replace: \"Best,\\n$|$\""));
+        const QJsonArray raycast = QJsonDocument::fromJson(omago({"export", "snippets"}).output.toUtf8()).array();
+        QCOMPARE(raycast.size(), 1);
+        QCOMPARE(raycast[0].toObject().value("text").toString(), QString("Best,\n{cursor}"));
+
+        QVERIFY(Support::write(m_home.path() + "/links.json", "[{\"name\": \"Board\", \"link\": \"https://board.example.com\"}]"));
+        const Result links = omago({"import", "quicklinks", m_home.path() + "/links.json"});
+        QCOMPARE(links.exitCode, 0);
+        QVERIFY(links.output.startsWith("Imported 1 quicklinks"));
+        QTRY_VERIFY(omago({"export", "quicklinks"}).output.contains("\"link\": \"https://board.example.com\""));
+        // Nothing there is said, and a failure.
+        const Result missing = omago({"import", "quicklinks", m_home.path() + "/none.json"});
+        QCOMPARE(missing.exitCode, 1);
+        QVERIFY(missing.errors.contains("none.json could not be read"));
+    }
+
     void theClientLoadsQtCoreAndNothingElseOfQt() {
         // Each library is time before the daemon hears the key; QtGui and
         // the rest cost about 10 ms.

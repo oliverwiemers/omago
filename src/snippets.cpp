@@ -77,10 +77,9 @@ QString Snippets::serialize(const Snippet &snippet) {
     QString out = QStringLiteral("---\nname: %1\n").arg(snippet.name.simplified());
     if (!snippet.keyword.trimmed().isEmpty())
         out += QStringLiteral("keyword: %1\n").arg(snippet.keyword.simplified());
-    out += QStringLiteral("---\n") + snippet.text;
-    if (!out.endsWith('\n'))
-        out += '\n';
-    return out;
+    // The line break parse() takes off again, so a text that ends with
+    // one keeps it; an empty one, to be written in the editor, has none.
+    return out + QStringLiteral("---\n") + (snippet.text.isEmpty() ? QString() : snippet.text + '\n');
 }
 
 QString Snippets::fileNameFor(const QString &name, const QString &directory) {

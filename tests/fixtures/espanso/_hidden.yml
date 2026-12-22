@@ -1,0 +1,3 @@
+matches:
+  - trigger: ":hidden"
+    replace: "only when imported"
