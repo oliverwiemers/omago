@@ -14,12 +14,14 @@
 
 ## What works today
 
-Phases 0 and 1 are done: the foundation, and the root search over your apps and Omarchy's menu.
+Phases 0, 1 and 2 are done: the foundation, the root search over your apps and Omarchy's menu, and the calculator.
 
 - **One search over apps and Omarchy's menu.** Desktop entries as Omarchy's launcher lists them (minus `launcher.hides`, hidden and `NoDisplay` entries), their desktop actions ("New Incognito Window") while you search, and every item of `omarchy-menu.jsonc` with your own overrides, breadcrumbs, live ✓ for toggles, fonts, kernels and power profiles, and submenus that open in place. Google and DuckDuckGo searches, and both as fallbacks for any query.
 - **Ranking that learns.** omacast's port of Raycast's ranker and Flea's typed matcher, with frecency and learned search terms in `~/.local/share/omago/db/frecency.json`. An empty search shows Favorites, Suggestions, Commands and Applications; ↑ brings back earlier searches.
 - **The window you already have.** ↵ on an app focuses its open window (by desktop id, `StartupWMClass` or a web app's URL, fetched from a minimized workspace and raised), once Omago has let go of the keyboard; Shift+↵ opens a new one.
 - **Everything a row can do** on Ctrl+K: open in Omarchy's menu, copy the desktop id or command, show in the file manager, favourites in your order, aliases, Disable (with Undo), Reset Ranking. Ctrl+Shift+K says what a row is and where it comes from. Toasts carry Undo and Copy Error Message on Ctrl+T, copies are confirmed in Omarchy's OSD, and shutdown, reboot and log out ask first.
+- **A calculator in the search.** Arithmetic and percentages (`20% of 50`, `$30 + 20%`), units with dimensions (`5 ft 11 in to cm`, data sizes, speeds, energy), dates and holidays (`days until christmas`, `3 days from now`), time zones (`time in tokyo`), currencies at the ECB's daily rates (`100 usd in eur`), colours with a swatch (`#7aa2f7`), bases (`255 to hex`) and unix time: omacast's calculator, ported with its golden tests. The answer is a card above the results: ↵ copies it, Ctrl+↵ pastes it into the window you came from, Ctrl+Shift+C copies question and answer, and Tab goes on calculating with it. What you copy or paste is kept in Calculator History (`~/.local/share/omago/db/calculator.json`), searchable, split into Today and Earlier, with Ctrl+D and Ctrl+Shift+D to delete. The grammar is English; numbers, dates, captions and number words follow your language.
+- **Exchange rates only when you ask.** The ECB's rates are fetched the first time you type a conversion between currencies, kept for 12 hours in `~/.cache/omago/rates.xml`, and never fetched with `[calculator] exchange_rates = false`.
 - **Your settings as files**: favourites, aliases and disabled commands in `~/.config/omago/commands.json`, read again when you edit it.
 - **A resident daemon and a small client.** `omago` (or `omago toggle`), `show`, `hide`, `daemon`, `quit`, `call <method> [json]`, `--version` and `--help`. The client is linked against QtCore only and starts in about 3 ms; it hands the command to the daemon over `$XDG_RUNTIME_DIR/omago.sock`, and starts the daemon if none answers.
 - **A window that is already there.** The daemon keeps its layer-shell surface (namespace `omago`) mapped while hidden, so a show is one commit: the first frame reaches the compositor under a millisecond after the client starts, on the monitor Hyprland has focused. Keys typed right after the hotkey land in the search field.
@@ -54,11 +56,13 @@ end)
 | Ctrl+P | All, Applications or Commands |
 | Ctrl+Shift+F, Ctrl+Alt+↑/↓ | Add or remove a favourite, move it |
 | Ctrl+Shift+C, Alt+Shift+D | Copy the desktop id or command, disable the command |
+| Tab | Keep calculating with the calculator's answer |
+| Ctrl+D, Ctrl+Shift+D | Delete a Calculator History entry, or all of them |
 | Esc, Shift+Esc, Ctrl+[ or Backspace in an empty field | Back one step, back to the start, back one view |
 | Ctrl+= / Ctrl+- / Ctrl+0 | Zoom, remembered |
 | F1 or ? | All of these |
 
-The search stays for `pop_to_root_timeout` seconds after Omago hides (90 by default, `[window]` in `config.toml`), selected so typing replaces it. `[search] navigation = "vim"` switches to Ctrl+J/K, and `[window] mode = "compact"` to the compact card.
+The search stays for `pop_to_root_timeout` seconds after Omago hides (90 by default, `[window]` in `config.toml`), selected so typing replaces it. `[search] navigation = "vim"` switches to Ctrl+J/K, and `[window] mode = "compact"` to the compact card. `[calculator]` takes `exchange_rates`, `clock` (`"auto"`, `"12h"` or `"24h"`), `rem_to_px` and `work_hours_per_day`.
 
 ## Build and test
 

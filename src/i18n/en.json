@@ -58,6 +58,7 @@
   },
   "Amsterdam": "Amsterdam",
   "Anchorage": "Anchorage",
+  "Answer": "Answer",
   "Application": "Application",
   "Applications": "Applications",
   "Arcminutes": {
@@ -120,6 +121,9 @@
     "other": "Bytes"
   },
   "Cairo": "Cairo",
+  "Calculator": "Calculator",
+  "Calculator History": "Calculator History",
+  "Calculator History can't be changed": "Calculator History can't be changed",
   "Calgary": "Calgary",
   "Calories": {
     "one": "Calorie",
@@ -158,9 +162,12 @@
   "Commands": "Commands",
   "Copenhagen": "Copenhagen",
   "Copied to Clipboard": "Copied to Clipboard",
+  "Copy Answer": "Copy Answer",
   "Copy Command": "Copy Command",
   "Copy Desktop ID": "Copy Desktop ID",
   "Copy Error Message": "Copy Error Message",
+  "Copy Question and Answer": "Copy Question and Answer",
+  "Copy the answer": "Copy the answer",
   "Copy the desktop ID or command": "Copy the desktop ID or command",
   "Copying failed: %1": "Copying failed: %1",
   "Cubic Centimeters": {
@@ -209,6 +216,12 @@
     "one": "Degree",
     "other": "Degrees"
   },
+  "Delete All": "Delete All",
+  "Delete All Entries": "Delete All Entries",
+  "Delete All Entries?": "Delete All Entries?",
+  "Delete Entry": "Delete Entry",
+  "Delete a history entry": "Delete a history entry",
+  "Delete the whole history": "Delete the whole history",
   "Delhi": "Delhi",
   "Denver": "Denver",
   "Desktop Entry": "Desktop Entry",
@@ -217,6 +230,7 @@
   "Disable the command": "Disable the command",
   "Dubai": "Dubai",
   "Dublin": "Dublin",
+  "Earlier": "Earlier",
   "Earlier searches, in an empty search": "Earlier searches, in an empty search",
   "Eastern Time": "Eastern Time",
   "Electronvolts": {
@@ -227,6 +241,7 @@
     "one": "Em",
     "other": "Ems"
   },
+  "Entry deleted": "Entry deleted",
   "Euro": "Euro",
   "Expression": "Expression",
   "Fahrenheit": {
@@ -308,6 +323,7 @@
     "other": "Hertz"
   },
   "Hexadecimal": "Hexadecimal",
+  "History cleared": "History cleared",
   "Hong Kong": "Hong Kong",
   "Hong Kong Dollar": "Hong Kong Dollar",
   "Honolulu": "Honolulu",
@@ -351,6 +367,8 @@
   "Just now": "Just now",
   "Karachi": "Karachi",
   "Kathmandu": "Kathmandu",
+  "Keep Calculating": "Keep Calculating",
+  "Keep calculating with the answer": "Keep calculating with the answer",
   "Kelvins": {
     "one": "Kelvin",
     "other": "Kelvins"
@@ -591,6 +609,7 @@
     "one": "Newton",
     "other": "Newtons"
   },
+  "No Calculations Yet": "No Calculations Yet",
   "No actions": "No actions",
   "No alias": "No alias",
   "No results": "No results",
@@ -601,6 +620,7 @@
   "Omarchy's menu can't be read: %1": "Omarchy's menu can't be read: %1",
   "Omarchy's menu isn't at %1": "Omarchy's menu isn't at %1",
   "Open Application": "Open Application",
+  "Open Calculator History": "Open Calculator History",
   "Open Command": "Open Command",
   "Open Menu": "Open Menu",
   "Open New Window": "Open New Window",
@@ -621,6 +641,8 @@
     "one": "Pascal",
     "other": "Pascals"
   },
+  "Paste Answer": "Paste Answer",
+  "Paste the answer": "Paste the answer",
   "Pebibytes": {
     "one": "Pebibyte",
     "other": "Pebibytes"
@@ -675,6 +697,7 @@
     "other": "Quarts"
   },
   "Query": "Query",
+  "Question": "Question",
   "Quicklink": "Quicklink",
   "Radians": {
     "one": "Radian",
@@ -704,11 +727,13 @@
   "San Francisco": "San Francisco",
   "Santiago": "Santiago",
   "Save Alias": "Save Alias",
+  "Saved": "Saved",
   "Scientific Notation": "Scientific Notation",
   "Search %1…": "Search %1…",
   "Search DuckDuckGo": "Search DuckDuckGo",
   "Search Google": "Search Google",
   "Search actions…": "Search actions…",
+  "Search calculations…": "Search calculations…",
   "Search for apps and commands…": "Search for apps and commands…",
   "Seattle": "Seattle",
   "Seconds": {
@@ -796,10 +821,14 @@
   },
   "Thai Baht": "Thai Baht",
   "The alias can't be saved": "The alias can't be saved",
+  "The answer held no rates": "The answer held no rates",
   "The browser could not be opened": "The browser could not be opened",
+  "The exchange rates could not be fetched: %1": "The exchange rates could not be fetched: %1",
+  "The exchange rates could not be kept: %1": "The exchange rates could not be kept: %1",
   "The file manager could not be opened": "The file manager could not be opened",
   "The toast's actions": "The toast's actions",
   "This overview": "This overview",
+  "This removes every calculation from Calculator History.": "This removes every calculation from Calculator History.",
   "Title": "Title",
   "Today": "Today",
   "Tokyo": "Tokyo",
@@ -823,6 +852,7 @@
     "other": "Turns"
   },
   "Type": "Type",
+  "Type a calculation in the root search, then copy or paste the answer.": "Type a calculation in the root search, then copy or paste the answer.",
   "Type something first": "Type something first",
   "URL": "URL",
   "US Dollar": "US Dollar",
@@ -883,6 +913,7 @@
     "one": "cup",
     "other": "cups"
   },
+  "curl could not be started": "curl could not be started",
   "days": {
     "one": "day",
     "other": "days"
@@ -931,6 +962,7 @@
     "one": "work week",
     "other": "work weeks"
   },
+  "wtype could not be started": "wtype could not be started",
   "years": {
     "one": "year",
     "other": "years"

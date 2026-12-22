@@ -1,6 +1,7 @@
 #include "rootsearch.h"
 
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QRegularExpression>
 #include <QSet>
 #include <QUrl>
@@ -200,6 +201,19 @@ QList<RootSearch::Candidate> RootSearch::builtins() {
     menu.summon = "omarchy.menu";
     menu.payload = "{\"menu\":\"root\"}";
     out << menu;
+
+    Candidate history;
+    history.id = "builtin:calculator-history";
+    history.type = "command";
+    history.kind = "builtin";
+    history.title = Text::tr("Calculator History");
+    history.subtitle = Text::tr("Calculator");
+    history.keywords = {"calculator", "calc", "math", "history", "conversions"};
+    keepEnglish(history, "Calculator History");
+    history.typeLabel = Text::tr("Command");
+    history.glyph = QStringLiteral(u"\uf1da");
+    history.view = "calculator-history";
+    out << history;
     return out;
 }
 
@@ -220,6 +234,56 @@ QList<RootSearch::Candidate> RootSearch::fallbacks(const QString &query) {
     };
     fallback("google", Text::tr("Search Google"), QStringLiteral(u"\uf1a0"), "https://www.google.com/search?q={query}");
     fallback("duckduckgo", Text::tr("Search DuckDuckGo"), QStringLiteral(u"\uf002"), "https://duckduckgo.com/?q={query}");
+    return out;
+}
+
+const QString RootSearch::CalculatorId = QStringLiteral("calculator:result");
+const QString RootSearch::HistoryPrefix = QStringLiteral("calculator-history:");
+
+RootSearch::Candidate RootSearch::calculatorCandidate(const Calculator::Result &result) {
+    Candidate c;
+    c.id = CalculatorId;
+    c.type = "command";
+    c.kind = "calculator";
+    c.title = result.result;
+    c.subtitle = result.input;
+    c.typeLabel = Text::tr("Calculator");
+    c.glyph = QStringLiteral(u"\uf1ec");
+    c.calcKind = result.kind;
+    c.questionCaption = result.inputCaption;
+    c.answerCaption = result.resultCaption;
+    c.copy = result.copy;
+    c.swatch = result.color;
+    c.when = When::Searching;
+    return c;
+}
+
+RootSearch::Candidate RootSearch::historyCandidate(const Calculator::HistoryEntry &entry, qint64 nowMs) {
+    Candidate c;
+    c.id = HistoryPrefix + entry.id;
+    c.type = "command";
+    c.kind = "calculator-history";
+    c.title = entry.result;
+    c.subtitle = entry.query;
+    c.typeLabel = relativeTime(entry.createdAt, nowMs);
+    c.glyph = QStringLiteral(u"\uf1ec");
+    c.calcKind = entry.kind;
+    c.copy = entry.copy;
+    c.historyId = entry.id;
+    return c;
+}
+
+QList<RootSearch::Section> RootSearch::historySections(const QList<Calculator::HistoryEntry> &history,
+                                                       const QString &query, qint64 nowMs) {
+    const qint64 midnight = QDateTime::fromMSecsSinceEpoch(nowMs).date().startOfDay().toMSecsSinceEpoch();
+    QList<Candidate> today, earlier;
+    for (const Calculator::HistoryEntry &entry : Calculator::filterHistory(history, query))
+        (entry.createdAt >= midnight ? today : earlier) << historyCandidate(entry, nowMs);
+    QList<Section> out;
+    if (!today.isEmpty())
+        out << Section{"history-today", Text::tr("Today"), today};
+    if (!earlier.isEmpty())
+        out << Section{"history-older", Text::tr("Earlier"), earlier};
     return out;
 }
 
@@ -263,6 +327,8 @@ QList<RootSearch::Section> RootSearch::rootSections(const QList<Candidate> &cand
             if (c.when != When::Empty)
                 searchable << c;
         const QList<Candidate> results = ranked(searchable, q, options);
+        if (context.calculation && !filtered)
+            sections << Section{"calculator", Text::tr("Calculator"), {calculatorCandidate(*context.calculation)}};
         if (!results.isEmpty())
             sections << Section{"results", Text::tr("Results"), results};
         if (!filtered)
@@ -340,6 +406,25 @@ QList<RootSearch::Section> RootSearch::submenuSections(const QList<Candidate> &c
 QList<RootSearch::Action> RootSearch::actionsFor(const Candidate &candidate) {
     QList<Action> list;
     const QString &kind = candidate.kind;
+    if (kind == "calculator" || kind == "calculator-history") {
+        // ↵ copies and Ctrl ↵ pastes, as Raycast's calculator; the delete
+        // keys are Raycast's for a history.
+        list << action("copy-answer", Text::tr("Copy Answer"), "↵", "primary", QStringLiteral(u"\uf0c5"));
+        list << action("paste-answer", Text::tr("Paste Answer"), "Ctrl ↵", "primary", QStringLiteral(u"\uf0ea"));
+        list << action("copy-question-answer", Text::tr("Copy Question and Answer"), "Ctrl Shift C", "copy",
+                       QStringLiteral(u"\uf0c5"));
+        // A date or a time reads as words that don't calculate again.
+        if (candidate.calcKind != "date" && candidate.calcKind != "time")
+            list << action("keep-calculating", Text::tr("Keep Calculating"), "Tab", "copy", QStringLiteral(u"\uf1ec"));
+        if (kind == "calculator") {
+            list << action("open-history", Text::tr("Open Calculator History"), "", "configure", QStringLiteral(u"\uf1da"));
+        } else {
+            list << action("delete-entry", Text::tr("Delete Entry"), "Ctrl D", "delete", QStringLiteral(u"\uf1f8"));
+            list << action("delete-all-entries", Text::tr("Delete All Entries"), "Ctrl Shift D", "delete",
+                           QStringLiteral(u"\uf1f8"));
+        }
+        return list;
+    }
     if (kind == "app" || kind == "app-action")
         list << action("open", Text::tr("Open Application"), "↵", "primary", QStringLiteral(u"\uf35d"));
     else if (kind == "omarchy-action")
@@ -439,6 +524,9 @@ int RootSearch::missingArgument(const QList<Argument> &arguments, const QHash<QS
 }
 
 std::optional<RootSearch::Confirmation> RootSearch::confirmationFor(const QString &id, const QString &action) {
+    if (action == "delete-all-entries" && id.startsWith(HistoryPrefix))
+        return Confirmation{Text::tr("Delete All Entries?"), Text::tr("This removes every calculation from Calculator History."),
+                            Text::tr("Delete All")};
     // Raycast's System commands ask before they act; Omarchy's scripts don't.
     if (action != "open")
         return std::nullopt;
@@ -457,6 +545,15 @@ QList<QPair<QString, QString>> RootSearch::aboutFor(const Candidate &c, qint64 n
         if (!value.isEmpty())
             rows << qMakePair(label, value);
     };
+    if (c.kind == "calculator" || c.kind == "calculator-history") {
+        add(Text::tr("Question"), c.subtitle);
+        add(Text::tr("Answer"), c.title);
+        if (c.kind == "calculator")
+            add(Text::tr("Type"), c.answerCaption);
+        else
+            add(Text::tr("Saved"), c.typeLabel);
+        return rows;
+    }
     add(Text::tr("Title"), c.title);
     add(Text::tr("Type"), c.typeLabel);
     if (c.kind != "fallback")

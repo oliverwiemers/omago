@@ -7,12 +7,14 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QLocale>
 #include <QPointer>
 #include <QSaveFile>
 #include <QUrl>
 #include <QUuid>
 
 #include "apps.h"
+#include "exchangerates.h"
 #include "hyprland.h"
 #include "omarchymenu.h"
 #include "paths.h"
@@ -27,6 +29,21 @@ QString luaString(const QString &value) {
 }
 
 QString htmlEscaped(const QString &text) { return text.toHtmlEscaped(); }
+
+// Terminals take Ctrl+Shift+V: most of them map Shift+Insert to the primary
+// selection, and Herdr hands it to the pane's program (omacast's list).
+bool isTerminal(const QString &windowClass) {
+    const QString c = windowClass.toLower();
+    for (const char *name : {"alacritty", "kitty", "wezterm", "ghostty", "konsole", "gnome-terminal", "gnome.terminal",
+                             "ptyxis", "herdr"})
+        if (c.contains(QLatin1String(name)))
+            return true;
+    return c == "foot" || c == "footclient";
+}
+
+// A calculation is asked for again within this long with the same query
+// and the same rates, it is the same.
+constexpr qint64 CalculationReuseMs = 1000;
 
 } // namespace
 
@@ -48,11 +65,23 @@ Backend::Backend(const Sources &sources, Platform *platform, Hyprland *hyprland,
         connect(m_sources.commands, &CommandStore::changed, this, &Backend::changed);
     if (m_sources.frecency)
         connect(m_sources.frecency, &FrecencyStore::changed, this, &Backend::changed);
+    if (m_sources.calculator)
+        connect(m_sources.calculator, &CalculatorStore::changed, this, &Backend::changed);
+    if (m_sources.rates) {
+        connect(m_sources.rates, &ExchangeRates::changed, this, [this] {
+            ++m_calculatorRevision;
+            emit changed();
+        });
+        connect(m_sources.rates, &ExchangeRates::failed, this, &Backend::failed);
+    }
     rebuild();
 }
 
 void Backend::setConfig(const Config &config) {
     m_config = config;
+    if (m_sources.rates)
+        m_sources.rates->setEnabled(m_config.exchangeRates);
+    ++m_calculatorRevision;
     emit changed();
 }
 
@@ -98,11 +127,44 @@ RootSearch::Context Backend::context() const {
     return context;
 }
 
+Calculator::Env Backend::calculatorEnv() const {
+    Calculator::Env env;
+    env.nowMs = m_clock();
+    const QString &clock = m_config.clock;
+    env.hour12 = clock == "auto" ? QLocale().timeFormat(QLocale::ShortFormat).contains("ap", Qt::CaseInsensitive)
+                                 : clock == "12h";
+    if (m_sources.rates)
+        env.rates = m_sources.rates->rates();
+    env.remToPx = m_config.remToPx;
+    env.workHoursPerDay = m_config.workHoursPerDay;
+    return env;
+}
+
+std::optional<Calculator::Result> Backend::calculate(const QString &query) const {
+    const QString q = query.trimmed();
+    if (q.isEmpty())
+        return std::nullopt;
+    const qint64 now = m_clock();
+    if (m_calculation.query == q && m_calculation.revision == m_calculatorRevision
+        && std::abs(now - m_calculation.at) < CalculationReuseMs)
+        return m_calculation.result;
+    bool wantsRates = false;
+    m_calculation = {q, now, m_calculatorRevision, Calculator::evaluate(q, calculatorEnv(), &wantsRates)};
+    // Fetched in the background; the row appears once the rates are in.
+    if (wantsRates && m_sources.rates)
+        m_sources.rates->want(now);
+    return m_calculation.result;
+}
+
 QList<RootSearch::Section> Backend::sections(const View &view, const QString &query, const QString &filter) const {
     RootSearch::Context ctx = context();
     ctx.filter = m_config.rootFilter ? filter : QStringLiteral("all");
     if (view.kind == "menu")
         return RootSearch::submenuSections(m_candidates, view.menuId, query, ctx);
+    if (view.kind == "calculator-history")
+        return RootSearch::historySections(m_sources.calculator ? m_sources.calculator->history()
+                                                                : QList<Calculator::HistoryEntry>(),
+                                           query, ctx.nowMs);
     if (view.kind != "root")
         return {};
     QHash<QString, Flea::Hit> hits;
@@ -110,10 +172,24 @@ QList<RootSearch::Section> Backend::sections(const View &view, const QString &qu
         hits = m_index.hits(query, ctx.sensitivity);
         ctx.fleaHits = &hits;
     }
+    std::optional<Calculator::Result> calculation;
+    if (ctx.filter == "all")
+        calculation = calculate(query);
+    if (calculation)
+        ctx.calculation = &*calculation;
     return RootSearch::rootSections(m_candidates, query, ctx);
 }
 
 std::optional<RootSearch::Candidate> Backend::candidate(const QString &id, const QString &query) const {
+    if (id == RootSearch::CalculatorId) {
+        const auto result = calculate(query);
+        return result ? std::optional(RootSearch::calculatorCandidate(*result)) : std::nullopt;
+    }
+    if (id.startsWith(RootSearch::HistoryPrefix)) {
+        const auto entry = m_sources.calculator ? m_sources.calculator->entry(id.mid(RootSearch::HistoryPrefix.size()))
+                                                : std::nullopt;
+        return entry ? std::optional(RootSearch::historyCandidate(*entry, m_clock())) : std::nullopt;
+    }
     if (id.startsWith("fallback:")) {
         for (const RootSearch::Candidate &fallback : RootSearch::fallbacks(query.trimmed()))
             if (fallback.id == id)
@@ -126,13 +202,13 @@ std::optional<RootSearch::Candidate> Backend::candidate(const QString &id, const
     return RootSearch::decorate(m_candidates.at(*at), context());
 }
 
-QList<RootSearch::Action> Backend::actions(const QString &id) const {
-    const auto c = candidate(id);
+QList<RootSearch::Action> Backend::actions(const QString &id, const QString &query) const {
+    const auto c = candidate(id, query);
     return c ? RootSearch::actionsFor(*c) : QList<RootSearch::Action>();
 }
 
-QList<QPair<QString, QString>> Backend::about(const QString &id) const {
-    const auto c = candidate(id);
+QList<QPair<QString, QString>> Backend::about(const QString &id, const QString &query) const {
+    const auto c = candidate(id, query);
     return c ? RootSearch::aboutFor(*c, m_clock()) : QList<QPair<QString, QString>>();
 }
 
@@ -175,6 +251,9 @@ Outcome Backend::perform(const QString &id, const QString &action, const QString
         }
     }
 
+    if (c.kind == "calculator" || c.kind == "calculator-history")
+        return calculatorAction(c, action);
+
     if (action == "open") {
         if (c.kind == "app") {
             visit();
@@ -213,6 +292,15 @@ Outcome Backend::perform(const QString &id, const QString &action, const QString
             return openMenu(c.target);
         }
         if (c.kind == "builtin") {
+            if (!c.view.isEmpty()) {
+                visit();
+                View view;
+                view.kind = c.view;
+                view.title = c.title;
+                Outcome push;
+                push.push = view;
+                return push;
+            }
             if (!c.url.isEmpty()) {
                 const int missing = RootSearch::missingArgument(c.arguments, arguments);
                 if (missing >= 0) {
@@ -337,6 +425,61 @@ Outcome Backend::perform(const QString &id, const QString &action, const QString
                                          {}};
         Outcome toast;
         toast.toast = message;
+        return toast;
+    }
+    return failure(tr("Unknown action %1").arg(action));
+}
+
+Outcome Backend::calculatorAction(const RootSearch::Candidate &c, const QString &action) {
+    // Using an answer keeps it in Calculator History; one from there is kept.
+    auto save = [&] {
+        if (c.kind == "calculator" && m_sources.calculator)
+            m_sources.calculator->save({QString(), c.subtitle, c.title, c.copy, c.calcKind, 0}, m_clock());
+    };
+    Outcome done;
+    done.close = true;
+    if (action == "open" || action == "copy-answer") {
+        save();
+        copy(c.copy);
+        done.hud = tr("Copied to Clipboard");
+        return done;
+    }
+    if (action == "paste-answer") {
+        save();
+        paste(c.copy);
+        return done;
+    }
+    if (action == "copy-question-answer") {
+        save();
+        copy(c.subtitle + " = " + c.title);
+        done.hud = tr("Copied to Clipboard");
+        return done;
+    }
+    if (action == "keep-calculating") {
+        Outcome next;
+        next.query = c.copy;
+        return next;
+    }
+    if (action == "open-history") {
+        View view;
+        view.kind = "calculator-history";
+        view.title = tr("Calculator History");
+        Outcome push;
+        push.push = view;
+        return push;
+    }
+    if (action == "delete-entry" || action == "delete-all-entries") {
+        if (!m_sources.calculator || m_sources.calculator->readOnly())
+            return failure(tr("Calculator History can't be changed"),
+                           m_sources.calculator ? m_sources.calculator->problem() : QString());
+        Outcome toast;
+        if (action == "delete-entry") {
+            m_sources.calculator->remove(c.historyId);
+            toast.toast = Toast{false, tr("Entry deleted"), {}, {}};
+        } else {
+            m_sources.calculator->clear();
+            toast.toast = Toast{false, tr("History cleared"), {}, {}};
+        }
         return toast;
     }
     return failure(tr("Unknown action %1").arg(action));
@@ -469,6 +612,42 @@ void Backend::copy(const QString &text) {
     m_platform->run("wl-copy", {}, text.toUtf8(), [self](int code, const QByteArray &, const QByteArray &errors) {
         if (self && code != 0)
             emit self->failed(tr("Copying failed: %1").arg(QString::fromUtf8(errors).trimmed()));
+    });
+}
+
+void Backend::paste(const QString &text) {
+    if (!m_platform)
+        return;
+    QPointer<Backend> self(this);
+    m_platform->run("wl-copy", {}, text.toUtf8(), [self](int code, const QByteArray &, const QByteArray &errors) {
+        if (!self)
+            return;
+        if (code != 0) {
+            emit self->failed(tr("Copying failed: %1").arg(QString::fromUtf8(errors).trimmed()));
+            return;
+        }
+        // The keystroke goes to the window that has the keyboard once
+        // Omago's layer has let go of it.
+        self->m_release([self] {
+            if (!self)
+                return;
+            auto press = [self](const QString &windowClass) {
+                if (!self)
+                    return;
+                const QStringList keys = isTerminal(windowClass)
+                                             ? QStringList{"wtype", "-M", "ctrl", "-M", "shift", "-k", "v", "-m", "shift", "-m", "ctrl"}
+                                             : QStringList{"wtype", "-M", "shift", "-k", "Insert", "-m", "shift"};
+                if (!self->start(keys))
+                    emit self->failed(tr("wtype could not be started"));
+            };
+            if (!self->m_hyprland || !self->m_hyprland->available()) {
+                press(QString());
+                return;
+            }
+            self->m_hyprland->request("j/activewindow", [press](bool ok, const QByteArray &reply) {
+                press(ok ? QJsonDocument::fromJson(reply).object().value("class").toString() : QString());
+            });
+        });
     });
 }
 

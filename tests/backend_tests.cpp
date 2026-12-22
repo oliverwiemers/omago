@@ -12,6 +12,7 @@
 
 #include "apps.h"
 #include "backend.h"
+#include "exchangerates.h"
 #include "fakehyprland.h"
 #include "hyprland.h"
 #include "omarchymenu.h"
@@ -44,6 +45,8 @@ struct Desk {
     std::unique_ptr<MenuSource> menuSource;
     std::unique_ptr<CommandStore> commands;
     std::unique_ptr<FrecencyStore> frecency;
+    std::unique_ptr<CalculatorStore> calculator;
+    std::unique_ptr<ExchangeRates> rates;
     std::unique_ptr<Backend> backend;
     // Until a test lets go, the keyboard stays with Omago.
     QList<std::function<void()>> released;
@@ -73,7 +76,10 @@ struct Desk {
             &platform);
         commands = std::make_unique<CommandStore>(paths.config);
         frecency = std::make_unique<FrecencyStore>(paths.data);
-        backend = std::make_unique<Backend>(Backend::Sources{apps.get(), menuSource.get(), commands.get(), frecency.get()},
+        calculator = std::make_unique<CalculatorStore>(paths.data);
+        rates = std::make_unique<ExchangeRates>(&platform, paths.cache);
+        backend = std::make_unique<Backend>(Backend::Sources{apps.get(), menuSource.get(), commands.get(), frecency.get(),
+                                                             calculator.get(), rates.get()},
                                             &platform, hyprland.get(), dir.path() + "/runtime");
         backend->setKeyboardRelease([this](std::function<void()> then) {
             if (holdKeyboard)
@@ -94,6 +100,18 @@ struct Desk {
     }
 };
 
+const QByteArray ecb = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><gesmes:Envelope "
+                       "xmlns:gesmes=\"http://www.gesmes.org/xml/2002-08-01\" "
+                       "xmlns=\"http://www.ecb.int/vocabulary/2002-08-01/eurofxref\"><Cube><Cube time=\"2026-12-21\">"
+                       "<Cube currency=\"USD\" rate=\"1.25\"/></Cube></Cube></gesmes:Envelope>";
+
+QStringList sectionIds(const QList<RootSearch::Section> &sections) {
+    QStringList out;
+    for (const RootSearch::Section &section : sections)
+        out << section.id;
+    return out;
+}
+
 QJsonObject window(const QString &address, const QString &windowClass, const QString &workspace, int focus = 0) {
     return QJsonObject{{"address", address}, {"class", windowClass}, {"title", "Made up"},
                        {"workspace", QJsonObject{{"id", 1}, {"name", workspace}}}, {"mapped", true},
@@ -106,6 +124,7 @@ class BackendTests : public QObject {
     Q_OBJECT
 
 private slots:
+    void initTestCase() { QLocale::setDefault(QLocale(QLocale::English, QLocale::UnitedStates)); }
     void anAppWithoutAWindowIsLaunched() {
         Desk desk;
         const Outcome outcome = desk.backend->perform("app:folio", "open", "fo");
@@ -347,6 +366,124 @@ private slots:
         QSignalSpy changed(desk.backend.get(), &Backend::changed);
         Support::write(desk.dir.path() + "/applications/mpv.desktop", "[Desktop Entry]\nType=Application\nName=mpv\nExec=mpv\n");
         QTRY_VERIFY_WITH_TIMEOUT(changed.count() > 0 && desk.backend->candidate("app:mpv"), 3000);
+    }
+
+    void aCalculationComesFirstAndCopyingKeepsIt() {
+        Desk desk;
+        const auto sections = desk.backend->sections(View{}, "2+2", "all");
+        QCOMPARE(sectionIds(sections).value(0), QString("calculator"));
+        QCOMPARE(sections[0].rows.value(0).title, QString("4"));
+        QVERIFY(!sectionIds(desk.backend->sections(View{}, "2+2", "applications")).contains("calculator"));
+        QVERIFY(!sectionIds(desk.backend->sections(View{}, "firefox", "all")).contains("calculator"));
+
+        const QList<RootSearch::Action> actions = desk.backend->actions(RootSearch::CalculatorId, "2+2");
+        QCOMPARE(actions.value(0).id, QString("copy-answer"));
+        QVERIFY(desk.backend->actions(RootSearch::CalculatorId, "firefox").isEmpty());
+
+        const Outcome outcome = desk.backend->perform(RootSearch::CalculatorId, "copy-answer", "2+2");
+        QVERIFY(outcome.close);
+        QCOMPARE(outcome.hud, QString("Copied to Clipboard"));
+        QCOMPARE(desk.platform.lastRan().program, QString("wl-copy"));
+        QCOMPARE(desk.platform.lastRan().arguments, QStringList());
+        QCOMPARE(desk.platform.lastRan().input, QByteArray("4"));
+        QCOMPARE(desk.calculator->history().size(), 1);
+        QCOMPARE(desk.calculator->history().first().query, QString("2+2"));
+        QCOMPARE(desk.calculator->history().first().result, QString("4"));
+        QCOMPARE(desk.calculator->history().first().kind, QString("math"));
+
+        desk.backend->perform(RootSearch::CalculatorId, "copy-question-answer", "6*7");
+        QCOMPARE(desk.platform.lastRan().input, QByteArray("6*7 = 42"));
+        QCOMPARE(desk.calculator->history().size(), 2);
+    }
+
+    void pastingTypesIntoTheWindowThatGetsTheKeyboard() {
+        Desk desk;
+        desk.holdKeyboard = true;
+        desk.fake->answers["activewindow"] = "{\"address\":\"0xdeadbeef00\",\"class\":\"Alacritty\"}";
+        QVERIFY(desk.backend->perform(RootSearch::CalculatorId, "paste-answer", "6*7").close);
+        QCOMPARE(desk.platform.lastRan().program, QString("wl-copy"));
+        QCOMPARE(desk.platform.lastRan().input, QByteArray("42"));
+        // Nothing is typed while Omago still has the keyboard.
+        QTRY_COMPARE(desk.released.size(), 1);
+        QVERIFY(!desk.platform.used("wtype"));
+        desk.released.takeFirst()();
+        QTRY_VERIFY(desk.platform.used("wtype"));
+        QCOMPARE(desk.platform.lastStarted().arguments,
+                 (QStringList{"-M", "ctrl", "-M", "shift", "-k", "v", "-m", "shift", "-m", "ctrl"}));
+
+        desk.holdKeyboard = false;
+        desk.fake->answers["activewindow"] = "{\"address\":\"0xdeadbeef01\",\"class\":\"chromium\"}";
+        desk.backend->perform(RootSearch::CalculatorId, "paste-answer", "6*7");
+        QTRY_COMPARE(desk.platform.started.size(), 2);
+        QCOMPARE(desk.platform.lastStarted().arguments, (QStringList{"-M", "shift", "-k", "Insert", "-m", "shift"}));
+    }
+
+    void keepCalculatingSearchesAgainWithTheAnswer() {
+        Desk desk;
+        const Outcome outcome = desk.backend->perform(RootSearch::CalculatorId, "keep-calculating", "6*7");
+        QVERIFY(!outcome.close);
+        QCOMPARE(outcome.query, std::optional<QString>("42"));
+        QVERIFY(desk.calculator->history().isEmpty());
+    }
+
+    void calculatorHistoryListsUsedAnswersAndCanBeEmptied() {
+        Desk desk;
+        const qint64 now = QDateTime::currentMSecsSinceEpoch();
+        desk.backend->setClock([now] { return now; });
+        desk.calculator->save({{}, "2+2", "4", "4", "math", 0}, now - 5 * 86400 * 1000LL);
+        desk.calculator->save({{}, "6*7", "42", "42", "math", 0}, now);
+
+        const Outcome opened = desk.backend->perform("builtin:calculator-history", "open", QString());
+        QVERIFY(opened.push);
+        QCOMPARE(opened.push->kind, QString("calculator-history"));
+        const auto sections = desk.backend->sections(*opened.push, QString(), "all");
+        QCOMPARE(sectionIds(sections), (QStringList{"history-today", "history-older"}));
+        const QString older = sections[1].rows.value(0).id;
+        QCOMPARE(sections[1].rows.value(0).title, QString("4"));
+
+        // A saved answer is copied without being saved again.
+        desk.backend->perform(older, "copy-answer", QString());
+        QCOMPARE(desk.platform.lastRan().input, QByteArray("4"));
+        QCOMPARE(desk.calculator->history().first().query, QString("6*7"));
+
+        const Outcome deleted = desk.backend->perform(older, "delete-entry", QString());
+        QVERIFY(deleted.toast && !deleted.toast->failure);
+        QCOMPARE(desk.calculator->history().size(), 1);
+
+        const QString left = RootSearch::HistoryPrefix + desk.calculator->history().first().id;
+        const Outcome ask = desk.backend->perform(left, "delete-all-entries", QString());
+        QVERIFY(ask.confirm);
+        QCOMPARE(desk.calculator->history().size(), 1);
+        desk.backend->perform(left, "delete-all-entries", QString(), {}, true);
+        QVERIFY(desk.calculator->history().isEmpty());
+        QVERIFY(desk.backend->sections(*opened.push, QString(), "all").isEmpty());
+    }
+
+    void exchangeRatesAreFetchedOnlyForAConversion() {
+        Desk desk;
+        desk.platform.answers["curl"] = {0, ecb, {}};
+        desk.backend->sections(View{}, "2+2", "all");
+        desk.backend->sections(View{}, "firefox", "all");
+        QVERIFY(!desk.platform.used("curl"));
+
+        QSignalSpy changed(desk.backend.get(), &Backend::changed);
+        desk.backend->sections(View{}, "10 usd in eur", "all");
+        QCOMPARE(desk.platform.last("curl").arguments.constLast(),
+                 QString("https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml"));
+        QVERIFY(changed.count() > 0);
+        const auto sections = desk.backend->sections(View{}, "10 usd in eur", "all");
+        QCOMPARE(sectionIds(sections).value(0), QString("calculator"));
+        QCOMPARE(sections[0].rows.value(0).title, QString("€8.00"));
+    }
+
+    void exchangeRatesCanBeTurnedOff() {
+        Desk desk;
+        desk.platform.answers["curl"] = {0, ecb, {}};
+        Config config;
+        config.exchangeRates = false;
+        desk.backend->setConfig(config);
+        QVERIFY(!sectionIds(desk.backend->sections(View{}, "10 usd in eur", "all")).contains("calculator"));
+        QVERIFY(!desk.platform.used("curl"));
     }
 };
 

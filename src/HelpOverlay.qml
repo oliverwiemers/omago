@@ -12,6 +12,10 @@ Rectangle {
     radius: theme.radius
     color: theme.background
 
+    // The height that shows every group without scrolling.
+    readonly property real naturalHeight: help.px(18) + heading.implicitHeight + help.px(10)
+                                          + flow.implicitHeight + help.px(18)
+
     readonly property var groups: [
         {
             title: qsTr("Actions"),
@@ -45,6 +49,16 @@ Rectangle {
                 ["Ctrl Alt ↑ ↓", qsTr("Move a favorite")],
                 ["Ctrl Shift C", qsTr("Copy the desktop ID or command")],
                 ["Alt Shift D", qsTr("Disable the command")]
+            ]
+        },
+        {
+            title: qsTr("Calculator"),
+            keys: [
+                ["↵", qsTr("Copy the answer")],
+                ["Ctrl ↵", qsTr("Paste the answer")],
+                ["Tab", qsTr("Keep calculating with the answer")],
+                ["Ctrl D", qsTr("Delete a history entry")],
+                ["Ctrl Shift D", qsTr("Delete the whole history")]
             ]
         },
         {

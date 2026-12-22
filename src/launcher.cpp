@@ -32,7 +32,9 @@ QString actionTitle(const QString &action) {
 bool same(const Row &a, const Row &b) {
     return a.kind == b.kind && a.id == b.id && a.title == b.title && a.subtitle == b.subtitle && a.icon == b.icon
            && a.type == b.type && a.action == b.action && a.glyph == b.glyph && a.glyphFont == b.glyphFont
-           && a.accessory == b.accessory && a.checked == b.checked && a.disabled == b.disabled;
+           && a.accessory == b.accessory && a.checked == b.checked && a.disabled == b.disabled
+           && a.calculator == b.calculator && a.questionCaption == b.questionCaption
+           && a.answerCaption == b.answerCaption && a.swatch == b.swatch;
 }
 
 const QString InputRow = QStringLiteral("input:submit");
@@ -53,7 +55,9 @@ QVariant RowsModel::data(const QModelIndex &index, int role) const {
     const Row &row = m_rows.at(index.row());
     switch (role) {
     case KindRole:
-        return row.kind == Row::Section ? QStringLiteral("section") : QStringLiteral("item");
+        return row.kind == Row::Section ? QStringLiteral("section")
+               : row.calculator         ? QStringLiteral("calculator")
+                                        : QStringLiteral("item");
     case IdRole:
         return row.id;
     case TitleRole:
@@ -74,6 +78,12 @@ QVariant RowsModel::data(const QModelIndex &index, int role) const {
         return row.checked;
     case DisabledRole:
         return row.disabled;
+    case QuestionCaptionRole:
+        return row.questionCaption;
+    case AnswerCaptionRole:
+        return row.answerCaption;
+    case SwatchRole:
+        return row.swatch;
     default:
         return {};
     }
@@ -83,7 +93,8 @@ QHash<int, QByteArray> RowsModel::roleNames() const {
     return {{KindRole, "kind"},           {IdRole, "itemId"},       {TitleRole, "title"},
             {SubtitleRole, "subtitle"},   {IconRole, "icon"},       {TypeRole, "typeLabel"},
             {GlyphRole, "glyph"},         {GlyphFontRole, "glyphFont"}, {AccessoryRole, "accessory"},
-            {CheckedRole, "checked"},     {DisabledRole, "disabled"}};
+            {CheckedRole, "checked"},     {DisabledRole, "disabled"}, {QuestionCaptionRole, "questionCaption"},
+            {AnswerCaptionRole, "answerCaption"}, {SwatchRole, "swatch"}};
 }
 
 void RowsModel::setRows(const QList<Row> &rows) {
@@ -122,6 +133,17 @@ void Launcher::setBackend(Backend *backend) {
     m_backend = backend;
     if (m_backend) {
         connect(m_backend, &Backend::changed, this, &Launcher::refresh);
+        // What went wrong in the background (the exchange rates) is said
+        // while the window is there to say it.
+        connect(m_backend, &Backend::failed, this, [this](const QString &message) {
+            if (!m_shown)
+                return;
+            Toast toast;
+            toast.failure = true;
+            toast.title = message;
+            toast.actions << Toast::Action{"copy-error", tr("Copy Error Message"), tr("Copied to Clipboard"), {}, message};
+            showToast(toast);
+        });
         m_backend->setConfig(m_config);
     }
     refresh();
@@ -177,7 +199,7 @@ QString Launcher::primaryAction() const {
         return {};
     const Row &row = m_rows.rows().at(m_selected);
     if (m_backend && row.id != InputRow) {
-        const QList<RootSearch::Action> actions = m_backend->actions(row.id);
+        const QList<RootSearch::Action> actions = m_backend->actions(row.id, m_query);
         return actions.isEmpty() ? QString() : actions.first().title;
     }
     return actionTitle(row.action);
@@ -191,6 +213,8 @@ QString Launcher::placeholder() const {
         return view.placeholder;
     if (view.kind == "menu")
         return tr("Search %1…").arg(view.title);
+    if (view.kind == "calculator-history")
+        return tr("Search calculations…");
     return tr("Search for apps and commands…");
 }
 
@@ -221,7 +245,7 @@ QList<RootSearch::Action> Launcher::panelActions() const {
     if (m_panel != "actions" || !m_backend)
         return out;
     const QString filter = m_panelFilter.trimmed();
-    for (const RootSearch::Action &action : m_backend->actions(m_panelFor))
+    for (const RootSearch::Action &action : m_backend->actions(m_panelFor, m_query))
         if (filter.isEmpty() || action.title.contains(filter, Qt::CaseInsensitive))
             out << action;
     return out;
@@ -299,6 +323,13 @@ Row Launcher::rowFor(const RootSearch::Candidate &c) const {
     row.accessory = c.alias;
     row.checked = c.checked;
     row.disabled = c.disabled;
+    if (c.kind == "calculator") {
+        row.calculator = true;
+        row.subtitle = c.subtitle;
+        row.questionCaption = c.questionCaption;
+        row.answerCaption = c.answerCaption;
+        row.swatch = c.swatch;
+    }
     return row;
 }
 
@@ -501,7 +532,7 @@ void Launcher::runAction(int index) {
             submitInput();
         return;
     }
-    const QList<RootSearch::Action> actions = m_backend->actions(id);
+    const QList<RootSearch::Action> actions = m_backend->actions(id, m_query);
     if (index >= 0 && index < actions.size())
         perform(id, actions[index].id);
 }
@@ -512,7 +543,7 @@ void Launcher::runShortcut(const QString &action) {
     const QString id = selectedId();
     if (id.isEmpty() || id == InputRow)
         return;
-    for (const RootSearch::Action &candidate : m_backend->actions(id)) {
+    for (const RootSearch::Action &candidate : m_backend->actions(id, m_query)) {
         const bool matches = action == "copy"              ? candidate.id.startsWith("copy-")
                              : action == "favorite-toggle" ? candidate.id == "favorite-add" || candidate.id == "favorite-remove"
                                                            : candidate.id == action;
@@ -563,7 +594,7 @@ void Launcher::toggleAbout() {
         return;
     m_panelFor = id;
     m_about.clear();
-    for (const auto &line : m_backend->about(id))
+    for (const auto &line : m_backend->about(id, m_query))
         m_about << QVariantMap{{"label", line.first}, {"value", line.second}};
     setPanel("about");
 }
@@ -644,6 +675,11 @@ void Launcher::perform(const QString &id, const QString &action) {
 }
 
 void Launcher::apply(const Outcome &outcome) {
+    if (outcome.query) {
+        // The root search again, with the new text to go on from.
+        popToRoot();
+        setQuery(*outcome.query);
+    }
     if (outcome.push)
         push(*outcome.push);
     if (outcome.toast)

@@ -170,3 +170,70 @@ void FrecencyStore::write() {
     m_store.setData(data);
     emit changed();
 }
+
+CalculatorStore::CalculatorStore(const QString &root, QObject *parent)
+    : QObject(parent), m_store(root, root + "/db/calculator.json", 1) {
+    for (const QJsonValue &value : m_store.data().value("history").toArray())
+        if (const auto entry = fromJson(value.toObject()))
+            m_history << *entry;
+}
+
+std::optional<Calculator::HistoryEntry> CalculatorStore::entry(const QString &id) const {
+    for (const Calculator::HistoryEntry &entry : m_history)
+        if (entry.id == id)
+            return entry;
+    return std::nullopt;
+}
+
+void CalculatorStore::save(const Calculator::HistoryEntry &entry, qint64 nowMs) {
+    Calculator::HistoryEntry saved = entry;
+    if (saved.id.isEmpty())
+        saved.id = QString::number(nowMs);
+    // Ids are the time saved, as omacast's; two in one millisecond differ.
+    while (this->entry(saved.id) && this->entry(saved.id)->query != saved.query)
+        saved.id = QString::number(saved.id.toLongLong() + 1);
+    m_history = Calculator::pushHistory(m_history, saved, nowMs);
+    write();
+}
+
+bool CalculatorStore::remove(const QString &id) {
+    const auto before = m_history.size();
+    m_history.removeIf([&](const Calculator::HistoryEntry &entry) { return entry.id == id; });
+    if (m_history.size() == before)
+        return false;
+    write();
+    return true;
+}
+
+void CalculatorStore::clear() {
+    m_history.clear();
+    write();
+}
+
+QJsonObject CalculatorStore::toJson(const Calculator::HistoryEntry &entry) {
+    return QJsonObject{{"id", entry.id},     {"query", entry.query}, {"result", entry.result},
+                       {"copy", entry.copy}, {"kind", entry.kind},   {"createdAt", double(entry.createdAt)}};
+}
+
+std::optional<Calculator::HistoryEntry> CalculatorStore::fromJson(const QJsonObject &object) {
+    if (!object.value("id").isString() || !object.value("query").isString() || !object.value("result").isString())
+        return std::nullopt;
+    Calculator::HistoryEntry entry;
+    entry.id = object.value("id").toString();
+    entry.query = object.value("query").toString();
+    entry.result = object.value("result").toString();
+    entry.copy = object.value("copy").isString() ? object.value("copy").toString() : entry.result;
+    entry.kind = object.value("kind").toString();
+    entry.createdAt = qint64(object.value("createdAt").toDouble());
+    return entry;
+}
+
+void CalculatorStore::write() {
+    QJsonObject data = m_store.data();
+    QJsonArray history;
+    for (const Calculator::HistoryEntry &entry : m_history)
+        history << toJson(entry);
+    data.insert("history", history);
+    m_store.setData(data);
+    emit changed();
+}

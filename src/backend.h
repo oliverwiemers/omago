@@ -13,7 +13,9 @@
 #include "rootsearch.h"
 
 class AppSource;
+class CalculatorStore;
 class CommandStore;
+class ExchangeRates;
 class FrecencyStore;
 class Hyprland;
 class MenuSource;
@@ -22,7 +24,7 @@ class Platform;
 // A list the launcher shows: the root search, an Omarchy submenu, or a field
 // that asks for one text (an alias, a web search's query).
 struct View {
-    QString kind = QStringLiteral("root"); // root, menu or input
+    QString kind = QStringLiteral("root"); // root, menu, input or calculator-history
     QString title;
     QString menuId;
     // An input view's: the command it is for, what it asks and does.
@@ -49,11 +51,13 @@ struct Toast {
 };
 
 // What an action did, for the window to follow up: close (with a message in
-// Omarchy's OSD), show a new view, show a toast, or ask first.
+// Omarchy's OSD), show a new view, show a toast, ask first, or search the
+// root again for new text (Keep Calculating).
 struct Outcome {
     bool close = false;
     QString hud;
     std::optional<View> push = {};
+    std::optional<QString> query = {};
     std::optional<Toast> toast = {};
     std::optional<RootSearch::Confirmation> confirm = {};
 };
@@ -70,6 +74,8 @@ public:
         MenuSource *menu = nullptr;
         CommandStore *commands = nullptr;
         FrecencyStore *frecency = nullptr;
+        CalculatorStore *calculator = nullptr;
+        ExchangeRates *rates = nullptr;
     };
 
     Backend(const Sources &sources, Platform *platform, Hyprland *hyprland, const QString &runtimeDirectory,
@@ -91,8 +97,11 @@ public:
     QList<RootSearch::Section> sections(const View &view, const QString &query, const QString &filter) const;
     // A row as it is shown now: its alias, favourite place, frecency.
     std::optional<RootSearch::Candidate> candidate(const QString &id, const QString &query = QString()) const;
-    QList<RootSearch::Action> actions(const QString &id) const;
-    QList<QPair<QString, QString>> about(const QString &id) const;
+    // The calculator's row is the query, calculated again, so these take it.
+    QList<RootSearch::Action> actions(const QString &id, const QString &query = QString()) const;
+    QList<QPair<QString, QString>> about(const QString &id, const QString &query = QString()) const;
+    // What the query calculates to, if it is a calculation.
+    std::optional<Calculator::Result> calculate(const QString &query) const;
     QStringList searchHistory() const;
 
     // Runs `action` on the row `id`. `query` is what was typed, learned as a
@@ -103,6 +112,9 @@ public:
     Outcome saveAlias(const QString &id, const QString &alias);
     // Puts text on the clipboard (wl-copy, the text on its input).
     void copy(const QString &text);
+    // Puts text on the clipboard and pastes it into the window that gets
+    // the keyboard back: Ctrl+Shift+V in a terminal, Shift+Insert elsewhere.
+    void paste(const QString &text);
     // Shows a message in Omarchy's OSD.
     void hud(const QString &message);
 
@@ -118,6 +130,8 @@ signals:
 
 private:
     RootSearch::Context context() const;
+    Calculator::Env calculatorEnv() const;
+    Outcome calculatorAction(const RootSearch::Candidate &candidate, const QString &action);
     Outcome openMenu(const QString &menuId);
     Outcome failure(const QString &title, const QString &message = QString()) const;
     void launch(const RootSearch::Candidate &candidate);
@@ -143,4 +157,14 @@ private:
     QHash<QString, int> m_byId;
     RootSearch::Index m_index;
     QTimer m_rebuild;
+    // The last calculation, as the list, the footer and the action panel
+    // all ask for the same one.
+    struct Calculation {
+        QString query;
+        qint64 at = 0;
+        int revision = 0;
+        std::optional<Calculator::Result> result = {};
+    };
+    mutable Calculation m_calculation;
+    int m_calculatorRevision = 0;
 };

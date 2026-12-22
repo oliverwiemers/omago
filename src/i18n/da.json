@@ -54,6 +54,7 @@
     "one": "Ampere",
     "other": "Ampere"
   },
+  "Answer": "Svar",
   "Application": "Program",
   "Applications": "Programmer",
   "Arcminutes": {
@@ -103,6 +104,9 @@
     "other": "Byte"
   },
   "Cairo": "Kairo",
+  "Calculator": "Lommeregner",
+  "Calculator History": "Lommeregnerhistorik",
+  "Calculator History can't be changed": "Lommeregnerhistorikken kan ikke ændres",
   "Calories": {
     "one": "Kalorie",
     "other": "Kalorier"
@@ -139,9 +143,12 @@
   "Commands": "Kommandoer",
   "Copenhagen": "København",
   "Copied to Clipboard": "Kopieret til udklipsholderen",
+  "Copy Answer": "Kopiér svar",
   "Copy Command": "Kopiér kommando",
   "Copy Desktop ID": "Kopiér desktop-id",
   "Copy Error Message": "Kopiér fejlmeddelelse",
+  "Copy Question and Answer": "Kopiér spørgsmål og svar",
+  "Copy the answer": "Kopiér svaret",
   "Copy the desktop ID or command": "Kopiér desktop-id eller kommando",
   "Copying failed: %1": "Kopiering mislykkedes: %1",
   "Cubic Centimeters": {
@@ -189,9 +196,16 @@
     "one": "Grad",
     "other": "Grader"
   },
+  "Delete All": "Slet alle",
+  "Delete All Entries": "Slet alle poster",
+  "Delete All Entries?": "Slet alle poster?",
+  "Delete Entry": "Slet post",
+  "Delete a history entry": "Slet en post i historikken",
+  "Delete the whole history": "Slet hele historikken",
   "Desktop Entry": "Desktopfil",
   "Disable Command": "Deaktivér kommando",
   "Disable the command": "Deaktiver kommandoen",
+  "Earlier": "Tidligere",
   "Earlier searches, in an empty search": "Tidligere søgninger, i en tom søgning",
   "Eastern Time": "Østamerikansk tid",
   "Electronvolts": {
@@ -202,6 +216,7 @@
     "one": "Em",
     "other": "Em"
   },
+  "Entry deleted": "Post slettet",
   "Euro": "Euro",
   "Expression": "Udtryk",
   "Fahrenheit": {
@@ -279,6 +294,7 @@
     "other": "Hertz"
   },
   "Hexadecimal": "Hexadecimal",
+  "History cleared": "Historik ryddet",
   "Hong Kong": "Hongkong",
   "Hong Kong Dollar": "Hongkongdollar",
   "Horsepower": {
@@ -313,6 +329,8 @@
   },
   "Jump between sections": "Spring mellem afsnit",
   "Just now": "Lige nu",
+  "Keep Calculating": "Regn videre",
+  "Keep calculating with the answer": "Regn videre med svaret",
   "Kelvins": {
     "one": "Kelvin",
     "other": "Kelvin"
@@ -536,6 +554,7 @@
     "one": "Newton",
     "other": "Newton"
   },
+  "No Calculations Yet": "Ingen beregninger endnu",
   "No actions": "Ingen handlinger",
   "No alias": "Intet alias",
   "No results": "Ingen resultater",
@@ -546,6 +565,7 @@
   "Omarchy's menu can't be read: %1": "Omarchys menu kan ikke læses: %1",
   "Omarchy's menu isn't at %1": "Omarchys menu findes ikke i %1",
   "Open Application": "Åbn program",
+  "Open Calculator History": "Åbn lommeregnerhistorik",
   "Open Command": "Åbn kommando",
   "Open Menu": "Åbn menu",
   "Open New Window": "Åbn nyt vindue",
@@ -563,6 +583,8 @@
     "one": "Pascal",
     "other": "Pascal"
   },
+  "Paste Answer": "Indsæt svar",
+  "Paste the answer": "Indsæt svaret",
   "Pebibytes": {
     "one": "Pebibyte",
     "other": "Pebibyte"
@@ -614,6 +636,7 @@
     "other": "Quarts"
   },
   "Query": "Søgning",
+  "Question": "Spørgsmål",
   "Quicklink": "Quicklink",
   "Radians": {
     "one": "Radian",
@@ -638,11 +661,13 @@
   "Run the second action": "Kør den anden handling",
   "Run the third action": "Kør den tredje handling",
   "Save Alias": "Gem alias",
+  "Saved": "Gemt",
   "Scientific Notation": "Videnskabelig notation",
   "Search %1…": "Søg i %1…",
   "Search DuckDuckGo": "Søg med DuckDuckGo",
   "Search Google": "Søg med Google",
   "Search actions…": "Søg i handlinger…",
+  "Search calculations…": "Søg i beregninger…",
   "Search for apps and commands…": "Søg efter apps og kommandoer…",
   "Seconds": {
     "one": "Sekund",
@@ -721,10 +746,14 @@
   },
   "Thai Baht": "Thailandsk baht",
   "The alias can't be saved": "Aliasset kan ikke gemmes",
+  "The answer held no rates": "Svaret indeholdt ingen kurser",
   "The browser could not be opened": "Browseren kunne ikke åbnes",
+  "The exchange rates could not be fetched: %1": "Valutakurserne kunne ikke hentes: %1",
+  "The exchange rates could not be kept: %1": "Valutakurserne kunne ikke gemmes: %1",
   "The file manager could not be opened": "Filhåndteringen kunne ikke åbnes",
   "The toast's actions": "Meddelelsens handlinger",
   "This overview": "Denne oversigt",
+  "This removes every calculation from Calculator History.": "Dette fjerner alle beregninger fra lommeregnerhistorikken.",
   "Title": "Titel",
   "Today": "I dag",
   "Tomorrow": "I morgen",
@@ -746,6 +775,7 @@
     "other": "Omdrejninger"
   },
   "Type": "Type",
+  "Type a calculation in the root search, then copy or paste the answer.": "Skriv en beregning i søgningen, og kopiér eller indsæt svaret.",
   "Type something first": "Skriv noget først",
   "URL": "URL",
   "US Dollar": "Amerikansk dollar",
@@ -803,6 +833,7 @@
     "one": "kop",
     "other": "kopper"
   },
+  "curl could not be started": "curl kunne ikke startes",
   "days": {
     "one": "dag",
     "other": "dage"
@@ -851,6 +882,7 @@
     "one": "arbejdsuge",
     "other": "arbejdsuger"
   },
+  "wtype could not be started": "wtype kunne ikke startes",
   "years": {
     "one": "år",
     "other": "år"

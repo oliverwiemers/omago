@@ -103,6 +103,10 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+Alt+Down"; onActivated: launcher.runShortcut("favorite-down") }
     Shortcut { sequence: "Ctrl+Shift+C"; onActivated: launcher.runShortcut("copy") }
     Shortcut { sequence: "Alt+Shift+D"; onActivated: launcher.runShortcut("disable") }
+    // The calculator's: go on from the answer, and its history's deletes.
+    Shortcut { sequences: ["Tab"]; enabled: win.listKeys; onActivated: launcher.runShortcut("keep-calculating") }
+    Shortcut { sequence: "Ctrl+D"; enabled: win.listKeys; onActivated: launcher.runShortcut("delete-entry") }
+    Shortcut { sequence: "Ctrl+Shift+D"; enabled: win.listKeys; onActivated: launcher.runShortcut("delete-all-entries") }
     Shortcut { sequences: ["Ctrl+=", "Ctrl++", "Ctrl+Shift+="]; onActivated: launcher.zoomBy(1) }
     Shortcut { sequence: "Ctrl+-"; onActivated: launcher.zoomBy(-1) }
     Shortcut { sequence: "Ctrl+0"; onActivated: launcher.zoomReset() }
@@ -140,6 +144,11 @@ ApplicationWindow {
                 launcher.toggleActions()
             event.accepted = true
         }
+        // In Calculator History, Ctrl+D deletes the entry, not a character.
+        if (event.key === Qt.Key_D && ctrl && !shift && launcher.viewKind === "calculator-history") {
+            launcher.runShortcut("delete-entry")
+            event.accepted = true
+        }
     }
 
     // The made-up desktop behind the card in the offscreen look.
@@ -169,7 +178,11 @@ ApplicationWindow {
             id: card
             objectName: "card"
             width: win.cardWidth
-            height: launcher.compact ? win.headerHeight + 2 : win.fullHeight
+            // The shortcuts overview grows the card to fit, as far as the
+            // screen allows; past that it scrolls.
+            height: launcher.compact ? win.headerHeight + 2
+                    : launcher.helpShown ? Math.max(win.fullHeight, Math.min(help.naturalHeight + 2, win.height - y - win.margin))
+                    : win.fullHeight
             anchors.horizontalCenter: parent.horizontalCenter
             y: Math.max(win.margin, Math.min(Math.round(win.height / 4), win.height - win.fullHeight - win.margin))
             radius: theme.radius
@@ -364,14 +377,36 @@ ApplicationWindow {
                 }
             }
 
-            Text {
+            // Nothing to list: the history says how it fills.
+            Column {
+                objectName: "empty"
                 anchors.centerIn: list
+                width: list.width - win.px(48)
                 visible: !launcher.compact && list.count === 0
-                textFormat: Text.PlainText
-                text: qsTr("No results")
-                color: theme.foreground
-                opacity: 0.55
-                font.pixelSize: win.px(14)
+                spacing: win.px(6)
+                readonly property bool noHistory: launcher.viewKind === "calculator-history" && launcher.query.length === 0
+
+                Text {
+                    width: parent.width
+                    textFormat: Text.PlainText
+                    horizontalAlignment: Text.AlignHCenter
+                    text: parent.noHistory ? qsTr("No Calculations Yet") : qsTr("No results")
+                    color: theme.foreground
+                    opacity: parent.noHistory ? 0.8 : 0.55
+                    font.pixelSize: win.px(14)
+                    font.weight: parent.noHistory ? Font.DemiBold : Font.Normal
+                }
+                Text {
+                    visible: parent.noHistory
+                    width: parent.width
+                    textFormat: Text.PlainText
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.WordWrap
+                    text: qsTr("Type a calculation in the root search, then copy or paste the answer.")
+                    color: theme.foreground
+                    opacity: 0.55
+                    font.pixelSize: win.px(12)
+                }
             }
 
             Rectangle {
@@ -518,6 +553,7 @@ ApplicationWindow {
             }
 
             HelpOverlay {
+                id: help
                 objectName: "help"
                 visible: launcher.helpShown
                 anchors.fill: parent

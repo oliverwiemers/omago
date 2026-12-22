@@ -283,6 +283,57 @@ private slots:
         QCOMPARE(history.count("10"), 1);
         QCOMPARE(FrecencyStore::pushSearchHistory(history, "  "), history);
     }
+
+    void calculationsAreKeptNewestFirstInOmacastsShape() {
+        QTemporaryDir dir;
+        const Paths paths = Paths::under(dir.path());
+        const qint64 now = 1'800'000'000'000;
+        {
+            CalculatorStore store(paths.data);
+            QSignalSpy changed(&store, &CalculatorStore::changed);
+            store.save({{}, "2+2", "4", "4", "math", 0}, now);
+            store.save({{}, "10 km in mi", "6.2137 mi", "6.2137 mi", "conversion", 0}, now + 1000);
+            // The same question again moves to the top, once.
+            store.save({{}, "2+2", "4", "4", "math", 0}, now + 2000);
+            QCOMPARE(changed.count(), 3);
+            QCOMPARE(store.history().size(), 2);
+            QCOMPARE(store.history().first().query, QString("2+2"));
+            QCOMPARE(store.history().first().createdAt, now + 2000);
+            QVERIFY(store.flush());
+        }
+        const QString path = paths.database() + "/calculator.json";
+        QCOMPARE(octal(modeOf(path)), QString("600"));
+        const QJsonObject data = readJson(path);
+        QCOMPARE(data.value("schemaVersion").toInt(), 1);
+        const QJsonArray history = data.value("history").toArray();
+        QCOMPARE(history.size(), 2);
+        const QJsonObject first = history.first().toObject();
+        QCOMPARE(first.value("id").toString(), QString::number(now + 2000));
+        QCOMPARE(first.value("query").toString(), QString("2+2"));
+        QCOMPARE(first.value("result").toString(), QString("4"));
+        QCOMPARE(first.value("copy").toString(), QString("4"));
+        QCOMPARE(first.value("kind").toString(), QString("math"));
+        QCOMPARE(first.value("createdAt").toDouble(), double(now + 2000));
+
+        CalculatorStore again(paths.data);
+        QCOMPARE(again.history().size(), 2);
+        const QString older = again.history().last().id;
+        QVERIFY(again.entry(older));
+        QVERIFY(again.remove(older));
+        QVERIFY(!again.remove(older));
+        QCOMPARE(again.history().size(), 1);
+        again.clear();
+        QVERIFY(again.history().isEmpty());
+    }
+
+    void calculationsOlderThanNinetyDaysGo() {
+        QList<Calculator::HistoryEntry> history;
+        const qint64 now = 1'800'000'000'000;
+        history = Calculator::pushHistory(history, {"1", "1+1", "2", "2", "math", 0}, now - Calculator::HistoryMaxAgeMs);
+        history = Calculator::pushHistory(history, {"2", "2+2", "4", "4", "math", 0}, now);
+        QCOMPARE(history.size(), 1);
+        QCOMPARE(history.first().query, QString("2+2"));
+    }
 };
 
 QTEST_GUILESS_MAIN(StoresTests)

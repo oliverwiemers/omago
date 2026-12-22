@@ -8,6 +8,7 @@
 #include <functional>
 #include <optional>
 
+#include "calculator.h"
 #include "jsonstore.h"
 #include "ranker.h"
 #include "rootsearch.h"
@@ -86,4 +87,38 @@ private:
     JsonStore m_store;
     QHash<QString, Frecency::Entry> m_items;
     QStringList m_history;
+};
+
+// Calculator History: ~/.local/share/omago/db/calculator.json, in omacast's
+// shape ({"history": [{"id", "query", "result", "copy", "kind",
+// "createdAt"}]}), newest first.
+class CalculatorStore : public QObject {
+    Q_OBJECT
+
+public:
+    // `root` is ~/.local/share/omago; the file is in its db folder.
+    CalculatorStore(const QString &root, QObject *parent = nullptr);
+
+    QList<Calculator::HistoryEntry> history() const { return m_history; }
+    std::optional<Calculator::HistoryEntry> entry(const QString &id) const;
+    // A calculation was copied or pasted: it goes to the top.
+    void save(const Calculator::HistoryEntry &entry, qint64 nowMs);
+    bool remove(const QString &id);
+    void clear();
+    QString problem() const { return m_store.problem(); }
+    bool readOnly() const { return m_store.readOnly(); }
+    QString path() const { return m_store.path(); }
+    bool flush() { return m_store.flush(); }
+
+    static QJsonObject toJson(const Calculator::HistoryEntry &entry);
+    static std::optional<Calculator::HistoryEntry> fromJson(const QJsonObject &object);
+
+signals:
+    void changed();
+
+private:
+    void write();
+
+    JsonStore m_store;
+    QList<Calculator::HistoryEntry> m_history;
 };

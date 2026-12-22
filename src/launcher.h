@@ -30,6 +30,12 @@ struct Row {
     QString accessory = {}; // the alias, shown as a chip
     bool checked = false;   // a menu item that is on now
     bool disabled = false;  // a menu item that is already done
+    // The calculator's card: the question is the subtitle, the answer the
+    // title, each with a caption.
+    bool calculator = false;
+    QString questionCaption = {};
+    QString answerCaption = {};
+    QString swatch = {}; // a colour answer's
 
     static Row section(const QString &name, const QString &title = QString());
 };
@@ -52,6 +58,9 @@ public:
         AccessoryRole,
         CheckedRole,
         DisabledRole,
+        QuestionCaptionRole,
+        AnswerCaptionRole,
+        SwatchRole,
     };
 
     explicit RowsModel(QObject *parent = nullptr) : QAbstractListModel(parent) {}

@@ -13,6 +13,7 @@
 #include "apps.h"
 #include "backend.h"
 #include "demo.h"
+#include "exchangerates.h"
 #include "fakehyprland.h"
 #include "hyprland.h"
 #include "icons.h"
@@ -81,6 +82,8 @@ struct Fixture {
     std::unique_ptr<MenuSource> menu;
     std::unique_ptr<CommandStore> commands;
     std::unique_ptr<FrecencyStore> frecency;
+    std::unique_ptr<CalculatorStore> calculator;
+    std::unique_ptr<ExchangeRates> rates;
     std::unique_ptr<Backend> backend;
     std::unique_ptr<JsonStore> state;
     Launcher launcher;
@@ -117,7 +120,10 @@ struct Fixture {
         QObject::connect(translator.get(), &Translator::changed, translator.get(), followLanguage);
         commands = std::make_unique<CommandStore>(paths.config);
         frecency = std::make_unique<FrecencyStore>(paths.data);
-        backend = std::make_unique<Backend>(Backend::Sources{apps.get(), menu.get(), commands.get(), frecency.get()},
+        calculator = std::make_unique<CalculatorStore>(paths.data);
+        rates = std::make_unique<ExchangeRates>(&platform, paths.cache);
+        backend = std::make_unique<Backend>(Backend::Sources{apps.get(), menu.get(), commands.get(), frecency.get(),
+                                                             calculator.get(), rates.get()},
                                             &platform, hyprland, dir.path() + "/runtime");
         backend->rebuild();
         launcher.setBackend(backend.get());
@@ -441,6 +447,80 @@ private slots:
         type(f.window, "?");
         QVERIFY(f.launcher.helpShown());
         QCOMPARE(f.launcher.query(), QString());
+        QVERIFY2(f.warnings.isEmpty(), qPrintable(f.warnings.join('\n')));
+    }
+
+    void aCalculationIsACardAndTabGoesOnFromItsAnswer() {
+        Fixture f;
+        QVERIFY(f.open());
+        type(f.window, "6*7");
+        QCOMPARE(f.row(0, RowsModel::KindRole), QString("section"));
+        QCOMPARE(f.row(1, RowsModel::KindRole), QString("calculator"));
+        QCOMPARE(f.launcher.selectedId(), RootSearch::CalculatorId);
+        QTRY_VERIFY(f.find("calculatorCard") && f.find("calculatorCard")->isVisible());
+        QCOMPARE(f.find("question")->property("text").toString(), QString("6*7"));
+        QCOMPARE(f.find("answer")->property("text").toString(), QString("42"));
+        QCOMPARE(f.find("primaryAction")->property("text").toString(), QString("Copy Answer"));
+
+        // Tab: the answer is the new query, with the cursor after it.
+        QTest::keyClick(f.window, Qt::Key_Tab);
+        QCOMPARE(f.launcher.query(), QString("42"));
+        QCOMPARE(f.search(), QString("42"));
+        type(f.window, "+8");
+        QCOMPARE(f.launcher.query(), QString("42+8"));
+        QTRY_COMPARE(f.find("answer")->property("text").toString(), QString("50"));
+        QTest::keyClick(f.window, Qt::Key_Return);
+        QVERIFY(!f.launcher.shown());
+        QCOMPARE(f.platform.lastRan().program, QString("wl-copy"));
+        QCOMPARE(f.platform.lastRan().input, QByteArray("50"));
+        QCOMPARE(f.calculator->history().first().query, QString("42+8"));
+        QVERIFY2(f.warnings.isEmpty(), qPrintable(f.warnings.join('\n')));
+    }
+
+    void aColourAnswerShowsItsSwatch() {
+        Fixture f;
+        QVERIFY(f.open());
+        type(f.window, "#7aa2f7");
+        QCOMPARE(f.launcher.selectedId(), RootSearch::CalculatorId);
+        QCOMPARE(f.row(1, RowsModel::SwatchRole), QString("#7aa2f7"));
+        QTRY_VERIFY(f.find("swatch") && f.find("swatch")->isVisible());
+        QCOMPARE(f.find("swatch")->property("color").value<QColor>(), QColor("#7aa2f7"));
+        QVERIFY2(f.warnings.isEmpty(), qPrintable(f.warnings.join('\n')));
+    }
+
+    void calculatorHistoryListsDeletesAndEmpties() {
+        Fixture f;
+        QVERIFY(f.open());
+        const int saved = int(f.calculator->history().size());
+        QVERIFY(saved >= 5);
+        type(f.window, "calculator history");
+        QCOMPARE(f.launcher.selectedId(), QString("builtin:calculator-history"));
+        QTest::keyClick(f.window, Qt::Key_Return);
+        QCOMPARE(f.launcher.viewKind(), QString("calculator-history"));
+        QCOMPARE(f.launcher.placeholder(), QString("Search calculations…"));
+        QCOMPARE(f.search(), QString());
+        int items = 0;
+        QStringList sections;
+        for (const Row &row : f.launcher.rows()->rows())
+            row.kind == Row::Item ? void(++items) : void(sections << row.title);
+        QCOMPARE(items, saved);
+        QCOMPARE(sections, (QStringList{"Today", "Earlier"}));
+
+        // Ctrl+D takes the selected entry, even from the search field.
+        const QString first = f.launcher.selectedId();
+        QTest::keyClick(f.window, Qt::Key_D, Qt::ControlModifier);
+        QCOMPARE(f.calculator->history().size(), saved - 1);
+        QVERIFY(f.launcher.selectedId() != first);
+        QCOMPARE(f.launcher.toastTitle(), QString("Entry deleted"));
+
+        // Ctrl+Shift+D asks first.
+        QTest::keyClick(f.window, Qt::Key_D, Qt::ControlModifier | Qt::ShiftModifier);
+        QVERIFY(f.launcher.alertShown());
+        QCOMPARE(f.launcher.alertPrimary(), QString("Delete All"));
+        QTest::keyClick(f.window, Qt::Key_Return);
+        QVERIFY(f.calculator->history().isEmpty());
+        QCOMPARE(f.launcher.rows()->rowCount(), 0);
+        QTRY_VERIFY(f.find("empty")->isVisible());
         QVERIFY2(f.warnings.isEmpty(), qPrintable(f.warnings.join('\n')));
     }
 

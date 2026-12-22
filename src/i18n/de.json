@@ -54,6 +54,7 @@
     "one": "Ampere",
     "other": "Ampere"
   },
+  "Answer": "Antwort",
   "Application": "Anwendung",
   "Applications": "Anwendungen",
   "Arcminutes": {
@@ -104,6 +105,9 @@
     "other": "Byte"
   },
   "Cairo": "Kairo",
+  "Calculator": "Rechner",
+  "Calculator History": "Rechnerverlauf",
+  "Calculator History can't be changed": "Der Rechnerverlauf kann nicht geändert werden",
   "Calories": {
     "one": "Kalorie",
     "other": "Kalorien"
@@ -139,9 +143,12 @@
   "Commands": "Befehle",
   "Copenhagen": "Kopenhagen",
   "Copied to Clipboard": "In die Zwischenablage kopiert",
+  "Copy Answer": "Antwort kopieren",
   "Copy Command": "Befehl kopieren",
   "Copy Desktop ID": "Desktop-ID kopieren",
   "Copy Error Message": "Fehlermeldung kopieren",
+  "Copy Question and Answer": "Frage und Antwort kopieren",
+  "Copy the answer": "Die Antwort kopieren",
   "Copy the desktop ID or command": "Desktop-ID oder Befehl kopieren",
   "Copying failed: %1": "Kopieren fehlgeschlagen: %1",
   "Cubic Centimeters": {
@@ -189,9 +196,16 @@
     "one": "Grad",
     "other": "Grad"
   },
+  "Delete All": "Alle löschen",
+  "Delete All Entries": "Alle Einträge löschen",
+  "Delete All Entries?": "Alle Einträge löschen?",
+  "Delete Entry": "Eintrag löschen",
+  "Delete a history entry": "Einen Verlaufseintrag löschen",
+  "Delete the whole history": "Den ganzen Verlauf löschen",
   "Desktop Entry": "Desktop-Eintrag",
   "Disable Command": "Befehl deaktivieren",
   "Disable the command": "Befehl deaktivieren",
+  "Earlier": "Früher",
   "Earlier searches, in an empty search": "Frühere Suchen, bei leerer Suche",
   "Eastern Time": "US-Ostküstenzeit",
   "Electronvolts": {
@@ -202,6 +216,7 @@
     "one": "Em",
     "other": "Em"
   },
+  "Entry deleted": "Eintrag gelöscht",
   "Euro": "Euro",
   "Expression": "Ausdruck",
   "Fahrenheit": {
@@ -279,6 +294,7 @@
     "other": "Hertz"
   },
   "Hexadecimal": "Hexadezimal",
+  "History cleared": "Verlauf geleert",
   "Hong Kong": "Hongkong",
   "Hong Kong Dollar": "Hongkong-Dollar",
   "Horsepower": {
@@ -313,6 +329,8 @@
   },
   "Jump between sections": "Zwischen Abschnitten springen",
   "Just now": "Gerade eben",
+  "Keep Calculating": "Weiterrechnen",
+  "Keep calculating with the answer": "Mit der Antwort weiterrechnen",
   "Kelvins": {
     "one": "Kelvin",
     "other": "Kelvin"
@@ -540,6 +558,7 @@
     "one": "Newton",
     "other": "Newton"
   },
+  "No Calculations Yet": "Noch keine Rechnungen",
   "No actions": "Keine Aktionen",
   "No alias": "Kein Alias",
   "No results": "Keine Treffer",
@@ -550,6 +569,7 @@
   "Omarchy's menu can't be read: %1": "Omarchys Menü kann nicht gelesen werden: %1",
   "Omarchy's menu isn't at %1": "Omarchys Menü fehlt unter %1",
   "Open Application": "Anwendung öffnen",
+  "Open Calculator History": "Rechnerverlauf öffnen",
   "Open Command": "Befehl öffnen",
   "Open Menu": "Menü öffnen",
   "Open New Window": "Neues Fenster öffnen",
@@ -567,6 +587,8 @@
     "one": "Pascal",
     "other": "Pascal"
   },
+  "Paste Answer": "Antwort einfügen",
+  "Paste the answer": "Die Antwort einfügen",
   "Pebibytes": {
     "one": "Pebibyte",
     "other": "Pebibyte"
@@ -618,6 +640,7 @@
     "other": "Quarts"
   },
   "Query": "Suchbegriff",
+  "Question": "Frage",
   "Quicklink": "Quicklink",
   "Radians": {
     "one": "Radiant",
@@ -643,11 +666,13 @@
   "Run the second action": "Zweite Aktion ausführen",
   "Run the third action": "Dritte Aktion ausführen",
   "Save Alias": "Alias speichern",
+  "Saved": "Gespeichert",
   "Scientific Notation": "Wissenschaftliche Notation",
   "Search %1…": "%1 durchsuchen…",
   "Search DuckDuckGo": "Mit DuckDuckGo suchen",
   "Search Google": "Mit Google suchen",
   "Search actions…": "Aktionen durchsuchen…",
+  "Search calculations…": "Rechnungen durchsuchen…",
   "Search for apps and commands…": "Apps und Befehle suchen…",
   "Seconds": {
     "one": "Sekunde",
@@ -728,10 +753,14 @@
   },
   "Thai Baht": "Thailändischer Baht",
   "The alias can't be saved": "Der Alias kann nicht gespeichert werden",
+  "The answer held no rates": "Die Antwort enthielt keine Kurse",
   "The browser could not be opened": "Der Browser konnte nicht geöffnet werden",
+  "The exchange rates could not be fetched: %1": "Die Wechselkurse konnten nicht abgerufen werden: %1",
+  "The exchange rates could not be kept: %1": "Die Wechselkurse konnten nicht gespeichert werden: %1",
   "The file manager could not be opened": "Der Dateimanager konnte nicht geöffnet werden",
   "The toast's actions": "Aktionen der Meldung",
   "This overview": "Diese Übersicht",
+  "This removes every calculation from Calculator History.": "Damit werden alle Rechnungen aus dem Rechnerverlauf entfernt.",
   "Title": "Titel",
   "Today": "Heute",
   "Tokyo": "Tokio",
@@ -754,6 +783,7 @@
     "other": "Umdrehungen"
   },
   "Type": "Art",
+  "Type a calculation in the root search, then copy or paste the answer.": "Gib eine Rechnung in die Suche ein und kopiere oder füge die Antwort ein.",
   "Type something first": "Erst etwas eingeben",
   "URL": "URL",
   "US Dollar": "US-Dollar",
@@ -811,6 +841,7 @@
     "one": "Tasse",
     "other": "Tassen"
   },
+  "curl could not be started": "curl konnte nicht gestartet werden",
   "days": {
     "one": "Tag",
     "other": "Tage"
@@ -859,6 +890,7 @@
     "one": "Arbeitswoche",
     "other": "Arbeitswochen"
   },
+  "wtype could not be started": "wtype konnte nicht gestartet werden",
   "years": {
     "one": "Jahr",
     "other": "Jahre"

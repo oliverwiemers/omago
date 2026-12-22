@@ -66,6 +66,9 @@ Building an Omarchy app follows the skill **omarchy-make-app** (`~/.claude/skill
 - In tests, take the last call with a helper that returns an empty value (`lastStarted()`), never `constLast()` on a list that may be empty; a test that expected a call should fail, not crash.
 - moc can't read raw string literals that contain a lone `"`. Write such strings as ordinary escaped literals.
 - Nerd Font glyphs (private use, U+E000–U+F8FF) get lost when source is written through some tools: write them as `\uXXXX` escapes in C++ (`QStringLiteral(u"\uf023")`) and check the bytes when a glyph shows as a letter.
+- Tables of texts in C++ (units, currencies, places) mark each literal with `QT_TR_NOOP("…")`, or `QT_TR_N_NOOP("…")` for a counted one whose catalog entry has `one` and `other`, and translate it where it is shown; the catalog test reads both macros.
+- `unix` is a predefined macro under `gnu++17`: never name a field or variable `unix`.
+- The calculator's grammar is English and stays so; only its display follows the language. `Result::copy` stays in the grammar's own words, so an answer can be calculated with again.
 - C++ outside a `QObject` translates through a `struct Text { Q_DECLARE_TR_FUNCTIONS(Name) };` and `Text::tr("…")` literals; the catalog test only sees literals, so never `tr(variable)`.
 - Right to left: a `Text` or `TextInput` that should start where the language starts sets `horizontalAlignment: Text.AlignLeft` explicitly (unset, it follows its own text's script). `LayoutMirroring.enabled: false` also unmirrors the item's own anchors, so put it on an inner item, as `KeyHint` does.
 - The result list keeps `cacheBuffer: 0`: delegates made ahead in the background are cancelled half made when a query shortens the list, and Qt warns.

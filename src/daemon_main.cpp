@@ -33,6 +33,7 @@
 #include "jsonstore.h"
 #include "launcher.h"
 #include "omarchymenu.h"
+#include "exchangerates.h"
 #include "paths.h"
 #include "platform.h"
 #include "stores.h"
@@ -181,10 +182,12 @@ int main(int argc, char *argv[]) {
     QObject::connect(&translator, &Translator::changed, &app, followLanguage);
     CommandStore commands(paths.config);
     FrecencyStore frecency(paths.data);
+    CalculatorStore calculator(paths.data);
+    ExchangeRates rates(platform, paths.cache);
     JsonStore state(paths.data, paths.database() + "/state.json", 1);
     const QString runtime = demo ? demoDirectory.path() + "/runtime"
                                  : QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
-    Backend backend({&apps, &menu, &commands, &frecency}, platform, &hyprland, runtime);
+    Backend backend({&apps, &menu, &commands, &frecency, &calculator, &rates}, platform, &hyprland, runtime);
     QObject::connect(&backend, &Backend::failed, &app,
                      [](const QString &message) { qWarning("omago: %s", qPrintable(message)); });
 

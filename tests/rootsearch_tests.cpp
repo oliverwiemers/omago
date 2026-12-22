@@ -288,6 +288,85 @@ private slots:
         index.load(candidates());
         QVERIFY(index.hits(QString(300, 'a'), "medium").isEmpty());
     }
+
+    void aCalculationComesBeforeTheResultsWhenNotFiltered() {
+        Calculator::Result four;
+        four.kind = "math";
+        four.input = "2+2";
+        four.result = "4";
+        four.copy = "4";
+        four.inputCaption = "Expression";
+        four.resultCaption = "Four";
+        RootSearch::Context c = context();
+        c.calculation = &four;
+        const auto sections = results("2+2", c);
+        QCOMPARE(sections.value(0).id, QString("calculator"));
+        QCOMPARE(sections.value(0).title, QString("Calculator"));
+        const RootSearch::Candidate row = sections.value(0).rows.value(0);
+        QCOMPARE(row.id, RootSearch::CalculatorId);
+        QCOMPARE(row.title, QString("4"));
+        QCOMPARE(row.subtitle, QString("2+2"));
+        QCOMPARE(row.questionCaption, QString("Expression"));
+        QCOMPARE(row.answerCaption, QString("Four"));
+        QCOMPARE(sections.constLast().id, QString("fallback-commands"));
+        c.filter = "commands";
+        QVERIFY(!sectionIds(results("2+2", c)).contains("calculator"));
+    }
+
+    void calculatorRowsCopyPasteAndGoOn() {
+        auto ids = [](const RootSearch::Candidate &candidate) {
+            QStringList out;
+            for (const RootSearch::Action &action : RootSearch::actionsFor(candidate))
+                out << action.id;
+            return out;
+        };
+        RootSearch::Candidate row;
+        row.kind = "calculator";
+        row.calcKind = "math";
+        QCOMPARE(ids(row), (QStringList{"copy-answer", "paste-answer", "copy-question-answer", "keep-calculating",
+                                        "open-history"}));
+        QCOMPARE(RootSearch::actionsFor(row).value(1).shortcut, QString("Ctrl ↵"));
+        // A date reads as words, which don't calculate again.
+        row.calcKind = "date";
+        QVERIFY(!ids(row).contains("keep-calculating"));
+        row.kind = "calculator-history";
+        row.calcKind = "conversion";
+        QCOMPARE(ids(row), (QStringList{"copy-answer", "paste-answer", "copy-question-answer", "keep-calculating",
+                                        "delete-entry", "delete-all-entries"}));
+        QVERIFY(RootSearch::confirmationFor(RootSearch::HistoryPrefix + "1", "delete-all-entries"));
+        QVERIFY(!RootSearch::confirmationFor(RootSearch::HistoryPrefix + "1", "delete-entry"));
+    }
+
+    void calculatorHistoryIsTodayThenEarlierAndSearchable() {
+        const QList<Calculator::HistoryEntry> history{{"2", "2+2", "4", "4", "math", Now - 60 * 1000},
+                                                      {"1", "10 km in mi", "6.2137 mi", "6.2137 mi", "conversion",
+                                                       Now - 3 * 86400 * 1000}};
+        const auto sections = RootSearch::historySections(history, QString(), Now);
+        QCOMPARE(sectionIds(sections), (QStringList{"history-today", "history-older"}));
+        QCOMPARE(sections[0].title, QString("Today"));
+        QCOMPARE(sections[1].title, QString("Earlier"));
+        const RootSearch::Candidate entry = sections[1].rows.value(0);
+        QCOMPARE(entry.id, RootSearch::HistoryPrefix + "1");
+        QCOMPARE(entry.title, QString("6.2137 mi"));
+        QCOMPARE(entry.subtitle, QString("10 km in mi"));
+        QCOMPARE(entry.typeLabel, QString("3 days ago"));
+        QCOMPARE(entry.historyId, QString("1"));
+        QHash<QString, QString> about;
+        for (const auto &line : RootSearch::aboutFor(entry, Now))
+            about.insert(line.first, line.second);
+        QCOMPARE(about["Question"], QString("10 km in mi"));
+        QCOMPARE(about["Answer"], QString("6.2137 mi"));
+        QCOMPARE(about["Saved"], QString("3 days ago"));
+        QCOMPARE(sectionIds(RootSearch::historySections(history, "km", Now)), QStringList{"history-older"});
+        QVERIFY(RootSearch::historySections(history, "nothing like it", Now).isEmpty());
+        QVERIFY(RootSearch::historySections({}, QString(), Now).isEmpty());
+    }
+
+    void calculatorHistoryIsACommand() {
+        const auto sections = results("calc hist");
+        QCOMPARE(sections.value(0).rows.value(0).id, QString("builtin:calculator-history"));
+        QCOMPARE(sections.value(0).rows.value(0).view, QString("calculator-history"));
+    }
 };
 
 QTEST_GUILESS_MAIN(RootSearchTests)

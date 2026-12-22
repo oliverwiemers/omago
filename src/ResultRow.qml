@@ -1,7 +1,8 @@
 import QtQuick
 
-// One line of the list: a section heading, or an icon, a title, a subtitle
-// and what it is. Text from outside (names, titles) is always plain text.
+// One line of the list: a section heading, an icon with a title, a subtitle
+// and what it is, or the calculator's card. Text from outside (names,
+// titles) is always plain text.
 Item {
     id: row
 
@@ -17,6 +18,9 @@ Item {
     required property string accessory
     required property bool checked
     required property bool disabled
+    required property string questionCaption
+    required property string answerCaption
+    required property string swatch
 
     property bool selected: false
     property real unit: 1
@@ -25,10 +29,11 @@ Item {
     signal clicked(int index)
 
     readonly property bool isSection: row.kind === "section"
+    readonly property bool isCalculator: row.kind === "calculator"
     function px(v) { return Math.round(v * row.unit) }
 
     width: ListView.view ? ListView.view.width : 0
-    height: row.isSection ? row.px(30) : row.px(42)
+    height: row.isSection ? row.px(30) : row.isCalculator ? row.px(118) : row.px(42)
 
     Text {
         visible: row.isSection
@@ -48,8 +53,129 @@ Item {
         font.weight: Font.DemiBold
     }
 
+    // The calculator: the question on one side, the answer on the other,
+    // each with what it is, and an arrow between them.
+    Loader {
+        active: row.isCalculator
+        anchors.fill: parent
+        sourceComponent: Rectangle {
+            objectName: "calculatorCard"
+            radius: theme.radius
+            color: row.selected ? Qt.alpha(theme.foreground, 0.08) : Qt.alpha(theme.foreground, 0.04)
+            border.width: 1
+            border.color: Qt.alpha(theme.foreground, row.selected ? 0 : 0.08)
+
+            component Side: Item {
+                id: side
+                property string text
+                property string caption
+                property string swatch
+                property bool answer: false
+
+                width: parent.width / 2 - row.px(20)
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+
+                Column {
+                    anchors.centerIn: parent
+                    anchors.verticalCenterOffset: side.caption.length > 0 ? 0 : -row.px(2)
+                    width: side.width - row.px(24)
+                    spacing: row.px(8)
+
+                    Row {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        spacing: row.px(8)
+                        Rectangle {
+                            objectName: side.answer ? "swatch" : "questionSwatch"
+                            visible: side.swatch.length > 0
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: row.px(18)
+                            height: row.px(18)
+                            radius: width / 2
+                            color: side.swatch || "transparent"
+                            border.width: 1
+                            border.color: Qt.alpha(theme.foreground, 0.25)
+                        }
+                        Text {
+                            objectName: side.answer ? "answer" : "question"
+                            width: Math.min(implicitWidth, side.width - row.px(24) - (side.swatch.length > 0 ? row.px(26) : 0))
+                            textFormat: Text.PlainText
+                            horizontalAlignment: Text.AlignHCenter
+                            text: side.text
+                            color: side.answer && row.selected ? theme.accent : theme.foreground
+                            font.pixelSize: row.px(21)
+                            font.weight: side.answer ? Font.DemiBold : Font.Normal
+                            fontSizeMode: Text.HorizontalFit
+                            minimumPixelSize: row.px(12)
+                            elide: Text.ElideRight
+                        }
+                    }
+
+                    Rectangle {
+                        visible: side.caption.length > 0
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        width: Math.min(captionText.implicitWidth + row.px(16), parent.width)
+                        height: captionText.implicitHeight + row.px(6)
+                        radius: height / 2
+                        color: Qt.alpha(theme.foreground, 0.08)
+                        Text {
+                            id: captionText
+                            anchors.centerIn: parent
+                            width: Math.min(implicitWidth, parent.width - row.px(16))
+                            textFormat: Text.PlainText
+                            horizontalAlignment: Text.AlignHCenter
+                            text: side.caption
+                            color: theme.foreground
+                            opacity: 0.7
+                            font.pixelSize: row.px(11)
+                            elide: Text.ElideRight
+                        }
+                    }
+                }
+            }
+
+            Side {
+                anchors.left: parent.left
+                text: row.subtitle
+                caption: row.questionCaption
+            }
+            Side {
+                anchors.right: parent.right
+                text: row.title
+                caption: row.answerCaption
+                swatch: row.swatch
+                answer: true
+            }
+
+            Rectangle {
+                anchors.centerIn: parent
+                width: row.px(28)
+                height: row.px(28)
+                radius: width / 2
+                color: Qt.alpha(theme.foreground, 0.08)
+                Text {
+                    anchors.centerIn: parent
+                    textFormat: Text.PlainText
+                    // From the question to the answer, whichever way the
+                    // language reads.
+                    text: Qt.application.layoutDirection === Qt.RightToLeft ? "←" : "→"
+                    color: theme.foreground
+                    opacity: 0.7
+                    font.pixelSize: row.px(13)
+                }
+            }
+
+            MouseArea {
+                anchors.fill: parent
+                hoverEnabled: true
+                onPositionChanged: row.hovered(row.index)
+                onClicked: row.clicked(row.index)
+            }
+        }
+    }
+
     Rectangle {
-        visible: !row.isSection
+        visible: !row.isSection && !row.isCalculator
         anchors.fill: parent
         radius: theme.radius
         color: row.selected ? Qt.alpha(theme.foreground, 0.08) : "transparent"

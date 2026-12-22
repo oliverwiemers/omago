@@ -8,6 +8,7 @@
 #include <optional>
 
 #include "apps.h"
+#include "calculator.h"
 #include "flea.h"
 #include "omarchymenu.h"
 #include "ranker.h"
@@ -33,7 +34,8 @@ struct Argument {
 enum class When { Always, Searching, Empty };
 
 struct Candidate : Ranker::Candidate {
-    QString kind;      // app, app-action, omarchy-action, omarchy-menu, omarchy-link, builtin, fallback
+    QString kind;      // app, app-action, omarchy-action, omarchy-menu, omarchy-link, builtin, fallback,
+                       // calculator, calculator-history
     QString typeLabel; // shown on the right: Application, Command, Menu
     QString icon;      // an icon theme name or a path
     QString glyph;     // characters from a Nerd Font, for rows without an icon
@@ -54,6 +56,14 @@ struct Candidate : Ranker::Candidate {
     QList<Argument> arguments;
     When when = When::Always;
     std::optional<int> favoriteOrder = {};
+    QString view = {}; // a view a builtin opens (calculator-history)
+    // The calculator's: the answer is the title, the question the subtitle.
+    QString calcKind = {};
+    QString questionCaption = {};
+    QString answerCaption = {};
+    QString copy = {};      // the answer as copied
+    QString swatch = {};    // a colour answer's, "#ff8800"
+    QString historyId = {}; // a Calculator History entry's
 };
 
 // What the user set for one command in commands.json.
@@ -71,6 +81,8 @@ struct Context {
     QString filter = QStringLiteral("all"); // all, applications or commands
     // Flea's hits for the query, by candidate id (the root search only).
     const QHash<QString, Flea::Hit> *fleaHits = nullptr;
+    // What the query calculates to, shown above the results.
+    const Calculator::Result *calculation = nullptr;
 };
 
 struct Section {
@@ -90,6 +102,15 @@ QList<Candidate> menuCandidates(const OmarchyMenu::Tree &tree, const OmarchyMenu
 QList<Candidate> builtins();
 // "Search Google" and "Search DuckDuckGo" for what was typed.
 QList<Candidate> fallbacks(const QString &query);
+
+// The calculator's row for what was typed, and a saved calculation's.
+extern const QString CalculatorId;
+extern const QString HistoryPrefix;
+Candidate calculatorCandidate(const Calculator::Result &result);
+Candidate historyCandidate(const Calculator::HistoryEntry &entry, qint64 nowMs);
+// Calculator History, newest first and filtered by the query: Today, then
+// Earlier.
+QList<Section> historySections(const QList<Calculator::HistoryEntry> &history, const QString &query, qint64 nowMs);
 
 Candidate decorate(const Candidate &candidate, const Context &context);
 bool isEnabled(const Candidate &candidate, const Context &context);
@@ -130,7 +151,8 @@ struct Confirmation {
     bool destructive = true;
 };
 
-// Shut down, restart and log out ask first.
+// Shut down, restart and log out ask first, and so does emptying
+// Calculator History.
 std::optional<Confirmation> confirmationFor(const QString &id, const QString &action);
 
 // The About panel's lines: what a row is and where it comes from.
