@@ -40,6 +40,7 @@ struct Argument {
     QString type = QStringLiteral("text"); // text, password or dropdown
     QList<Option> options = {};            // a dropdown's
     bool percentEncoded = false;
+    QString defaultValue = {}; // used when the pill is left empty
 };
 
 // When a row is in the root list: always, only while searching (deep
