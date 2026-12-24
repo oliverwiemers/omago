@@ -17,7 +17,7 @@ It is a **native port of omacast**. omacast rebuilds Raycast's behaviour as a QM
 3. **Private by design.** No user text in argv, private files (`0700` / `0600`), no telemetry, the network only for what the user asked for, password managers' copies never recorded.
 4. **Plain files.** What the user writes (config, aliases, favourites, quicklinks, snippets, scripts) is plain files under `~/.config/omago`, so dotfiles can version it. What Omago learns or records lives under `~/.local/share/omago` and never in `~/.config`.
 5. **Ported behaviour is pinned by tests.** omacast's golden tables (ranker, window geometry, calculator, clipboard categories, Omarchy menu fixtures) become Qt Test data before the code is ported.
-6. **Say what's wrong.** A missing tool (`wtype`, `hyprpicker`, `plocate`…) or a failed action is reported in a toast with Copy Error Message, never worked around silently.
+6. **Say what's wrong.** A missing tool (`wtype`, `hyprpicker`, `pdftoppm`…) or a failed action is reported in a toast with Copy Error Message, never worked around silently.
 7. **Clean room.** Nothing from Raycast's binaries or servers. Copyleft launchers are ideas only.
 
 ## 3. Architecture
@@ -218,11 +218,11 @@ Global shortcuts are plain Hyprland bindings that run the client, for example `o
 | Feature | From | Priority | Phase |
 |---|---|---|---|
 | Recent files from `recently-used.xbel` plus what Omago opened | V, R, A, B2 | must | 7 |
-| File search across home: a per-user `plocate` index refreshed by a user timer, `fd` for live search in a folder, inotify on the hot folders | TC, V, R, W, B1 | must | 7 |
-| Actions: open, open with, show in folder, copy path, copy file, share with LocalSend (`omarchy share`) | A, W, B5 | must | 7 |
-| Preview pane (Space): images, text, PDFs through `pdftoppm` or the thumbnail cache | TC, V, R, A, B3 | should | 7 |
-| Kind filters (`/pdf`, `/img`, `/dir`) | S, TC, V, B4 | should | 7 |
-| Open projects (git repositories under configured roots) in the editor, a terminal or the file manager | Al, F2 | should | 7 |
+| File search across home: Omago's own index in `~/.cache/omago`, walked in the background and refreshed on show when stale, watches on the hot folders, a typed path listing its folder (not `plocate`, whose query goes on its command line) | TC, V, R, W, B1 | must | 7 |
+| Actions: open, open with, show in folder, open in the editor or a terminal, copy path, name or file, share with LocalSend (Omarchy's share menu), move to the trash with Undo | A, W, B5 | must | 7 |
+| Preview pane beside the list: images, text, PDFs through `pdftoppm`, videos through `ffmpeg`, or the shared thumbnail cache | TC, V, R, A, B3 | should | 7 |
+| Kind filters on Ctrl+P (folders, documents, pictures, audio and video, PDFs, code) | S, TC, V, B4 | should | 7 |
+| Open projects (the git repositories in the index) in the editor, a terminal or the file manager | Al, F2 | should | 7 |
 | Content search with `rg` inside a folder | R, A, B6 | later | — |
 
 ### 5.9 Selection, text and the system

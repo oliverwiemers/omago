@@ -8,6 +8,7 @@
 #include <QJsonObject>
 #include <QRegularExpression>
 #include <QSet>
+#include <QUrl>
 #include <algorithm>
 
 namespace {
@@ -172,6 +173,7 @@ std::optional<Apps::Entry> Apps::parse(const QByteArray &contents, const QString
     entry.exec = unescaped(main.value("Exec"));
     entry.terminal = truthy(main.value("Terminal"));
     entry.startupClass = unescaped(main.value("StartupWMClass"));
+    entry.mimeTypes = listValue(main.value("MimeType"));
 
     // English finds a translated app too, and so does the program's own
     // name: "code" for Visual Studio Code.
@@ -273,11 +275,25 @@ QStringList Apps::execArguments(const QString &exec) {
     return out;
 }
 
-QStringList Apps::command(const QString &exec, const Entry &entry) {
+QStringList Apps::command(const QString &exec, const Entry &entry, const QStringList &files) {
+    QStringList urls;
+    for (const QString &file : files)
+        urls << QUrl::fromLocalFile(file).toString(QUrl::FullyEncoded);
     QStringList out;
     for (const QString &argument : execArguments(exec)) {
-        if (argument.size() == 2 && argument[0] == '%' && fieldCodes.contains(argument[1]))
+        if (argument.size() == 2 && argument[0] == '%' && fieldCodes.contains(argument[1])) {
+            // A list code takes every file, a single one the first.
+            const QChar code = argument[1];
+            if (code == 'F')
+                out += files;
+            else if (code == 'U')
+                out += urls;
+            else if (code == 'f' && !files.isEmpty())
+                out << files.first();
+            else if (code == 'u' && !urls.isEmpty())
+                out << urls.first();
             continue;
+        }
         if (argument == "%i") {
             if (!entry.icon.isEmpty())
                 out << "--icon" << entry.icon;
@@ -298,11 +314,23 @@ QStringList Apps::command(const QString &exec, const Entry &entry) {
                 filled += entry.path;
             else if (code == 'i')
                 filled += entry.icon;
-            // Any other code stands for files or URLs, which a launch has none of.
+            else if ((code == 'f' || code == 'F') && !files.isEmpty())
+                filled += files.first();
+            else if ((code == 'u' || code == 'U') && !urls.isEmpty())
+                filled += urls.first();
+            // Any other code stands for what a launch has none of.
         }
         out << filled;
     }
     return out;
+}
+
+bool Apps::takesFiles(const Entry &entry) {
+    for (const QString &argument : execArguments(entry.exec))
+        for (const char *code : {"%f", "%F", "%u", "%U"})
+            if (argument.contains(QLatin1String(code)))
+                return true;
+    return false;
 }
 
 QStringList Apps::launch(const Entry &entry) {
@@ -314,6 +342,57 @@ QStringList Apps::launch(const Entry &entry) {
     // so the app doesn't belong to Omago's service; the suffix stays, or ids
     // like org.telegram.desktop don't resolve.
     return {"uwsm-app", "--", "gtk-launch", "--", entry.id + ".desktop"};
+}
+
+QStringList Apps::launchWith(const Entry &entry, const QString &path) {
+    if (entry.terminal)
+        return QStringList{"omarchy-launch-tui"} + command(entry.exec, entry, {path});
+    // gtk-launch hands the file to the entry's Exec line itself.
+    return {"uwsm-app", "--", "gtk-launch", "--", entry.id + ".desktop", path};
+}
+
+QStringList Apps::mimeappsFiles() {
+    auto absolute = [](const char *name, const QString &fallback) {
+        const QString value = qEnvironmentVariable(name);
+        return value.startsWith('/') ? value : fallback;
+    };
+    const QString configHome = absolute("XDG_CONFIG_HOME", QDir::homePath() + "/.config");
+    const QString dataHome = absolute("XDG_DATA_HOME", QDir::homePath() + "/.local/share");
+    QStringList configDirs = qEnvironmentVariable("XDG_CONFIG_DIRS").split(':', Qt::SkipEmptyParts);
+    if (configDirs.isEmpty())
+        configDirs = {"/etc/xdg"};
+    QStringList dataDirs = qEnvironmentVariable("XDG_DATA_DIRS").split(':', Qt::SkipEmptyParts);
+    if (dataDirs.isEmpty())
+        dataDirs = {"/usr/local/share", "/usr/share"};
+    // Hyprland's desktop name first, as the spec reads $desktop-mimeapps.list.
+    QStringList out;
+    for (const QString &desktop : currentDesktops())
+        out << configHome + "/" + desktop.toLower() + "-mimeapps.list";
+    out << configHome + "/mimeapps.list";
+    for (const QString &dir : configDirs)
+        if (dir.startsWith('/'))
+            out << dir + "/mimeapps.list";
+    out << dataHome + "/applications/mimeapps.list";
+    for (const QString &dir : dataDirs)
+        if (dir.startsWith('/'))
+            out << dir + "/applications/mimeapps.list";
+    return out;
+}
+
+QString Apps::defaultFor(const QString &mimeType, const QStringList &files) {
+    for (const QString &path : files) {
+        QFile file(path);
+        if (!file.open(QIODevice::ReadOnly))
+            continue;
+        const QString value = groups(file.readAll()).value("Default Applications").value(mimeType);
+        for (QString id : listValue(value)) {
+            if (id.endsWith(".desktop"))
+                id.chop(8);
+            if (!id.isEmpty())
+                return id;
+        }
+    }
+    return QString();
 }
 
 QStringList Apps::launch(const Entry &entry, const Action &action) {

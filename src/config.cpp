@@ -202,6 +202,17 @@ Config Config::parse(const QByteArray &toml, QStringList *problems, bool *readab
         clipboard.strings("ignore_applications", &config.clipboardIgnore);
         clipboard.done();
     }
+    if (const toml::table *table = top.table("files")) {
+        Section files(*table, "files", problems);
+        files.boolean("index", &config.filesIndex);
+        files.boolean("hidden", &config.filesHidden);
+        files.strings("ignore", &config.filesIgnore);
+        files.boolean("root_search", &config.filesInRoot);
+        // The Tuna-style Omago's searched folders; the index has all of home.
+        if (const toml::node *node = files.skip("folders"))
+            *problems << QStringLiteral("line %1: files.folders belongs to the earlier Omago and is ignored").arg(lineOf(*node));
+        files.done();
+    }
     if (const toml::table *table = top.table("windows")) {
         Section windows(*table, "windows", problems);
         windows.whole("screen_gap", &config.screenGap, 0, 500);
@@ -232,7 +243,7 @@ Config Config::parse(const QByteArray &toml, QStringList *problems, bool *readab
             config.links << read;
     }
     // The Tuna-style Omago's sections, said once each rather than key by key.
-    for (const char *earlier : {"settings", "sources", "files", "scripts", "items", "combo"}) {
+    for (const char *earlier : {"settings", "sources", "scripts", "items", "combo"}) {
         if (const toml::node *node = top.skip(earlier))
             *problems << QStringLiteral("line %1: %2 belongs to the earlier Omago and is ignored")
                              .arg(lineOf(*node))

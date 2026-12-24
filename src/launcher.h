@@ -123,6 +123,8 @@ class Launcher : public QObject {
     // Clipboard History's types; Emoji & Symbols' categories.
     Q_PROPERTY(QString filter READ filter NOTIFY filterChanged)
     Q_PROPERTY(QString filterTitle READ filterTitle NOTIFY filterChanged)
+    // Search Files' index: off, indexing or ready, for its empty list.
+    Q_PROPERTY(QString filesStatus READ filesStatus NOTIFY listChanged)
     // A panel over the list: actions, about, toast (the toast's actions) or none.
     Q_PROPERTY(QString panel READ panel NOTIFY panelChanged)
     Q_PROPERTY(QString panelTitle READ panelTitle NOTIFY panelChanged)
@@ -197,6 +199,7 @@ public:
     QString filter() const { return depth() == 0 ? m_filter : current().filter; }
     QVariantMap detail() const;
     QString filterTitle() const;
+    QString filesStatus() const;
     QString panel() const { return m_panel; }
     QString panelTitle() const;
     QVariantList panelItems() const;
@@ -325,6 +328,8 @@ signals:
     void viewChanged();
     void filterChanged();
     void detailChanged();
+    // The list was made again (for what is shown when it is empty).
+    void listChanged();
     void panelChanged();
     void toastChanged();
     void alertChanged();

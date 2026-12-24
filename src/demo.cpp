@@ -10,6 +10,7 @@
 #include <QImage>
 #include <QLinearGradient>
 #include <QPainter>
+#include <QPdfWriter>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -64,16 +65,18 @@ const App apps[] = {
      "[Desktop Action new-window]\nName=New Window\nName[de]=Neues Fenster\nName[da]=Nyt vindue\nExec=chromium\n\n"
      "[Desktop Action new-private-window]\nName=New Incognito Window\nName[de]=Neues Inkognito-Fenster\n"
      "Name[da]=Nyt inkognitovindue\nExec=chromium --incognito\n"},
-    {"folio", "Folio", "File Manager", "Dateimanager", "Filhåndtering", "folio", "folio %U", ""},
+    {"folio", "Folio", "File Manager", "Dateimanager", "Filhåndtering", "folio", "folio %U", "MimeType=inode/directory;\n"},
     {"foot", "Foot", "Terminal", "Terminal", "Terminal", "foot", "foot", ""},
-    {"omawrite", "Omawrite", "Writing", "Schreiben", "Skrivning", "omawrite", "omawrite %F", ""},
+    {"omawrite", "Omawrite", "Writing", "Schreiben", "Skrivning", "omawrite", "omawrite %F",
+     "MimeType=text/plain;text/markdown;\n"},
     {"omacalc", "Omacalc", "Calculator", "Rechner", "Lommeregner", "omacalc", "omacalc", ""},
     {"omacut", "Omacut", "Video Trimmer", "Videoschnitt", "Videoklipper", "omacut", "omacut %F", ""},
     {"omasnap", "Omasnap", "Screenshots", "Bildschirmfotos", "Skærmbilleder", "omasnap", "omasnap", ""},
     {"hype", "Hype", "Presentations", "Präsentationen", "Præsentationer", "hype", "hype open %F", ""},
-    {"signed", "Signed", "PDF Signing", "PDF signieren", "PDF-signering", "signed", "signed %F", ""},
+    {"signed", "Signed", "PDF Signing", "PDF signieren", "PDF-signering", "signed", "signed %F", "MimeType=application/pdf;\n"},
     {"monologue", "Monologue", "Webcam Recorder", "Webcam-Rekorder", "Webcam-optager", "monologue", "monologue", ""},
-    {"mpv", "mpv", "Media Player", "Medienwiedergabe", "Medieafspiller", "mpv", "mpv --player-operation-mode=pseudo-gui -- %U", ""},
+    {"mpv", "mpv", "Media Player", "Medienwiedergabe", "Medieafspiller", "mpv", "mpv --player-operation-mode=pseudo-gui -- %U",
+     "MimeType=video/mp4;audio/flac;audio/mpeg;\n"},
     {"btop", "btop", "System Monitor", "Systemmonitor", "Systemovervågning", "btop", "btop", "Terminal=true\n"},
 };
 
@@ -331,6 +334,129 @@ QString origin(const QString &url) {
     return parsed.scheme() + "://" + parsed.host();
 }
 
+// A made-up file, last changed `daysAgo` days ago.
+void writeAged(const QString &path, const QByteArray &data, double daysAgo) {
+    QDir().mkpath(QFileInfo(path).absolutePath());
+    QFile file(path);
+    if (!file.open(QIODevice::WriteOnly))
+        return;
+    file.write(data);
+    // Written out first, or closing would make it new again.
+    file.flush();
+    file.setFileTime(QDateTime::currentDateTimeUtc().addSecs(qint64(-daysAgo * 86400)), QFileDevice::FileModificationTime);
+}
+
+// A one-page PDF with a title and a few lines, as pdftoppm can draw it.
+QByteArray demoPdf(const QString &title, const QStringList &lines) {
+    QByteArray data;
+    QBuffer buffer(&data);
+    buffer.open(QIODevice::WriteOnly);
+    {
+        QPdfWriter pdf(&buffer);
+        pdf.setPageSize(QPageSize(QPageSize::A4));
+        pdf.setResolution(72);
+        pdf.setTitle(title);
+        QPainter painter(&pdf);
+        painter.setPen(QColor("#1f2328"));
+        QFont heading = painter.font();
+        heading.setPixelSize(28);
+        heading.setBold(true);
+        painter.setFont(heading);
+        painter.drawText(QPointF(48, 80), title);
+        painter.fillRect(QRectF(48, 100, 420, 4), QColor("#5b8def"));
+        QFont body = heading;
+        body.setPixelSize(14);
+        body.setBold(false);
+        painter.setFont(body);
+        for (int i = 0; i < lines.size(); ++i)
+            painter.drawText(QPointF(48, 150 + i * 26), lines[i]);
+        for (int i = 0; i < 5; ++i)
+            painter.fillRect(QRectF(48, 320 + i * 40, 120 + i * 60, 24), QColor::fromHsv(210 + i * 12, 120, 230));
+    }
+    return data;
+}
+
+// A made-up picture: a gradient between two colours, with a hill.
+QByteArray demoPicture(const QColor &from, const QColor &to, const char *format) {
+    QImage image(960, 640, QImage::Format_RGB32);
+    QPainter painter(&image);
+    QLinearGradient sky(0, 0, 0, image.height());
+    sky.setColorAt(0, from);
+    sky.setColorAt(1, to);
+    painter.fillRect(image.rect(), sky);
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(to.darker(160));
+    painter.drawEllipse(QPointF(300, 760), 520, 300);
+    painter.setBrush(from.lighter(130));
+    painter.drawEllipse(QPointF(760, 150), 60, 60);
+    painter.end();
+    QByteArray data;
+    QBuffer buffer(&data);
+    buffer.open(QIODevice::WriteOnly);
+    image.save(&buffer, format);
+    return data;
+}
+
+// A made-up home folder for Search Files: documents, pictures, downloads
+// and two git projects, and what GTK apps opened lately.
+QString writeHome(const QString &home) {
+    const struct {
+        const char *path;
+        const char *text;
+        double daysAgo;
+    } texts[] = {
+        {"Documents/notes.md", "# Notes\n\n- Call the bakery about Friday\n- Renew the passport\n- Try the new Omarchy theme\n", 1},
+        {"Documents/Recipes/sourdough.md", "# Sourdough\n\n500 g flour, 350 g water, 100 g starter, 10 g salt.\n", 12},
+        {"Documents/budget-2026.csv", "Month,Rent,Food,Travel\nJanuary,950,320,80\nFebruary,950,290,140\n", 6},
+        {"Downloads/setup-guide.txt", "Setup guide\n\n1. Unpack the archive.\n2. Run the installer.\n", 0.2},
+        {"Music/Demo Band - First Light.flac", "", 40},
+        {"Work/omago/README.md", "# Omago\n\nA launcher and command palette for Omarchy.\n", 0.05},
+        {"Work/omago/CMakeLists.txt", "cmake_minimum_required(VERSION 3.21)\nproject(omago)\n", 3},
+        {"Work/omago/src/launcher.cpp", "#include \"launcher.h\"\n\n// The window's state and keys.\n", 0.1},
+        {"Work/omago/.git/HEAD", "ref: refs/heads/main\n", 0.05},
+        {"Work/website/index.html", "<!doctype html>\n<title>Ada Example</title>\n<h1>Hello</h1>\n", 9},
+        {"Work/website/.git/HEAD", "ref: refs/heads/main\n", 9},
+        {"Work/website/node_modules/left-pad/index.js", "module.exports = () => {};\n", 30},
+    };
+    for (const auto &text : texts)
+        writeAged(home + "/" + text.path, QByteArray(text.text), text.daysAgo);
+    writeAged(home + "/Documents/Reports/quarterly-report.pdf",
+              demoPdf("Quarterly Report", {"Q4 2026, made up for the demo", "Revenue up 12 %", "Three new customers"}), 0.1);
+    writeAged(home + "/Documents/Taxes/receipt-2026-03.pdf", demoPdf("Receipt", {"Sample Store", "Total 42.00"}), 60);
+    writeAged(home + "/Downloads/invoice-1042.pdf", demoPdf("Invoice 1042", {"Made-up Company", "Due in 14 days"}), 0.5);
+    writeAged(home + "/Pictures/Holiday/beach.jpg", demoPicture(QColor("#7ec8e3"), QColor("#f2d16b"), "JPG"), 3);
+    writeAged(home + "/Pictures/Holiday/mountains.jpg", demoPicture(QColor("#9bb7d4"), QColor("#4f6d5a"), "JPG"), 3);
+    writeAged(home + "/Downloads/wallpaper.png", demoPicture(QColor("#1a1b26"), QColor("#7aa2f7"), "PNG"), 2);
+
+    // Opened lately, newest first: the report, the notes, a picture.
+    const QDateTime now = QDateTime::currentDateTimeUtc();
+    const struct {
+        const char *path;
+        const char *mime;
+        qint64 secondsAgo;
+    } recent[] = {
+        {"Documents/Reports/quarterly-report.pdf", "application/pdf", 2 * 3600},
+        {"Documents/notes.md", "text/markdown", 26 * 3600},
+        {"Pictures/Holiday/beach.jpg", "image/jpeg", 3 * 86400},
+        {"Documents/budget-2026.csv", "text/csv", 6 * 86400},
+    };
+    QByteArray xbel = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+                      "<xbel version=\"1.0\" xmlns:bookmark=\"http://www.freedesktop.org/standards/desktop-bookmarks\" "
+                      "xmlns:mime=\"http://www.freedesktop.org/standards/shared-mime-info\">\n";
+    for (const auto &entry : recent) {
+        const QByteArray when = now.addSecs(-entry.secondsAgo).toString(Qt::ISODateWithMs).toUtf8();
+        xbel += "  <bookmark href=\"" + QUrl::fromLocalFile(home + "/" + entry.path).toEncoded() + "\" added=\"" + when
+                + "\" modified=\"" + when + "\" visited=\"" + when + "\">\n"
+                + "    <info><metadata owner=\"http://freedesktop.org\"><mime:mime-type type=\"" + entry.mime
+                + "\"/></metadata></info>\n  </bookmark>\n";
+    }
+    xbel += "</xbel>\n";
+    const QString recentFile = home + "/.local/share/recently-used.xbel";
+    writeAged(recentFile, xbel, 0);
+    return recentFile;
+}
+
 } // namespace
 
 QByteArray Demo::siteIcon(const QColor &color, int size) {
@@ -546,6 +672,9 @@ Demo::Files Demo::populate(const QString &root, const Paths &paths) {
                   {"Hyprland Wiki", "https://wiki.hypr.land/", {}, siteIcon(QColor("#29a4bd"))},
                   {"Qt 6 Documentation", "https://doc.qt.io/qt-6/", {"Reading"}, siteIcon(QColor("#41cd52"))},
                   {"The Rust Book", "https://doc.rust-lang.org/book/", {"Reading"}}});
+    files.recentFile = writeHome(files.home);
+    files.mimeapps = root + "/mimeapps.list";
+    write(files.mimeapps, "[Default Applications]\napplication/pdf=signed.desktop\ntext/markdown=omawrite.desktop\n");
 
     // Omarchy's state: a block of workspaces for each monitor, and the
     // theme in use.

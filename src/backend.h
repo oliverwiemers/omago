@@ -11,6 +11,7 @@
 
 #include "clipboardhistory.h"
 #include "config.h"
+#include "files.h"
 #include "pick.h"
 #include "placeholders.h"
 #include "rootsearch.h"
@@ -25,6 +26,7 @@ class ClipboardStore;
 class CommandStore;
 class EmojiStore;
 class ExchangeRates;
+class FileIndex;
 class FrecencyStore;
 class Hyprland;
 class MenuSource;
@@ -33,6 +35,7 @@ class QuicklinkStore;
 class ScriptSource;
 class SnippetSource;
 class ThemeSource;
+class Thumbnailer;
 class WindowManager;
 
 // A list the launcher shows: the root search, an Omarchy submenu, or a field
@@ -40,9 +43,10 @@ class WindowManager;
 struct View {
     // root, menu, input, calculator-history, windows, themes, clipboard,
     // emoji, script-output (a script's output as it comes), script-filter,
-    // pick (`omago pick`'s lines), snippets, bookmarks or snippet-form (a
+    // pick (`omago pick`'s lines), snippets, bookmarks, snippet-form (a
     // snippet written in the window: its name in the search field, its
-    // keyword and text in `fields`)
+    // keyword and text in `fields`), files (Search Files) or open-with
+    // (the apps for the file `commandId`)
     QString kind = QStringLiteral("root");
     QString title;
     QString menuId;
@@ -117,6 +121,8 @@ public:
         SnippetSource *snippets = nullptr;
         QuicklinkStore *quicklinks = nullptr;
         BookmarkSource *bookmarks = nullptr;
+        FileIndex *files = nullptr;
+        Thumbnailer *thumbnails = nullptr;
     };
 
     Backend(const Sources &sources, Platform *platform, Hyprland *hyprland, const QString &runtimeDirectory,
@@ -215,6 +221,18 @@ public:
     bool filterRunning() const { return m_filter.running; }
     static constexpr int FilterDebounceMs = 120;
 
+    // Asks the file index for what `view` and `query` list, before
+    // `sections`: up to five files in the root search, Search Files' hits.
+    // The hits come in the background, and `changed` follows.
+    void searchFiles(const View &view, const QString &query, const QString &filter);
+    // Search Files' state, for its empty list: off, indexing or ready.
+    QString filesStatus() const;
+    static constexpr int RootFiles = 5;
+    static constexpr int ViewFiles = 60;
+    static constexpr int RecentFiles = 40;
+    // A word this long at least searches the files from the root.
+    static constexpr int RootFilesFrom = 3;
+
     // `omago pick`'s lines, listed in its view while it is open.
     void setPick(const Pick::Request &request);
     void clearPick();
@@ -222,6 +240,11 @@ public:
 
     // Where `>` finds programs to complete ($PATH, unless a test says).
     void setProgramPath(const QString &path);
+    // The mimeapps.list files Open With reads the default app from, ':'
+    // between them (the XDG folders', unless a test says).
+    void setMimeapps(const QString &files) { m_mimeapps = files; }
+    // Open With's rows: open-with:<desktop id>.
+    static const QString OpenWithPrefix;
 
     // Where the redirect pages for web searches are written.
     QString runtimeDirectory() const { return m_runtime; }
@@ -382,6 +405,29 @@ private:
     Outcome pickAction(const RootSearch::Candidate &c, const QString &action);
     QString m_programPath;
     mutable std::optional<QList<Shell::Executable>> m_executables;
+    // Files: the search asked for last and its hits, the file Open With is
+    // for, and the files with an alias or a favourite place, which are
+    // listed in the root search as commands are.
+    struct FileAsk {
+        QString query;
+        QString filter;
+        int limit = 0;
+    };
+    std::optional<FileAsk> m_fileAsk;
+    QList<Files::Hit> m_fileHits;
+    QString m_openWith;
+    QString m_mimeapps;
+    QStringList m_keptFiles;
+    QStringList keptFiles() const;
+    QHash<QString, double> fileBoosts() const;
+    QString fileHome() const;
+    QList<RootSearch::Section> fileSections(const QString &query, const QString &filter, const RootSearch::Context &ctx) const;
+    QList<RootSearch::Candidate> recentFiles(const QString &filter) const;
+    QList<RootSearch::Section> openWithSections(const QString &query) const;
+    std::optional<RootSearch::Candidate> fileCandidate(const QString &id) const;
+    std::optional<RootSearch::Candidate> openWithCandidate(const QString &id) const;
+    Outcome fileAction(const RootSearch::Candidate &c, const QString &action, const QString &query);
+    Outcome openWithAction(const RootSearch::Candidate &c, const QString &action);
     std::optional<RootSearch::Candidate> itemCandidate(const QString &id) const;
     QList<RootSearch::Action> itemActions(const RootSearch::Candidate &c) const;
     Outcome itemAction(const RootSearch::Candidate &c, const QString &action);

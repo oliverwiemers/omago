@@ -4,6 +4,7 @@
 
 #include <QCoreApplication>
 #include <QDateTime>
+#include <QFileInfo>
 #include <QJsonObject>
 #include <QRegularExpression>
 #include <QSet>
@@ -13,6 +14,7 @@
 
 #include "windowmanagement.h"
 #include "clipboardhistory.h"
+#include "files.h"
 
 namespace {
 
@@ -295,6 +297,9 @@ QList<RootSearch::Candidate> RootSearch::builtins() {
             QStringLiteral(u"\uf02e"), {"bookmarks", "bookmark", "browser", "favorites", "links", "web"})
         .view = "bookmarks";
 
+    command("search-files", Text::tr("Search Files"), "Search Files", Text::tr("Files"), QStringLiteral(u"\uf002"),
+            {"files", "file", "find", "folders", "documents", "recent", "open", "locate"})
+        .view = "files";
     command("search-snippets", Text::tr("Search Snippets"), "Search Snippets", Text::tr("Snippets"), QStringLiteral(u"\uf036"),
             {"snippets", "snippet", "text", "templates", "paste"})
         .view = "snippets";
@@ -711,8 +716,42 @@ QList<RootSearch::Action> RootSearch::actionsFor(const Candidate &candidate) {
                        QStringLiteral(u"\uf1fc"));
         return list;
     }
+    if (kind == "open-with") {
+        list << action("open", Text::tr("Open with %1").arg(candidate.title), "↵", "primary", QStringLiteral(u"\uf08e"));
+        return list;
+    }
+    const bool file = kind == "file" || kind == "folder" || kind == "project";
+    if (file) {
+        // Raycast's File Search: open, then show where it is; a project
+        // opens in the editor.
+        if (kind == "project") {
+            list << action("open", Text::tr("Open in Editor"), "↵", "primary", QStringLiteral(u"\uf044"));
+            list << action("open-terminal", Text::tr("Open Terminal Here"), "Ctrl ↵", "primary", QStringLiteral(u"\uf120"));
+            list << action("open-folder", Text::tr("Open in File Manager"), "", "primary", QStringLiteral(u"\uf07c"));
+        } else if (kind == "folder") {
+            list << action("open", Text::tr("Open in File Manager"), "↵", "primary", QStringLiteral(u"\uf07c"));
+            list << action("show-in-file-manager", Text::tr("Show in File Manager"), "Ctrl ↵", "primary", QStringLiteral(u"\uf07c"));
+            list << action("open-terminal", Text::tr("Open Terminal Here"), "", "primary", QStringLiteral(u"\uf120"));
+        } else {
+            list << action("open", Text::tr("Open"), "↵", "primary", QStringLiteral(u"\uf08e"));
+            list << action("show-in-file-manager", Text::tr("Show in File Manager"), "Ctrl ↵", "primary", QStringLiteral(u"\uf07c"));
+            list << action("open-with", Text::tr("Open With…"), "Ctrl O", "primary", QStringLiteral(u"\uf08e"));
+        }
+        if (kind != "file")
+            list << action("browse", Text::tr("Browse Folder"), "Tab", "primary", QStringLiteral(u"\uf061"));
+        if (kind != "project")
+            list << action("open-in-editor", Text::tr("Open in Editor"), "Ctrl E", "primary", QStringLiteral(u"\uf044"));
+        if (kind == "file")
+            list << action("open-terminal", Text::tr("Open Terminal Here"), "", "primary", QStringLiteral(u"\uf120"));
+        list << action("copy-path", Text::tr("Copy Path"), "Ctrl Shift C", "copy", QStringLiteral(u"\uf0c5"));
+        list << action("copy-name", Text::tr("Copy Name"), "", "copy", QStringLiteral(u"\uf0c5"));
+        if (kind != "project") {
+            list << action("copy-file", Text::tr("Copy File"), "", "copy", QStringLiteral(u"\uf0c5"));
+            list << action("share", Text::tr("Share with LocalSend"), "", "copy", QStringLiteral(u"\uf1e0"));
+        }
+    }
     if (kind == "app" || kind == "app-action")
-        list << action("open", Text::tr("Open Application"), "↵", "primary", QStringLiteral(u"\uf35d"));
+        list << action("open", Text::tr("Open Application"), "↵", "primary", QStringLiteral(u"\uf08e"));
     else if (kind == "omarchy-action")
         list << action("open", Text::tr("Run"), "↵", "primary", QStringLiteral(u"\uf04b"));
     else if (kind == "omarchy-menu" || kind == "omarchy-link")
@@ -730,7 +769,7 @@ QList<RootSearch::Action> RootSearch::actionsFor(const Candidate &candidate) {
     else if (kind == "snippet")
         list << action("open", Text::tr("Paste Snippet"), "↵", "primary", QStringLiteral(u"\uf0ea"))
              << action("copy", Text::tr("Copy to Clipboard"), "Ctrl ↵", "primary", QStringLiteral(u"\uf0c5"));
-    else
+    else if (!file)
         list << action("open", Text::tr("Open Command"), "↵", "primary", QStringLiteral(u"\uf054"));
 
     if (kind.startsWith("omarchy-"))
@@ -776,7 +815,12 @@ QList<RootSearch::Action> RootSearch::actionsFor(const Candidate &candidate) {
         list << action("delete-snippet", Text::tr("Delete Snippet"), "Ctrl D", "delete", QStringLiteral(u"\uf1f8"));
     if (kind == "quicklink")
         list << action("delete-quicklink", Text::tr("Delete Quicklink"), "Ctrl D", "delete", QStringLiteral(u"\uf1f8"));
-    list << action("disable", Text::tr("Disable Command"), "Alt Shift D", "delete", QStringLiteral(u"\uf05e"));
+    if (kind == "file" || kind == "folder")
+        list << action("move-to-trash", Text::tr("Move to Trash"), "Ctrl D", "delete", QStringLiteral(u"\uf1f8"));
+    // A file or folder is no command: it is in the list only when found.
+    if (kind != "file" && kind != "folder")
+        list << action("disable", kind == "project" ? Text::tr("Hide Project") : Text::tr("Disable Command"), "Alt Shift D",
+                       "delete", QStringLiteral(u"\uf05e"));
     return list;
 }
 
@@ -852,6 +896,11 @@ std::optional<RootSearch::Confirmation> RootSearch::confirmationFor(const QStrin
                             Text::tr("Delete")};
     if (action == "delete-snippet" && id.startsWith(QStringLiteral("snippet:")))
         return Confirmation{Text::tr("Delete Snippet?"), Text::tr("This deletes the snippet's file."), Text::tr("Delete")};
+    if (action == "move-to-trash" && id.startsWith(Files::Prefix))
+        return Confirmation{Text::tr("Move to Trash?"),
+                            Text::tr("%1 goes to the trash, where it can be put back from.")
+                                .arg(QFileInfo(id.mid(Files::Prefix.size())).fileName()),
+                            Text::tr("Move to Trash")};
     // Raycast's System commands ask before they act; Omarchy's scripts don't.
     if (action != "open")
         return std::nullopt;
@@ -1044,9 +1093,9 @@ QList<RootSearch::Action> RootSearch::clipboardActions(const ClipboardHistory::E
         list << action("paste-plain", Text::tr("Paste as Plain Text"), "Ctrl Shift ↵", "primary", QStringLiteral(u"\uf15c"));
     if (category == "link" || category == "email")
         list << action("open-link", category == "email" ? Text::tr("Compose Email") : Text::tr("Open in Browser"), "Ctrl O",
-                       "primary", QStringLiteral(u"\uf35d"));
+                       "primary", QStringLiteral(u"\uf08e"));
     else if (files)
-        list << action("open-link", Text::tr("Open File"), "Ctrl O", "primary", QStringLiteral(u"\uf35d"));
+        list << action("open-link", Text::tr("Open File"), "Ctrl O", "primary", QStringLiteral(u"\uf08e"));
     list << action("paste-sequence", Text::tr("Paste Sequentially from Here"), "", "paste", QStringLiteral(u"\uf0cb"));
     if (entry.type == "text" && !files)
         list << action("save-as-snippet", Text::tr("Save as Snippet"), "", "paste", QStringLiteral(u"\uf036"));

@@ -9,6 +9,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLocale>
+#include <QMimeDatabase>
 #include <QPointer>
 #include <QRegularExpression>
 #include <QSaveFile>
@@ -21,6 +22,7 @@
 #include "clipboardstore.h"
 #include "emojistore.h"
 #include "exchangerates.h"
+#include "files.h"
 #include "hyprland.h"
 #include "omarchymenu.h"
 #include "paths.h"
@@ -75,8 +77,14 @@ Backend::Backend(const Sources &sources, Platform *platform, Hyprland *hyprland,
         connect(m_sources.apps, &AppSource::changed, &m_rebuild, qOverload<>(&QTimer::start));
     if (m_sources.menu)
         connect(m_sources.menu, &MenuSource::changed, &m_rebuild, qOverload<>(&QTimer::start));
-    if (m_sources.commands)
-        connect(m_sources.commands, &CommandStore::changed, this, &Backend::changed);
+    if (m_sources.commands) {
+        connect(m_sources.commands, &CommandStore::changed, this, [this] {
+            // A file given an alias or a favourite place joins the commands.
+            if (keptFiles() != m_keptFiles)
+                m_rebuild.start();
+            emit changed();
+        });
+    }
     if (m_sources.frecency)
         connect(m_sources.frecency, &FrecencyStore::changed, this, &Backend::changed);
     if (m_sources.calculator)
@@ -110,6 +118,19 @@ Backend::Backend(const Sources &sources, Platform *platform, Hyprland *hyprland,
         connect(m_sources.quicklinks, &QuicklinkStore::changed, &m_rebuild, qOverload<>(&QTimer::start));
     if (m_sources.bookmarks)
         connect(m_sources.bookmarks, &BookmarkSource::changed, &m_rebuild, qOverload<>(&QTimer::start));
+    if (m_sources.files) {
+        // A new index brings its projects; recent files are read as asked.
+        connect(m_sources.files, &FileIndex::changed, &m_rebuild, qOverload<>(&QTimer::start));
+        connect(m_sources.files, &FileIndex::found, this,
+                [this](const QString &query, const QString &filter, const QList<Files::Hit> &hits) {
+                    if (!m_fileAsk || m_fileAsk->query != query || m_fileAsk->filter != filter)
+                        return;
+                    m_fileHits = hits;
+                    emit changed();
+                });
+    }
+    if (m_sources.thumbnails)
+        connect(m_sources.thumbnails, &Thumbnailer::ready, this, &Backend::changed);
     m_programPath = qEnvironmentVariable("PATH");
     // Inline scripts are asked again while the window is up, never behind it.
     m_inlineTimer.setInterval(inlineCheckMs);
@@ -135,6 +156,15 @@ void Backend::setConfig(const Config &config) {
         m_sources.quicklinks->setConfigLinks(m_config.links);
     if (m_sources.bookmarks)
         m_sources.bookmarks->setEnabled(m_config.bookmarks);
+    if (m_sources.files) {
+        Files::Settings files;
+        files.enabled = m_config.filesIndex;
+        files.hidden = m_config.filesHidden;
+        files.ignore = m_config.filesIgnore;
+        m_sources.files->setSettings(files);
+        // The projects come and go with root_search.
+        m_rebuild.start();
+    }
     ++m_calculatorRevision;
     emit changed();
 }
@@ -175,6 +205,20 @@ void Backend::rebuild() {
     if (m_sources.bookmarks && m_sources.bookmarks->enabled())
         for (const Bookmarks::Bookmark &bookmark : m_sources.bookmarks->bookmarks())
             next << Bookmarks::candidate(bookmark, m_sources.bookmarks->icon(bookmark.url));
+    if (m_sources.files) {
+        const QString home = fileHome();
+        if (m_config.filesIndex && m_config.filesInRoot)
+            for (const QString &path : m_sources.files->projects())
+                next << Files::projectCandidate(path, home);
+        // Files with an alias or a favourite place, as long as they are there.
+        m_keptFiles = keptFiles();
+        for (const QString &id : std::as_const(m_keptFiles)) {
+            const QString path = id.mid(Files::Prefix.size());
+            const QFileInfo info(path);
+            if (info.isAbsolute() && info.exists())
+                next << Files::candidate(path, info.isDir(), home);
+        }
+    }
     // Omago's own picker stands in for the menu row it replaces.
     QSet<QString> superseded;
     for (const RootSearch::Candidate &builtin : builtins)
@@ -305,6 +349,10 @@ QList<RootSearch::Section> Backend::sections(const View &view, const QString &qu
         return RootSearch::kindSections(m_candidates, QStringLiteral("snippet"), QStringLiteral("snippets"), query, ctx);
     if (view.kind == "bookmarks")
         return RootSearch::kindSections(m_candidates, QStringLiteral("bookmark"), QStringLiteral("bookmarks"), query, ctx);
+    if (view.kind == "files")
+        return fileSections(query, filter, ctx);
+    if (view.kind == "open-with")
+        return view.commandId == m_openWith ? openWithSections(query) : QList<RootSearch::Section>();
     if (view.kind == "script-filter") {
         const Scripts::Command *command = m_sources.scripts ? m_sources.scripts->command(m_filter.path) : nullptr;
         if (!command || view.commandId != m_filter.path)
@@ -368,7 +416,32 @@ QList<RootSearch::Section> Backend::sections(const View &view, const QString &qu
         link = withIcon(Quicklinks::urlCandidate(*url, query));
     if (link)
         ctx.link = &*link;
-    return RootSearch::rootSections(m_candidates, query, ctx);
+    QList<RootSearch::Section> sections = RootSearch::rootSections(m_candidates, query, ctx);
+    // Up to five files below the results, from the index; a project is
+    // listed among the results already.
+    if (m_fileAsk && m_fileAsk->limit > RootFiles && !query.trimmed().isEmpty()) {
+        QSet<QString> listed;
+        for (const RootSearch::Section &section : std::as_const(sections))
+            for (const RootSearch::Candidate &row : section.rows)
+                listed << row.id;
+        const QString home = fileHome();
+        RootSearch::Section files{QStringLiteral("files"), tr("Files"), {}};
+        for (const Files::Hit &hit : std::as_const(m_fileHits)) {
+            if (files.rows.size() >= RootFiles)
+                break;
+            if ((hit.project && m_config.filesInRoot) || listed.contains(Files::Prefix + hit.path) || !QFileInfo::exists(hit.path))
+                continue;
+            files.rows << RootSearch::decorate(Files::candidate(hit.path, hit.folder, home), ctx);
+        }
+        if (!files.rows.isEmpty()) {
+            qsizetype at = sections.size();
+            for (qsizetype i = 0; i < sections.size(); ++i)
+                if (sections[i].id == "fallback-commands")
+                    at = i;
+            sections.insert(at, files);
+        }
+    }
+    return sections;
 }
 
 std::optional<RootSearch::Candidate> Backend::candidate(const QString &id, const QString &query) const {
@@ -433,9 +506,14 @@ std::optional<RootSearch::Candidate> Backend::candidate(const QString &id, const
                 return fallback;
         return std::nullopt;
     }
+    if (id.startsWith(OpenWithPrefix))
+        return openWithCandidate(id);
     const auto at = m_byId.constFind(id);
-    if (at == m_byId.constEnd())
+    if (at == m_byId.constEnd()) {
+        if (id.startsWith(Files::Prefix) || id.startsWith(Files::ProjectPrefix))
+            return fileCandidate(id);
         return std::nullopt;
+    }
     return RootSearch::decorate(m_candidates.at(*at), context());
 }
 
@@ -509,6 +587,19 @@ QList<QPair<QString, QString>> Backend::about(const QString &id, const QString &
 }
 
 std::optional<ClipboardHistory::Detail> Backend::clipboardDetail(const QString &id) const {
+    if (id.startsWith(Files::Prefix) || id.startsWith(Files::ProjectPrefix)) {
+        const QString path = id.mid(id.indexOf(':') + 1);
+        const QFileInfo info(path);
+        if (!info.isAbsolute() || !info.exists())
+            return std::nullopt;
+        static const QMimeDatabase mimes;
+        // A picture is shown as it is; a PDF or a video by a picture of it.
+        QString thumbnail;
+        if (info.isFile() && m_sources.thumbnails
+            && !mimes.mimeTypeForFile(path, QMimeDatabase::MatchExtension).name().startsWith("image/"))
+            thumbnail = m_sources.thumbnails->thumbnail(path);
+        return Files::detail(path, thumbnail, fileHome());
+    }
     if (id.startsWith(Snippets::Prefix)) {
         const Snippets::Snippet *snippet = m_sources.snippets ? m_sources.snippets->snippet(id.mid(Snippets::Prefix.size())) : nullptr;
         return snippet ? std::optional(Snippets::detail(*snippet)) : std::nullopt;
@@ -540,6 +631,8 @@ Outcome Backend::perform(const QString &id, const QString &action, const QString
                          const QHash<QString, QString> &arguments, bool confirmed) {
     const QString q = query.trimmed();
     const std::optional<RootSearch::Candidate> found = candidate(id, q);
+    if (!found && (id.startsWith(Files::Prefix) || id.startsWith(Files::ProjectPrefix)))
+        return failure(tr("%1 no longer exists").arg(id.mid(id.indexOf(':') + 1)));
     if (!found)
         return failure(tr("Unknown command %1").arg(id));
     const RootSearch::Candidate &c = *found;
@@ -565,6 +658,10 @@ Outcome Backend::perform(const QString &id, const QString &action, const QString
                         || action == "reset-ranking" || action == "disable";
     if (c.kind == "snippet" && !shared)
         return snippetAction(c, action, q, arguments);
+    if ((c.kind == "file" || c.kind == "folder" || c.kind == "project") && !shared)
+        return fileAction(c, action, q);
+    if (c.kind == "open-with")
+        return openWithAction(c, action);
     if ((c.kind == "quicklink" || c.kind == "url" || c.kind == "bookmark" || (c.kind == "fallback" && !c.target.isEmpty()))
         && !shared)
         return quicklinkAction(c, action, q, arguments);
@@ -1689,6 +1786,9 @@ Outcome Backend::outputAction(const QString &action) {
 
 void Backend::setShown(bool shown) {
     m_inlineTimer.stop();
+    // An old index is built again in the background, never on a timer.
+    if (shown && m_sources.files)
+        m_sources.files->refreshIfOlder(FileIndex::staleMs);
     if (!shown || !m_sources.scripts)
         return;
     // Only while there is an inline script to ask.
@@ -2418,5 +2518,345 @@ Outcome Backend::createQuicklink(const QHash<QString, QString> &arguments) {
     Outcome done;
     done.close = true;
     done.hud = tr("Quicklink saved");
+    return done;
+}
+
+// Files: the index's hits, recent files, a folder typed as a path, and
+// what can be done with them.
+
+const QString Backend::OpenWithPrefix = QStringLiteral("open-with:");
+
+QString Backend::fileHome() const { return m_sources.files ? m_sources.files->home() : QDir::homePath(); }
+
+QStringList Backend::keptFiles() const {
+    QSet<QString> ids;
+    if (m_sources.commands) {
+        const QHash<QString, RootSearch::Settings> commands = m_sources.commands->commands();
+        for (auto it = commands.constBegin(); it != commands.constEnd(); ++it)
+            if (it.key().startsWith(Files::Prefix) && (it->favoriteOrder || !it->alias.isEmpty()))
+                ids << it.key();
+    }
+    for (const QString &id : m_config.aliases)
+        if (id.startsWith(Files::Prefix))
+            ids << id;
+    QStringList sorted(ids.cbegin(), ids.cend());
+    sorted.sort();
+    return sorted;
+}
+
+QHash<QString, double> Backend::fileBoosts() const {
+    // What was opened from Omago ranks higher, by how much and how lately.
+    QHash<QString, double> boosts;
+    if (!m_sources.frecency)
+        return boosts;
+    const QString home = fileHome() + '/';
+    const double now = double(m_clock()) / 1000;
+    const QHash<QString, Frecency::Entry> items = m_sources.frecency->items();
+    for (auto it = items.constBegin(); it != items.constEnd(); ++it) {
+        QString path;
+        if (it.key().startsWith(Files::Prefix))
+            path = it.key().mid(Files::Prefix.size());
+        else if (it.key().startsWith(Files::ProjectPrefix))
+            path = it.key().mid(Files::ProjectPrefix.size());
+        if (!path.startsWith(home))
+            continue;
+        const double score = Frecency::score(it->anchor, now);
+        if (score > 1)
+            boosts.insert(path.mid(home.size()), std::min(8.0, 3 * std::log10(1 + score)));
+    }
+    return boosts;
+}
+
+void Backend::searchFiles(const View &view, const QString &query, const QString &filter) {
+    const QString q = query.trimmed();
+    std::optional<FileAsk> ask;
+    if (m_sources.files && m_config.filesIndex) {
+        if (view.kind == "root") {
+            // From three letters, and not for a `>` command; a few more are
+            // asked for than shown, for the projects and files gone since.
+            if (m_config.filesInRoot && q.size() >= RootFilesFrom && (!m_config.rootFilter || filter == "all")
+                && !Shell::command(query))
+                ask = FileAsk{q, QStringLiteral("all"), RootFiles + 3};
+        } else if (view.kind == "files" && !q.isEmpty() && !Files::browse(q, fileHome())) {
+            ask = FileAsk{q, filter, ViewFiles};
+        }
+    }
+    if (!ask) {
+        m_fileAsk.reset();
+        m_fileHits.clear();
+        return;
+    }
+    if (m_fileAsk && m_fileAsk->query == ask->query && m_fileAsk->filter == ask->filter && m_fileAsk->limit == ask->limit)
+        return;
+    // The hits for the text before stay until the new ones are in.
+    m_fileAsk = ask;
+    m_sources.files->search(ask->query, ask->filter, ask->limit, fileBoosts());
+}
+
+QString Backend::filesStatus() const {
+    if (!m_sources.files || !m_config.filesIndex)
+        return QStringLiteral("off");
+    if (!m_sources.files->snapshot())
+        return QStringLiteral("indexing");
+    return QStringLiteral("ready");
+}
+
+QList<RootSearch::Candidate> Backend::recentFiles(const QString &filter) const {
+    // What GTK apps opened lately and what was opened from Omago, newest
+    // first, as long as it is there.
+    QHash<QString, qint64> when;
+    if (m_sources.files)
+        for (const Files::Recent &recent : m_sources.files->recent())
+            when[recent.path] = std::max(when.value(recent.path), recent.visited);
+    if (m_sources.frecency) {
+        const QHash<QString, Frecency::Entry> items = m_sources.frecency->items();
+        for (auto it = items.constBegin(); it != items.constEnd(); ++it) {
+            if (!it.key().startsWith(Files::Prefix))
+                continue;
+            const QString path = it.key().mid(Files::Prefix.size());
+            when[path] = std::max(when.value(path), it->openedAt);
+        }
+    }
+    QList<QPair<qint64, QString>> order;
+    for (auto it = when.constBegin(); it != when.constEnd(); ++it)
+        order << qMakePair(it.value(), it.key());
+    std::sort(order.begin(), order.end(), [](const auto &a, const auto &b) {
+        return a.first != b.first ? a.first > b.first : a.second < b.second;
+    });
+    const QString home = fileHome();
+    const qint64 now = m_clock();
+    QList<RootSearch::Candidate> rows;
+    for (const auto &[at, path] : std::as_const(order)) {
+        if (rows.size() >= RecentFiles)
+            break;
+        const QFileInfo info(path);
+        if (!info.isAbsolute() || !info.exists() || !Files::matches(filter, info.fileName(), info.isDir()))
+            continue;
+        RootSearch::Candidate c = Files::candidate(path, info.isDir(), home);
+        c.typeLabel = RootSearch::relativeTime(at, now);
+        rows << c;
+    }
+    return rows;
+}
+
+QList<RootSearch::Section> Backend::fileSections(const QString &query, const QString &filter,
+                                                 const RootSearch::Context &ctx) const {
+    const QString q = query.trimmed();
+    const QString home = fileHome();
+    RootSearch::Section section;
+    if (q.isEmpty()) {
+        section.id = QStringLiteral("recent");
+        section.title = tr("Recent Files");
+        section.rows = recentFiles(filter);
+    } else if (const auto browse = Files::browse(q, home)) {
+        // A path typed in lists that folder, Omago's index or not.
+        section.id = QStringLiteral("folder");
+        section.title = Files::shortPath(browse->folder, home);
+        section.rows = Files::browseRows(*browse, filter, home, 2 * ViewFiles);
+        const qint64 now = m_clock();
+        for (RootSearch::Candidate &c : section.rows) {
+            // A git repository is a project here too.
+            if (c.kind == "folder" && QFileInfo::exists(c.target + "/.git"))
+                c = Files::projectCandidate(c.target, home);
+            // The folder is the section's title already.
+            c.subtitle.clear();
+            c.typeLabel = RootSearch::relativeTime(QFileInfo(c.target).lastModified().toMSecsSinceEpoch(), now);
+        }
+    } else {
+        section.id = QStringLiteral("files");
+        if (m_fileAsk && m_fileAsk->limit == ViewFiles) {
+            const qint64 now = m_clock();
+            for (const Files::Hit &hit : m_fileHits) {
+                if (!QFileInfo::exists(hit.path))
+                    continue;
+                RootSearch::Candidate c =
+                    hit.project ? Files::projectCandidate(hit.path, home) : Files::candidate(hit.path, hit.folder, home);
+                c.typeLabel = RootSearch::relativeTime(hit.modified * 1000, now);
+                section.rows << c;
+            }
+        }
+    }
+    for (RootSearch::Candidate &c : section.rows)
+        c = RootSearch::decorate(c, ctx);
+    if (section.rows.isEmpty())
+        return {};
+    return {section};
+}
+
+std::optional<RootSearch::Candidate> Backend::fileCandidate(const QString &id) const {
+    const bool project = id.startsWith(Files::ProjectPrefix);
+    const QString path = id.mid(project ? Files::ProjectPrefix.size() : Files::Prefix.size());
+    const QFileInfo info(path);
+    if (!info.isAbsolute() || !info.exists() || (project && !info.isDir()))
+        return std::nullopt;
+    const QString home = fileHome();
+    return RootSearch::decorate(project ? Files::projectCandidate(path, home) : Files::candidate(path, info.isDir(), home),
+                                context());
+}
+
+Outcome Backend::fileAction(const RootSearch::Candidate &c, const QString &action, const QString &query) {
+    const QString path = c.target;
+    const bool folder = c.kind != "file";
+    auto visit = [&] {
+        if (m_sources.frecency)
+            m_sources.frecency->recordVisit(c.id, query, m_clock());
+    };
+    auto started = [&](const QStringList &command) {
+        if (start(command)) {
+            visit();
+            Outcome done;
+            done.close = true;
+            return done;
+        }
+        return failure(tr("%1 could not be started").arg(command.first()));
+    };
+    if (action == "open")
+        return started(c.kind == "project" ? QStringList{"omarchy-launch-editor", path} : QStringList{"xdg-open", path});
+    if (action == "open-in-editor")
+        return started({"omarchy-launch-editor", path});
+    if (action == "open-folder")
+        return started({"xdg-open", path});
+    if (action == "open-terminal")
+        return started({"omarchy-launch-terminal", "--dir=" + (folder ? path : QFileInfo(path).absolutePath())});
+    if (action == "share")
+        return started({"omarchy-menu-share", folder ? QStringLiteral("folder") : QStringLiteral("file"), path});
+    if (action == "show-in-file-manager") {
+        if (!showInFileManager(path))
+            return failure(tr("The file manager could not be opened"));
+        Outcome done;
+        done.close = true;
+        return done;
+    }
+    if (action == "browse") {
+        // The folder's entries, in a view of their own: Esc comes back.
+        View view;
+        view.kind = QStringLiteral("files");
+        view.title = tr("Search Files");
+        view.value = Files::shortPath(path, fileHome()) + '/';
+        Outcome push;
+        push.push = view;
+        return push;
+    }
+    if (action == "open-with") {
+        m_openWith = path;
+        View view;
+        view.kind = QStringLiteral("open-with");
+        view.title = tr("Open “%1” With").arg(c.title);
+        view.commandId = path;
+        Outcome push;
+        push.push = view;
+        return push;
+    }
+    if (action == "copy-path" || action == "copy-name" || action == "copy-file") {
+        if (action == "copy-file")
+            // As file managers copy files: a list of their URIs.
+            copyData(QUrl::fromLocalFile(path).toEncoded() + "\r\n", QStringLiteral("text/uri-list"), false);
+        else
+            copy(action == "copy-path" ? path : QFileInfo(path).fileName());
+        Outcome done;
+        done.close = true;
+        done.hud = tr("Copied to Clipboard");
+        return done;
+    }
+    if (action == "move-to-trash") {
+        QString trashed;
+        if (!QFile::moveToTrash(path, &trashed))
+            return failure(tr("%1 could not be moved to the trash").arg(c.title));
+        m_fileHits.removeIf([&path](const Files::Hit &hit) { return hit.path == path || hit.path.startsWith(path + '/'); });
+        m_rebuild.start();
+        QPointer<Backend> self(this);
+        Toast message;
+        message.title = tr("Moved to Trash");
+        message.message = c.title;
+        message.actions << Toast::Action{"undo", tr("Undo"), tr("Put Back"),
+                                         [self, trashed, path] {
+                                             // Back where it was, and out of the trash's list.
+                                             const QFileInfo inTrash(trashed);
+                                             if (!QDir().rename(trashed, path))
+                                                 return;
+                                             QFile::remove(QDir::cleanPath(inTrash.absolutePath() + "/../info/" + inTrash.fileName()
+                                                                           + ".trashinfo"));
+                                             if (self)
+                                                 self->m_rebuild.start();
+                                         },
+                                         {}};
+        emit changed();
+        Outcome toast;
+        toast.toast = message;
+        return toast;
+    }
+    return failure(tr("Unknown action %1").arg(action));
+}
+
+QList<RootSearch::Section> Backend::openWithSections(const QString &query) const {
+    if (m_openWith.isEmpty() || !m_sources.apps)
+        return {};
+    static const QMimeDatabase mimes;
+    const QMimeType mime = mimes.mimeTypeForFile(m_openWith);
+    const QString preferred = Apps::defaultFor(mime.name(), m_mimeapps.isNull() ? Apps::mimeappsFiles() : m_mimeapps.split(':'));
+    QList<RootSearch::Candidate> recommended, others;
+    for (const Apps::Entry &entry : m_sources.apps->entries()) {
+        const bool opens = std::any_of(entry.mimeTypes.begin(), entry.mimeTypes.end(),
+                                       [&mime](const QString &type) { return mime.inherits(type); });
+        if (!opens && !Apps::takesFiles(entry))
+            continue;
+        const auto c = openWithCandidate(OpenWithPrefix + entry.id);
+        if (!c)
+            continue;
+        if (entry.id == preferred)
+            recommended.prepend(*c);
+        else
+            (opens ? recommended : others) << *c;
+    }
+    const QString q = query.trimmed();
+    if (!q.isEmpty()) {
+        // Searched as one list.
+        QList<Ranker::Candidate> all;
+        for (const RootSearch::Candidate &c : recommended + others)
+            all << c;
+        QHash<QString, RootSearch::Candidate> byId;
+        for (const RootSearch::Candidate &c : recommended + others)
+            byId.insert(c.id, c);
+        RootSearch::Section results{QStringLiteral("results"), QString(), {}};
+        for (const Ranker::Record &record : Ranker::rank(all, q))
+            results.rows << byId.value(record.candidate->id);
+        return results.rows.isEmpty() ? QList<RootSearch::Section>() : QList<RootSearch::Section>{results};
+    }
+    QList<RootSearch::Section> sections;
+    if (!recommended.isEmpty())
+        sections << RootSearch::Section{QStringLiteral("recommended"), tr("Recommended"), recommended};
+    if (!others.isEmpty())
+        sections << RootSearch::Section{QStringLiteral("other-apps"), tr("Other Apps"), others};
+    return sections;
+}
+
+std::optional<RootSearch::Candidate> Backend::openWithCandidate(const QString &id) const {
+    const Apps::Entry *entry = m_sources.apps ? m_sources.apps->entry(id.mid(OpenWithPrefix.size())) : nullptr;
+    if (!entry || m_openWith.isEmpty())
+        return std::nullopt;
+    RootSearch::Candidate c = RootSearch::appCandidate(*entry);
+    c.id = id;
+    c.kind = QStringLiteral("open-with");
+    c.subtitle = entry->genericName;
+    c.target = m_openWith;
+    c.when = RootSearch::When::Always;
+    return c;
+}
+
+Outcome Backend::openWithAction(const RootSearch::Candidate &c, const QString &action) {
+    if (action != "open")
+        return failure(tr("Unknown action %1").arg(action));
+    const Apps::Entry *entry = m_sources.apps ? m_sources.apps->entry(c.appId) : nullptr;
+    if (!entry)
+        return failure(tr("%1 is no longer installed").arg(c.title));
+    if (!QFileInfo::exists(c.target))
+        return failure(tr("%1 no longer exists").arg(c.target));
+    if (!start(Apps::launchWith(*entry, c.target)))
+        return failure(tr("%1 could not be started").arg(c.title));
+    // The file was opened from Omago: it counts as recent.
+    if (m_sources.frecency)
+        m_sources.frecency->recordVisit(Files::Prefix + c.target, QString(), m_clock());
+    Outcome done;
+    done.close = true;
     return done;
 }

@@ -36,6 +36,7 @@ struct Entry {
     bool terminal = false;
     QString startupClass;
     QList<Action> actions;
+    QStringList mimeTypes = {}; // what it opens, from MimeType
 };
 
 // Ids in Omarchy's launcher.hides: one per line, a .desktop suffix allowed.
@@ -60,9 +61,11 @@ QList<Entry> scan(const QStringList &directories, const QStringList &hidden, con
 
 // An Exec line as the arguments it stands for, field codes still in it.
 QStringList execArguments(const QString &exec);
-// What a launcher runs for an Exec line: field codes filled in (%i, %c, %k)
-// or dropped (files and URLs, since nothing is opened with them).
-QStringList command(const QString &exec, const Entry &entry);
+// What a launcher runs for an Exec line: field codes filled in (%i, %c, %k),
+// and the files or URLs (%f, %F, %u, %U) with `files`, or dropped.
+QStringList command(const QString &exec, const Entry &entry, const QStringList &files = {});
+// Whether its Exec line takes files or URLs.
+bool takesFiles(const Entry &entry);
 
 // The program and arguments that start an app: a terminal app through
 // omarchy-launch-tui, any other through gtk-launch inside a uwsm scope, as
@@ -70,6 +73,15 @@ QStringList command(const QString &exec, const Entry &entry);
 QStringList launch(const Entry &entry);
 // The same for one of its desktop actions, which gtk-launch can't start.
 QStringList launch(const Entry &entry, const Action &action);
+// The same, opening a file (Open With).
+QStringList launchWith(const Entry &entry, const QString &path);
+
+// The mimeapps.list files that say which app opens a type, in the order
+// they count (the user's own first), from the XDG variables.
+QStringList mimeappsFiles();
+// The desktop id (without .desktop) of the app set to open `mimeType`, by
+// the first of `files` that names one, or empty.
+QString defaultFor(const QString &mimeType, const QStringList &files);
 
 // Keys a Hyprland window class can match for an entry: its desktop id, its
 // StartupWMClass, and for a web app the URL in its Exec line (omacast's

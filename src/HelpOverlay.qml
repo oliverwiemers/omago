@@ -92,6 +92,17 @@ Rectangle {
             ]
         },
         {
+            title: qsTr("Files"),
+            keys: [
+                ["Ctrl ↵", qsTr("Show in the file manager")],
+                ["Ctrl O", qsTr("Open with another app")],
+                ["Tab", qsTr("List the folder's files")],
+                ["Ctrl P", qsTr("Show one kind of file")],
+                ["Ctrl Shift C", qsTr("Copy the path")],
+                ["Ctrl D", qsTr("Move to the trash")]
+            ]
+        },
+        {
             title: qsTr("Script Commands"),
             keys: [
                 ["Tab", qsTr("Fill in the command's arguments")],

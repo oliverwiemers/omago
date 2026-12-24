@@ -108,6 +108,7 @@ struct Detail {
     QString image; // a picture to show
     QString color; // a colour's "#rrggbb"
     QList<QPair<QString, QString>> info;
+    QString icon = {}; // a file's type, shown large when there is nothing else
 };
 Detail detail(const Entry &entry);
 

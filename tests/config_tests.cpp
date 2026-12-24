@@ -23,6 +23,9 @@ private slots:
         QCOMPARE(config.clipboardKeep, QString("P1W"));
         QVERIFY(config.clipboardIgnore.contains("org.keepassxc.KeePassXC"));
         QVERIFY(config.exchangeRates);
+        QVERIFY(config.filesIndex);
+        QVERIFY(config.filesInRoot);
+        QVERIFY(config.filesIgnore.contains("node_modules"));
     }
 
     void everySettingIsRead() {
@@ -50,6 +53,12 @@ private slots:
                                             "history = false\n"
                                             "keep = \"unlimited\"\n"
                                             "ignore_applications = [\"Bitwarden\"]\n"
+                                            "\n"
+                                            "[files]\n"
+                                            "index = false\n"
+                                            "hidden = true\n"
+                                            "ignore = [\"node_modules\", \"Steam\"]\n"
+                                            "root_search = false\n"
                                             "\n"
                                             "[windows]\n"
                                             "screen_gap = 8\n"
@@ -79,6 +88,10 @@ private slots:
         QVERIFY(!config.clipboardHistory);
         QCOMPARE(config.clipboardKeep, QString("unlimited"));
         QCOMPARE(config.clipboardIgnore, QStringList{"Bitwarden"});
+        QVERIFY(!config.filesIndex);
+        QVERIFY(config.filesHidden);
+        QCOMPARE(config.filesIgnore, QStringList({"node_modules", "Steam"}));
+        QVERIFY(!config.filesInRoot);
         QCOMPARE(config.screenGap, 8);
         QCOMPARE(config.windowGap, 4);
         // An alias is matched as typed, in any case.
@@ -143,13 +156,20 @@ private slots:
                                             "url = \"https://claude.ai/new?q={{input}}\"\n"
                                             "[[combo]]\n"
                                             "key = \"t\"\n"
-                                            "command = \"omarchy-launch-terminal\"\n",
+                                            "command = \"omarchy-launch-terminal\"\n"
+                                            "[files]\n"
+                                            "ignore = [\"vendor\"]\n"
+                                            "[[files.folders]]\n"
+                                            "path = \"~/Work\"\n",
                                             &problems);
         QCOMPARE(problems, QStringList({
+                               "line 16: files.folders belongs to the earlier Omago and is ignored",
                                "line 1: settings belongs to the earlier Omago and is ignored",
                                "line 4: sources belongs to the earlier Omago and is ignored",
                                "line 11: combo belongs to the earlier Omago and is ignored",
                            }));
+        // Its folders to leave out still are.
+        QCOMPARE(config.filesIgnore, QStringList{"vendor"});
         QCOMPARE(config.aliases.value("ff"), QString("app:firefox"));
         QCOMPARE(config.links.constFirst().url, QString("https://claude.ai/new?q={{input}}"));
     }

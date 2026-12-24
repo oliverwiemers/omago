@@ -81,10 +81,10 @@ Beyond omacast: the display follows the Omarchy language (group separators, deci
 
 ## Phase 7: Files
 
-- [ ] Recent files (`recently-used.xbel` plus Omago's own).
-- [ ] Per-user `plocate` index under `~/.cache/omago` refreshed by a systemd user timer, `fd` for a folder, inotify on Downloads, Desktop and Documents.
-- [ ] File actions: open, open with, show in folder, copy path, copy file, share with LocalSend.
-- [ ] Preview pane on Space; kind filters; projects under configured roots.
+- [x] Recent files (`recently-used.xbel` plus Omago's own).
+- [x] Omago's own index of the home folder under `~/.cache/omago` (0600), walked off the GUI thread, refreshed on show once it is 15 minutes old and when Downloads, Desktop or Documents change; a typed path (`~/…`, `/…`) lists its folder directly. Not `plocate` with a systemd timer as first planned: `plocate` takes the query only on its command line, which ground rule 1 rules out, and a timer would run whether Omago is used or not. No `fd` either: listing one folder needs no other program.
+- [x] File actions: open, open with (the file type's apps, the default first), show in the file manager, open in the editor or a terminal, copy path, name or the file itself, share through Omarchy's share menu (LocalSend), move to the trash with Undo.
+- [x] Preview pane always shown beside the files (text, pictures, PDF and video thumbnails, the type's icon otherwise) rather than on Space, which types into the search field; kind filters on Ctrl+P (folders, documents, pictures, audio and video, PDFs, code); projects are the git repositories the index finds, in the root search and opened in the editor.
 
 ## Phase 8: Selection, text and the system
 

@@ -28,8 +28,8 @@ const char *usage = "Usage: omago [command]\n"
                     "\n"
                     "  toggle [view]         Show the launcher, or hide it (the default); with a\n"
                     "                        view, open it, or hide it when it is in front:\n"
-                    "                        bookmarks, clipboard, emoji, snippets, themes or\n"
-                    "                        windows\n"
+                    "                        bookmarks, clipboard, emoji, files, snippets,\n"
+                    "                        themes or windows\n"
                     "  show [view], hide     Show it, or hide it\n"
                     "  daemon                Start without showing it; the key binding finds it running\n"
                     "  quit                  Stop the running Omago\n"
@@ -72,6 +72,7 @@ const struct {
     {"windows", "builtin:switch-windows"},
     {"snippets", "builtin:search-snippets"},
     {"bookmarks", "builtin:search-bookmarks"},
+    {"files", "builtin:search-files"},
 };
 
 QString runtimeDirectory() {

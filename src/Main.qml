@@ -226,7 +226,8 @@ ApplicationWindow {
         }
         // In the histories, Ctrl+D deletes the entry, not a character.
         if (event.key === Qt.Key_D && ctrl && !shift
-                && (launcher.viewKind === "calculator-history" || launcher.viewKind === "clipboard" || launcher.grid)) {
+                && (launcher.viewKind === "calculator-history" || launcher.viewKind === "clipboard"
+                    || launcher.viewKind === "files" || launcher.grid)) {
             launcher.runKeys("Ctrl D")
             event.accepted = true
         }
@@ -429,7 +430,8 @@ ApplicationWindow {
                     id: filterChip
                     objectName: "filterChip"
                     visible: launcher.filter !== "all"
-                             && (launcher.viewKind === "root" || launcher.viewKind === "clipboard" || launcher.grid)
+                             && (launcher.viewKind === "root" || launcher.viewKind === "clipboard"
+                                 || launcher.viewKind === "files" || launcher.grid)
                     anchors.right: parent.right
                     anchors.rightMargin: win.px(16)
                     anchors.verticalCenter: parent.verticalCenter
@@ -544,7 +546,7 @@ ApplicationWindow {
                 objectName: "detail"
                 readonly property bool shown: !launcher.compact
                                               && (launcher.viewKind === "themes" || launcher.viewKind === "clipboard"
-                                                  || launcher.viewKind === "snippets")
+                                                  || launcher.viewKind === "snippets" || launcher.viewKind === "files")
                 visible: shown
                 anchors.right: parent.right
                 anchors.top: cardHeader.bottom
@@ -562,7 +564,8 @@ ApplicationWindow {
 
                 ClipboardDetail {
                     anchors.fill: parent
-                    visible: (launcher.viewKind === "clipboard" || launcher.viewKind === "snippets") && list.count > 0
+                    visible: (launcher.viewKind === "clipboard" || launcher.viewKind === "snippets"
+                              || launcher.viewKind === "files") && list.count > 0
                     detail: launcher.detail
                     unit: win.unit
                 }
@@ -639,9 +642,15 @@ ApplicationWindow {
                 readonly property bool noCalculations: launcher.viewKind === "calculator-history" && launcher.query.length === 0
                 readonly property bool noClips: launcher.viewKind === "clipboard" && launcher.query.length === 0
                                                 && launcher.filter === "all"
-                readonly property bool noHistory: noCalculations || noClips
+                readonly property bool noRecent: launcher.viewKind === "files" && launcher.query.length === 0
+                                                 && launcher.filter === "all"
+                readonly property bool noHistory: noCalculations || noClips || noRecent
                 readonly property string nothing: launcher.viewKind === "script-filter" && launcher.outputRunning
                                                   ? qsTr("Waiting for the script…")
+                    : launcher.viewKind === "files" && launcher.query.length > 0 && launcher.filesStatus === "indexing"
+                      ? qsTr("Indexing your home folder…")
+                    : launcher.viewKind === "files" && launcher.query.length > 0 && launcher.filesStatus === "off"
+                      ? qsTr("File search is off: index = false under [files] in config.toml.")
                     : launcher.query.length > 0 ? qsTr("No results")
                     : launcher.viewKind === "themes" ? qsTr("Loading themes…")
                     : launcher.viewKind === "windows" ? qsTr("No open windows")
@@ -652,7 +661,8 @@ ApplicationWindow {
                     textFormat: Text.PlainText
                     horizontalAlignment: Text.AlignHCenter
                     text: parent.noCalculations ? qsTr("No Calculations Yet")
-                          : parent.noClips ? qsTr("No Clipboard Entries") : parent.nothing
+                          : parent.noClips ? qsTr("No Clipboard Entries")
+                          : parent.noRecent ? qsTr("No Recent Files") : parent.nothing
                     color: theme.foreground
                     opacity: parent.noHistory ? 0.8 : 0.55
                     font.pixelSize: win.px(14)
@@ -665,6 +675,7 @@ ApplicationWindow {
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap
                     text: parent.noCalculations ? qsTr("Type a calculation in the root search, then copy or paste the answer.")
+                          : parent.noRecent ? qsTr("Files you open show up here. Type to search your home folder, or a path such as ~/Downloads/ to list a folder.")
                           : launcher.clipboardHistory ? qsTr("Copy something and it shows up here.")
                           : qsTr("Recording is off: history = false under [clipboard] in config.toml.")
                     color: theme.foreground

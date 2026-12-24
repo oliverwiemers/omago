@@ -26,8 +26,10 @@ struct Files {
     QString workspaces = {}; // Omarchy's monitor blocks
     QString themeName = {};  // Omarchy's current theme.name
     QString programs = {};   // a $PATH of made-up programs, for `>`
-    QString home = {};       // where the made-up browsers keep their profiles
+    QString home = {};       // where the made-up browsers keep their profiles, and the files
     QString configHome = {};
+    QString recentFile = {}; // GTK's recently-used.xbel
+    QString mimeapps = {};   // which app opens what
 };
 
 // A made-up browser profile's bookmark, and the site's icon as the browser

@@ -27,6 +27,7 @@
 #include "snippets.h"
 #include "terminal.h"
 #include "stores.h"
+#include "files.h"
 #include "support.h"
 #include "themes.h"
 #include "windowmanager.h"
@@ -68,6 +69,8 @@ struct Desk {
     std::unique_ptr<SnippetSource> snippets;
     std::unique_ptr<QuicklinkStore> quicklinks;
     std::unique_ptr<BookmarkSource> bookmarks;
+    std::unique_ptr<FileIndex> files;
+    std::unique_ptr<Thumbnailer> thumbnails;
     std::unique_ptr<Backend> backend;
     // Until a test lets go, the keyboard stays with Omago.
     QList<std::function<void()>> released;
@@ -75,7 +78,14 @@ struct Desk {
 
     explicit Desk(const QJsonArray &clients = {}) {
         const QString applications = dir.path() + "/applications";
-        Support::write(applications + "/folio.desktop", "[Desktop Entry]\nType=Application\nName=Folio\nExec=folio %U\n");
+        Support::write(applications + "/folio.desktop",
+                       "[Desktop Entry]\nType=Application\nName=Folio\nExec=folio %U\nMimeType=inode/directory;\n");
+        Support::write(applications + "/papers.desktop",
+                       "[Desktop Entry]\nType=Application\nName=Papers\nGenericName=Document Viewer\nExec=papers %U\n"
+                       "MimeType=application/pdf;\n");
+        Support::write(applications + "/zathura.desktop",
+                       "[Desktop Entry]\nType=Application\nName=Zathura\nExec=zathura %f\nMimeType=application/pdf;\n");
+        Support::write(dir.path() + "/mimeapps.list", "[Default Applications]\napplication/pdf=zathura.desktop;papers.desktop;\n");
         Support::write(applications + "/btop.desktop", "[Desktop Entry]\nType=Application\nName=btop\nExec=btop\nTerminal=true\n");
         Support::write(applications + "/chromium.desktop",
                        "[Desktop Entry]\nType=Application\nName=Chromium\nExec=chromium %U\nStartupWMClass=chromium\n"
@@ -110,11 +120,17 @@ struct Desk {
         quicklinks = std::make_unique<QuicklinkStore>(paths.config);
         bookmarks = std::make_unique<BookmarkSource>(dir.path() + "/home", dir.path() + "/home/.config",
                                                      dir.path() + "/runtime/omago", paths.cache + "/favicons");
+        QDir().mkpath(dir.path() + "/home");
+        files = std::make_unique<FileIndex>(dir.path() + "/home", paths.cache + "/files.idx",
+                                            dir.path() + "/home/.local/share/recently-used.xbel");
+        thumbnails = std::make_unique<Thumbnailer>(paths.cache);
+        thumbnails->setProgramPath(dir.path() + "/bin");
         backend = std::make_unique<Backend>(Backend::Sources{apps.get(), menuSource.get(), commands.get(), frecency.get(),
                                                              calculator.get(), rates.get(), windows.get(), themes.get(),
                                                              clipboard.get(), emoji.get(), scripts.get(), snippets.get(), quicklinks.get(),
-                                                             bookmarks.get()},
+                                                             bookmarks.get(), files.get(), thumbnails.get()},
                                             &platform, hyprland.get(), dir.path() + "/runtime");
+        backend->setMimeapps(dir.path() + "/mimeapps.list");
         backend->setKeyboardRelease([this](std::function<void()> then) {
             if (holdKeyboard)
                 released << std::move(then);
@@ -863,6 +879,240 @@ private slots:
         QCOMPARE(desk.backend->perform("snippet:quote.md", "delete-snippet", QString(), {}, true).toast->title,
                  QString("Snippet deleted"));
         QVERIFY(!QFile::exists(desk.paths.snippets() + "/quote.md"));
+    }
+
+    void filesAreFoundInTheRootAndInTheirView() {
+        Desk desk;
+        const QString home = desk.dir.path() + "/home";
+        Support::write(home + "/Documents/report.pdf", "%PDF-1.4\n");
+        Support::write(home + "/Documents/notes.md", "# Notes\n");
+        Support::write(home + "/Work/omago/.git/HEAD", "ref: refs/heads/main\n");
+        Support::write(home + "/Work/omago/README.md", "# Omago\n");
+        const QString when = QDateTime::currentDateTimeUtc().addSecs(-3600).toString(Qt::ISODateWithMs);
+        Support::write(home + "/.local/share/recently-used.xbel",
+                       ("<xbel version=\"1.0\"><bookmark href=\"file://" + home + "/Documents/notes.md\" visited=\"" + when
+                        + "\"/></xbel>\n")
+                           .toUtf8());
+        desk.files->rebuild();
+        desk.files->wait();
+        // GTK's list is followed once it is there.
+        View view;
+        view.kind = "files";
+        QTRY_COMPARE(desk.backend->sections(view, QString(), "all").value(0).rows.size(), 1);
+        // A git repository is a project, in the root search as a command is.
+        const QString project = Files::ProjectPrefix + home + "/Work/omago";
+        QTRY_VERIFY(desk.backend->candidate(project));
+        QCOMPARE(desk.backend->candidate(project)->subtitle, QString("~/Work"));
+
+        // From three letters, up to five files below the results.
+        View root;
+        desk.backend->searchFiles(root, "re", "all");
+        QVERIFY(!sectionIds(desk.backend->sections(root, "re", "all")).contains("files"));
+        desk.backend->searchFiles(root, "report", "all");
+        QTRY_VERIFY(sectionIds(desk.backend->sections(root, "report", "all")).contains("files"));
+        QList<RootSearch::Section> sections = desk.backend->sections(root, "report", "all");
+        QCOMPARE(sectionIds(sections).indexOf("files") + 1, sectionIds(sections).indexOf("fallback-commands"));
+        const RootSearch::Section found = sections.at(sectionIds(sections).indexOf("files"));
+        QCOMPARE(found.title, QString("Files"));
+        const QString report = Files::Prefix + home + "/Documents/report.pdf";
+        QCOMPARE(found.rows.constFirst().id, report);
+        QCOMPARE(found.rows.constFirst().subtitle, QString("~/Documents"));
+        // A project is among the results already, not again as a folder.
+        desk.backend->searchFiles(root, "omago", "all");
+        QTRY_VERIFY(!desk.backend->sections(root, "omago", "all").isEmpty());
+        for (const RootSearch::Section &section : desk.backend->sections(root, "omago", "all"))
+            for (const RootSearch::Candidate &row : section.rows)
+                QVERIFY2(row.id != Files::Prefix + home + "/Work/omago", qPrintable(section.id));
+        // Not for a shell command, nor under another root filter.
+        desk.backend->searchFiles(root, "> report", "all");
+        QVERIFY(!sectionIds(desk.backend->sections(root, "> report", "all")).contains("files"));
+
+        // Search Files: what was opened lately, then what is typed.
+        const Outcome opened = desk.backend->perform("builtin:search-files", "open", QString());
+        QVERIFY(opened.push);
+        QCOMPARE(opened.push->kind, QString("files"));
+        view = *opened.push;
+        desk.backend->searchFiles(view, QString(), "all");
+        sections = desk.backend->sections(view, QString(), "all");
+        QCOMPARE(sectionIds(sections), QStringList{"recent"});
+        QCOMPARE(sections.constFirst().title, QString("Recent Files"));
+        QCOMPARE(sections.constFirst().rows.size(), 1);
+        QCOMPARE(sections.constFirst().rows.constFirst().title, QString("notes.md"));
+        QCOMPARE(sections.constFirst().rows.constFirst().typeLabel, QString("1 h ago"));
+        desk.backend->searchFiles(view, "o", "pdfs");
+        QTRY_COMPARE(desk.backend->sections(view, "o", "pdfs").value(0).rows.size(), 1);
+        QCOMPARE(desk.backend->sections(view, "o", "pdfs").constFirst().rows.constFirst().id, report);
+        // A typed path lists the folder, the names that start so first.
+        desk.backend->searchFiles(view, "~/Documents/", "all");
+        sections = desk.backend->sections(view, "~/Documents/", "all");
+        QCOMPARE(sectionIds(sections), QStringList{"folder"});
+        QCOMPARE(sections.constFirst().title, QString("~/Documents"));
+        QCOMPARE(sections.constFirst().rows.size(), 2);
+        QCOMPARE(desk.backend->sections(view, "~/Documents/RE", "all").constFirst().rows.constFirst().title, QString("report.pdf"));
+        QCOMPARE(desk.backend->sections(view, "~/Work/omago/", "all").constFirst().rows.size(), 1);
+        QCOMPARE(desk.backend->sections(view, "~/Work/omago/.g", "all").constFirst().rows.constFirst().title, QString(".git"));
+        // Tab on a folder lists it in a view of its own.
+        const Outcome browse = desk.backend->perform(Files::Prefix + home + "/Documents", "browse", QString());
+        QVERIFY(browse.push);
+        QCOMPARE(browse.push->kind, QString("files"));
+        QCOMPARE(browse.push->value, QString("~/Documents/"));
+
+        // The detail: what the file is, and the start of a text.
+        const auto detail = desk.backend->clipboardDetail(Files::Prefix + home + "/Documents/notes.md");
+        QVERIFY(detail);
+        QCOMPARE(detail->category, QString("text"));
+        QCOMPARE(detail->text, QString("# Notes\n"));
+        QCOMPARE(desk.backend->about(report).value(0), qMakePair(QString("Name"), QString("report.pdf")));
+        QCOMPARE(desk.backend->filesStatus(), QString("ready"));
+    }
+
+    void aFileIsOpenedCopiedSharedAndTrashed() {
+        Desk desk;
+        const QString home = desk.dir.path() + "/home";
+        const QString path = home + "/Documents/report.pdf";
+        Support::write(path, "%PDF-1.4\n");
+        Support::write(home + "/Work/omago/.git/HEAD", "ref: refs/heads/main\n");
+        const QString id = Files::Prefix + path;
+        QStringList ids;
+        for (const RootSearch::Action &action : desk.backend->actions(id))
+            ids << action.id + " " + action.shortcut;
+        QCOMPARE(ids, QStringList({"open ↵", "show-in-file-manager Ctrl ↵", "open-with Ctrl O", "open-in-editor Ctrl E",
+                                   "open-terminal ", "copy-path Ctrl Shift C", "copy-name ", "copy-file ", "share ",
+                                   "favorite-add Ctrl Shift F", "set-alias ", "move-to-trash Ctrl D"}));
+
+        // Opened with its app, and then it is recent, Omago's own.
+        QVERIFY(desk.backend->perform(id, "open", "rep").close);
+        QCOMPARE(desk.platform.lastStarted().program, QString("xdg-open"));
+        QCOMPARE(desk.platform.lastStarted().arguments, QStringList{path});
+        View view;
+        view.kind = "files";
+        QCOMPARE(desk.backend->sections(view, QString(), "all").value(0).rows.value(0).id, id);
+        QVERIFY(desk.backend->perform(id, "open-terminal", QString()).close);
+        QCOMPARE(desk.platform.lastStarted().program, QString("omarchy-launch-terminal"));
+        QCOMPARE(desk.platform.lastStarted().arguments, QStringList{"--dir=" + home + "/Documents"});
+        QVERIFY(desk.backend->perform(id, "share", QString()).close);
+        QCOMPARE(desk.platform.lastStarted().program, QString("omarchy-menu-share"));
+        QCOMPARE(desk.platform.lastStarted().arguments, QStringList({"file", path}));
+        QVERIFY(desk.backend->perform(id, "show-in-file-manager", QString()).close);
+        QVERIFY(desk.platform.lastStarted().arguments.contains("array:string:" + QUrl::fromLocalFile(path).toString()));
+        // A project opens in the editor; a terminal opens in it.
+        const QString project = Files::ProjectPrefix + home + "/Work/omago";
+        QVERIFY(desk.backend->perform(project, "open", QString()).close);
+        QCOMPARE(desk.platform.lastStarted().program, QString("omarchy-launch-editor"));
+        QCOMPARE(desk.platform.lastStarted().arguments, QStringList{home + "/Work/omago"});
+        QVERIFY(desk.backend->perform(project, "open-terminal", QString()).close);
+        QCOMPARE(desk.platform.lastStarted().arguments, QStringList{"--dir=" + home + "/Work/omago"});
+
+        // Its path on standard input, never in wl-copy's arguments; the file
+        // as file managers copy one.
+        QCOMPARE(desk.backend->perform(id, "copy-path", QString()).hud, QString("Copied to Clipboard"));
+        QCOMPARE(runsOf(desk.platform, "wl-copy").constLast(), "|" + path);
+        desk.backend->perform(id, "copy-name", QString());
+        QCOMPARE(runsOf(desk.platform, "wl-copy").constLast(), QString("|report.pdf"));
+        desk.backend->perform(id, "copy-file", QString());
+        QCOMPARE(runsOf(desk.platform, "wl-copy").constLast(),
+                 "--type text/uri-list|" + QUrl::fromLocalFile(path).toString(QUrl::FullyEncoded) + "\r\n");
+
+        // A favourite file is listed as commands are, while it is there.
+        desk.backend->perform(id, "favorite-add", QString());
+        QTRY_VERIFY(sectionIds(desk.backend->sections(View(), QString(), "all")).contains("favorites"));
+        QCOMPARE(desk.backend->sections(View(), QString(), "all").constFirst().rows.constFirst().id, id);
+
+        // The trash asks first, and can be undone.
+        QVERIFY(desk.backend->perform(id, "move-to-trash", QString()).confirm);
+        // The trash in the test's own folder: the home trash, as the file
+        // is on the same disk as that home.
+        QDir().mkpath(desk.dir.path() + "/data");
+        const QByteArray home0 = qgetenv("HOME"), data0 = qgetenv("XDG_DATA_HOME");
+        qputenv("HOME", desk.dir.path().toUtf8());
+        qputenv("XDG_DATA_HOME", (desk.dir.path() + "/data").toUtf8());
+        const Outcome trashed = desk.backend->perform(id, "move-to-trash", QString(), {}, true);
+        qputenv("HOME", home0);
+        qputenv("XDG_DATA_HOME", data0);
+        QVERIFY2(trashed.toast && !trashed.toast->failure, qPrintable(trashed.toast ? trashed.toast->title : QString()));
+        QCOMPARE(trashed.toast->title, QString("Moved to Trash"));
+        QVERIFY(!QFile::exists(path));
+        QVERIFY(QFile::exists(desk.dir.path() + "/data/Trash/files/report.pdf"));
+        QVERIFY(QFile::exists(desk.dir.path() + "/data/Trash/info/report.pdf.trashinfo"));
+        QTRY_VERIFY(!sectionIds(desk.backend->sections(View(), QString(), "all")).contains("favorites"));
+        QCOMPARE(desk.backend->perform(id, "open", QString()).toast->title, path + " no longer exists");
+        trashed.toast->actions.constFirst().run();
+        QVERIFY(QFile::exists(path));
+        QVERIFY(!QFile::exists(desk.dir.path() + "/data/Trash/info/report.pdf.trashinfo"));
+        QTRY_VERIFY(sectionIds(desk.backend->sections(View(), QString(), "all")).contains("favorites"));
+    }
+
+    void openWithListsTheAppsForTheFile() {
+        Desk desk;
+        const QString path = desk.dir.path() + "/home/report.pdf";
+        Support::write(path, "%PDF-1.4\n");
+        const Outcome opened = desk.backend->perform(Files::Prefix + path, "open-with", QString());
+        QVERIFY(opened.push);
+        QCOMPARE(opened.push->kind, QString("open-with"));
+        QCOMPARE(opened.push->title, QString("Open “report.pdf” With"));
+        // The default first, then the others that open PDFs; then any app
+        // that takes files.
+        QList<RootSearch::Section> sections = desk.backend->sections(*opened.push, QString(), "all");
+        QCOMPARE(sectionIds(sections), QStringList({"recommended", "other-apps"}));
+        QStringList titles;
+        for (const RootSearch::Candidate &row : sections[0].rows)
+            titles << row.title;
+        QCOMPARE(titles, QStringList({"Zathura", "Papers"}));
+        titles.clear();
+        for (const RootSearch::Candidate &row : sections[1].rows)
+            titles << row.title;
+        QCOMPARE(titles, QStringList({"Chromium", "Folio"}));
+        QCOMPARE(desk.backend->sections(*opened.push, "pap", "all").constFirst().rows.constFirst().title, QString("Papers"));
+        QCOMPARE(desk.backend->actions(Backend::OpenWithPrefix + "papers").constFirst().title, QString("Open with Papers"));
+        QVERIFY(desk.backend->perform(Backend::OpenWithPrefix + "papers", "open", QString()).close);
+        QCOMPARE(desk.platform.lastStarted().program, QString("uwsm-app"));
+        QCOMPARE(desk.platform.lastStarted().arguments, QStringList({"--", "gtk-launch", "--", "papers.desktop", path}));
+        // Opened from Omago, so recent.
+        View view;
+        view.kind = "files";
+        QCOMPARE(desk.backend->sections(view, QString(), "all").value(0).rows.value(0).id, Files::Prefix + path);
+    }
+
+    void theFileIndexCanBeTurnedOff() {
+        Desk desk;
+        const QString home = desk.dir.path() + "/home";
+        Support::write(home + "/report.pdf", "%PDF-1.4\n");
+        Support::write(home + "/Work/omago/.git/HEAD", "x\n");
+        desk.files->rebuild();
+        desk.files->wait();
+        QTRY_VERIFY(QFile::exists(desk.paths.cache + "/files.idx"));
+        const QString project = Files::ProjectPrefix + home + "/Work/omago";
+        auto listed = [&desk](const QString &query, const QString &id) {
+            for (const RootSearch::Section &section : desk.backend->sections(View(), query, "all"))
+                for (const RootSearch::Candidate &row : section.rows)
+                    if (row.id == id)
+                        return true;
+            return false;
+        };
+        QTRY_VERIFY(listed("omago", project));
+        Config config;
+        config.filesIndex = false;
+        desk.backend->setConfig(config);
+        QVERIFY(!QFile::exists(desk.paths.cache + "/files.idx"));
+        QCOMPARE(desk.backend->filesStatus(), QString("off"));
+        desk.backend->searchFiles(View(), "report", "all");
+        QVERIFY(!sectionIds(desk.backend->sections(View(), "report", "all")).contains("files"));
+        QTRY_VERIFY(!listed("omago", project));
+        // A typed path still lists a folder.
+        View view;
+        view.kind = "files";
+        QCOMPARE(desk.backend->sections(view, "~/", "all").constFirst().rows.size(), 2);
+        // Files only in their own view.
+        config.filesIndex = true;
+        config.filesInRoot = false;
+        desk.backend->setConfig(config);
+        desk.files->wait();
+        desk.backend->searchFiles(View(), "report", "all");
+        QTest::qWait(100);
+        QVERIFY(!sectionIds(desk.backend->sections(View(), "report", "all")).contains("files"));
+        desk.backend->searchFiles(view, "report", "all");
+        QTRY_COMPARE(desk.backend->sections(view, "report", "all").value(0).rows.size(), 1);
+        QVERIFY(!listed("omago", project));
     }
 
     void snippetsAreWrittenInTheWindowFromTheSelectionOrFromACopy() {

@@ -11,6 +11,10 @@
 // What ~/.config/omago/config.toml can say: omacast's config.json and general
 // settings, in TOML. The file is sparse, holding only what differs from these
 // defaults, and Omago never writes to it.
+namespace Files {
+QStringList defaultIgnore(); // files.h
+}
+
 struct Config {
     // A web search kept from the Tuna-style Omago; quicklinks take these
     // over. `url` has {{input}} where the text goes.
@@ -43,6 +47,12 @@ struct Config {
     QString clipboardKeep = "P1W"; // P1D, P1W, P1M, P3M, P6M, P1Y or unlimited
     QStringList clipboardIgnore{"org.keepassxc.KeePassXC", "Bitwarden", "1Password", "seahorse",
                                 "org.gnome.seahorse.Application"};
+
+    // [files]
+    bool filesIndex = true;   // Omago keeps an index of the home folder, for Search Files
+    bool filesHidden = false; // hidden files and folders are indexed too
+    QStringList filesIgnore = Files::defaultIgnore(); // folder names left out wherever they are
+    bool filesInRoot = true;  // up to five files and the projects in the root search
 
     // [windows]
     int screenGap = 0; // pixels between a placed window and the screen's edge

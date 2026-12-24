@@ -290,6 +290,10 @@ QString Launcher::placeholder() const {
         return tr("Search by name or keyword…");
     if (view.kind == "bookmarks")
         return tr("Search bookmarks…");
+    if (view.kind == "files")
+        return tr("Search files, or type a path…");
+    if (view.kind == "open-with")
+        return tr("Search apps…");
     return tr("Search for apps and commands…");
 }
 
@@ -317,6 +321,7 @@ QVariantMap Launcher::detail() const {
     for (const auto &[label, value] : found->info)
         info << QVariantMap{{"label", label}, {"value", value}};
     return {{"category", found->category},
+            {"icon", found->icon},
             {"text", found->text},
             {"image", found->image.isEmpty() ? QString() : QUrl::fromLocalFile(found->image).toString()},
             {"color", found->color},
@@ -329,6 +334,8 @@ QString Launcher::filterTitle() const {
             return ClipboardHistory::filterTitle(current().filter);
         if (current().view.kind == "emoji")
             return current().filter == "all" ? tr("All Categories") : Emoji::groupTitle(current().filter);
+        if (current().view.kind == "files")
+            return Files::filterTitle(current().filter);
         return QString();
     }
     if (m_filter == "applications")
@@ -470,6 +477,8 @@ void Launcher::refresh() {
     // same one be).
     if (view.kind == "script-filter")
         m_backend->filter(view.commandId, m_query);
+    // The files come in the background; the list is made again then.
+    m_backend->searchFiles(view, m_query, filter());
     QList<Row> rows;
     if (view.kind == "snippet-form") {
         // A form has fields, not rows.
@@ -515,7 +524,10 @@ void Launcher::refresh() {
     if (!m_panel.isEmpty())
         emit panelChanged();
     emit detailChanged();
+    emit listChanged();
 }
+
+QString Launcher::filesStatus() const { return m_backend ? m_backend->filesStatus() : QStringLiteral("off"); }
 
 void Launcher::selectPending() {
     Frame &frame = m_stack.last();
@@ -1240,9 +1252,10 @@ void Launcher::clearToast() {
 void Launcher::cycleFilter() {
     if (!m_panel.isEmpty() || m_alert)
         return;
-    if (current().view.kind == "clipboard" || grid()) {
-        const QStringList filters = grid() && m_backend ? QStringList{"all"} + m_backend->emojiGroups()
-                                                        : ClipboardHistory::filters();
+    if (current().view.kind == "clipboard" || current().view.kind == "files" || grid()) {
+        const QStringList filters = grid() && m_backend               ? QStringList{"all"} + m_backend->emojiGroups()
+                                    : current().view.kind == "files" ? Files::filters()
+                                                                     : ClipboardHistory::filters();
         Frame &frame = m_stack.last();
         frame.filter = filters.value((filters.indexOf(frame.filter) + 1) % filters.size());
         emit filterChanged();
@@ -1293,7 +1306,10 @@ void Launcher::escape() {
         closeForm();
         return;
     }
-    if (!m_query.isEmpty() && current().view.kind != "input") {
+    // A view that opened on its text (a folder listed with Tab) goes back
+    // at once while that text is as it was.
+    const bool opening = depth() > 0 && !current().view.value.isEmpty() && m_query == current().view.value;
+    if (!m_query.isEmpty() && current().view.kind != "input" && !opening) {
         setQuery(QString());
         return;
     }
@@ -1482,8 +1498,9 @@ void Launcher::tab(bool back) {
         return;
     }
     if (m_argumentList.isEmpty() || selectedId() != m_argumentsFor) {
-        // Keep calculating with an answer, or complete a program's name.
-        if (!back && !runShortcut("keep-calculating"))
+        // Keep calculating with an answer, list a folder, or complete a
+        // program's name.
+        if (!back && !runShortcut("keep-calculating") && !runShortcut("browse"))
             runShortcut("complete");
         return;
     }

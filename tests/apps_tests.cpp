@@ -117,6 +117,47 @@ private slots:
                  (QStringList{"viewer", "--name=Viewer", "--icon", "viewer", "--file=/apps/viewer.desktop", "100%"}));
     }
 
+    void aFileIsHandedToTheAppAsItsExecLineAsks() {
+        Apps::Entry app;
+        app.id = "viewer";
+        app.name = "Viewer";
+        app.exec = "viewer --one %f --many %F --url %u --name=%f";
+        QVERIFY(Apps::takesFiles(app));
+        QCOMPARE(Apps::command(app.exec, app, {"/home/ada/My Film.mkv"}),
+                 (QStringList{"viewer", "--one", "/home/ada/My Film.mkv", "--many", "/home/ada/My Film.mkv", "--url",
+                              "file:///home/ada/My%20Film.mkv", "--name=/home/ada/My Film.mkv"}));
+        QCOMPARE(Apps::launchWith(app, "/home/ada/a.pdf"),
+                 (QStringList{"uwsm-app", "--", "gtk-launch", "--", "viewer.desktop", "/home/ada/a.pdf"}));
+        app.terminal = true;
+        app.exec = "nvim %F";
+        QCOMPARE(Apps::launchWith(app, "/home/ada/notes.md"), (QStringList{"omarchy-launch-tui", "nvim", "/home/ada/notes.md"}));
+        app.exec = "btop";
+        QVERIFY(!Apps::takesFiles(app));
+        // What it opens, from MimeType.
+        QCOMPARE(entry("[Desktop Entry]\nType=Application\nName=Papers\nExec=papers %U\nMimeType=application/pdf;image/tiff;\n")
+                     .mimeTypes,
+                 (QStringList{"application/pdf", "image/tiff"}));
+    }
+
+    void theDefaultAppComesFromTheFirstListThatNamesOne() {
+        QTemporaryDir dir;
+        Support::write(dir.path() + "/user.list", "[Added Associations]\napplication/pdf=papers.desktop;\n"
+                                                  "[Default Applications]\ntext/plain=plain.desktop\n");
+        Support::write(dir.path() + "/system.list", "[Default Applications]\napplication/pdf=org.gnome.Papers.desktop;zathura.desktop\n");
+        const QStringList files{dir.path() + "/missing.list", dir.path() + "/user.list", dir.path() + "/system.list"};
+        QCOMPARE(Apps::defaultFor("application/pdf", files), QString("org.gnome.Papers"));
+        QCOMPARE(Apps::defaultFor("text/plain", files), QString("plain"));
+        QCOMPARE(Apps::defaultFor("image/png", files), QString());
+        // The user's own lists come first.
+        qputenv("XDG_CONFIG_HOME", "/cfg");
+        qputenv("XDG_DATA_HOME", "/data");
+        qputenv("XDG_CONFIG_DIRS", "/etc/xdg");
+        qputenv("XDG_DATA_DIRS", "/usr/share");
+        qputenv("XDG_CURRENT_DESKTOP", "Hyprland");
+        QCOMPARE(Apps::mimeappsFiles(), (QStringList{"/cfg/hyprland-mimeapps.list", "/cfg/mimeapps.list", "/etc/xdg/mimeapps.list",
+                                                     "/data/applications/mimeapps.list", "/usr/share/applications/mimeapps.list"}));
+    }
+
     void appsLaunchTheWayOmarchysLauncherDoes() {
         Apps::Entry app = entry(chromium, "chromium");
         QCOMPARE(Apps::launch(app), (QStringList{"uwsm-app", "--", "gtk-launch", "--", "chromium.desktop"}));

@@ -1,4 +1,6 @@
 #include <QGuiApplication>
+#include <QIcon>
+#include <QImage>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickItem>
@@ -32,6 +34,7 @@
 #include "scriptsource.h"
 #include "shell.h"
 #include "stores.h"
+#include "files.h"
 #include "support.h"
 #include "surface.h"
 #include "theme.h"
@@ -111,6 +114,9 @@ struct Fixture {
     std::unique_ptr<SnippetSource> snippets;
     std::unique_ptr<QuicklinkStore> quicklinks;
     std::unique_ptr<BookmarkSource> bookmarks;
+    std::unique_ptr<FileIndex> fileIndex;
+    std::unique_ptr<Thumbnailer> thumbnails;
+    QString home;
     std::unique_ptr<Backend> backend;
     std::unique_ptr<JsonStore> state;
     Launcher launcher;
@@ -158,14 +164,22 @@ struct Fixture {
         quicklinks = std::make_unique<QuicklinkStore>(paths.config);
         bookmarks = std::make_unique<BookmarkSource>(files.home, files.configHome, dir.path() + "/runtime/omago",
                                                      paths.cache + "/favicons");
+        // The made-up home's files; no tool makes pictures of them.
+        home = files.home;
+        fileIndex = std::make_unique<FileIndex>(files.home, paths.cache + "/files.idx", files.recentFile);
+        thumbnails = std::make_unique<Thumbnailer>(paths.cache);
+        thumbnails->setProgramPath(dir.path() + "/no-tools");
         backend = std::make_unique<Backend>(Backend::Sources{apps.get(), menu.get(), commands.get(), frecency.get(),
                                                              calculator.get(), rates.get(), windows.get(), themes.get(),
                                                              clipboard.get(), emoji.get(), scripts.get(), snippets.get(), quicklinks.get(),
-                                                             bookmarks.get()},
+                                                             bookmarks.get(), fileIndex.get(), thumbnails.get()},
                                             &platform, hyprland, dir.path() + "/runtime");
         backend->setProgramPath(files.programs);
-        // The made-up browsers' bookmarks, read before the window opens.
+        backend->setMimeapps(files.mimeapps);
+        // The made-up browsers' bookmarks and the home's index, read before
+        // the window opens.
         bookmarks->wait();
+        fileIndex->wait();
         backend->rebuild();
         launcher.setBackend(backend.get());
         state = std::make_unique<JsonStore>(paths.data, paths.database() + "/state.json", 1);
@@ -335,6 +349,45 @@ private slots:
         const QJsonObject json = f.surface->timingsJson().last().toObject();
         QVERIFY(json.value("requestToFrameMs").toDouble() >= 0);
         QVERIFY(json.value("requestToFrameMs").toDouble() < 5000);
+    }
+
+    void aLargeIconIsDrawnFromTheThemesScalablePicture() {
+        // A theme with a 16 px picture in red and a scalable one in blue:
+        // the detail pane's large icon has an address of its own, at its own
+        // size, and comes from the scalable picture, never the small one
+        // blown up.
+        QTemporaryDir dir;
+        const QString theme = dir.path() + "/omago-test";
+        QVERIFY(QDir().mkpath(theme + "/16x16/places") && QDir().mkpath(theme + "/scalable/places"));
+        QFile index(theme + "/index.theme");
+        QVERIFY(index.open(QIODevice::WriteOnly));
+        index.write("[Icon Theme]\nName=omago-test\nDirectories=16x16/places,scalable/places\n\n"
+                    "[16x16/places]\nSize=16\nType=Fixed\n\n"
+                    "[scalable/places]\nSize=128\nMinSize=8\nMaxSize=512\nType=Scalable\n");
+        index.close();
+        QImage small(16, 16, QImage::Format_ARGB32);
+        small.fill(Qt::red);
+        QVERIFY(small.save(theme + "/16x16/places/folder.png"));
+        QFile svg(theme + "/scalable/places/folder.svg");
+        QVERIFY(svg.open(QIODevice::WriteOnly));
+        svg.write("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"128\" height=\"128\">"
+                  "<rect width=\"128\" height=\"128\" fill=\"#0000ff\"/></svg>");
+        svg.close();
+
+        const QStringList paths = QIcon::themeSearchPaths();
+        const QString name = QIcon::themeName();
+        QIcon::setThemeSearchPaths({dir.path()});
+        QIcon::setThemeName("omago-test");
+        Icons icons;
+        QCOMPARE(icons.source("folder"), QStringLiteral("image://icon/folder"));
+        QCOMPARE(icons.source("x-nothing-here|folder", 64), QStringLiteral("image://icon/folder?64"));
+        IconProvider provider;
+        QSize size;
+        const QImage large = provider.requestPixmap("folder?64", &size, QSize()).toImage();
+        QIcon::setThemeSearchPaths(paths);
+        QIcon::setThemeName(name);
+        QCOMPARE(size, QSize(64, 64));
+        QCOMPARE(QColor(large.pixel(32, 32)), QColor(Qt::blue));
     }
 
     void theKeysMoveTheSelectionAndRun() {
@@ -908,6 +961,85 @@ private slots:
         QTest::keyClick(f.window, Qt::Key_Return);
         QCOMPARE(f.launcher.argumentFocus(), 0);
         QVERIFY(f.launcher.shown());
+    }
+
+    void filesAreFoundOpenedAndBrowsedInTheWindow() {
+        Fixture f;
+        QVERIFY(f.open());
+        // Up to five in the root search, below the results.
+        type(f.window, "invoice");
+        const QString invoice = Files::Prefix + f.home + "/Downloads/invoice-1042.pdf";
+        const QString report = Files::Prefix + f.home + "/Documents/Reports/quarterly-report.pdf";
+        QTRY_COMPARE(f.launcher.selectedId(), invoice);
+        QCOMPARE(f.launcher.primaryAction(), QString("Open"));
+        QTest::keyClick(f.window, Qt::Key_Return);
+        QCOMPARE(f.platform.lastStarted().program, QString("xdg-open"));
+        QCOMPARE(f.platform.lastStarted().arguments, QStringList{invoice.mid(Files::Prefix.size())});
+        QTRY_VERIFY(!f.launcher.shown());
+
+        // Search Files opens on the recent files, the one just opened first,
+        // with the detail beside.
+        QVERIFY(f.open());
+        f.launcher.setQuery(QString());
+        type(f.window, "search files");
+        QTRY_COMPARE(f.launcher.selectedId(), QString("builtin:search-files"));
+        QTest::keyClick(f.window, Qt::Key_Return);
+        QCOMPARE(f.launcher.viewKind(), QString("files"));
+        QCOMPARE(f.launcher.placeholder(), QString("Search files, or type a path…"));
+        QCOMPARE(f.row(0, RowsModel::TitleRole), QString("Recent Files"));
+        QTRY_COMPARE(f.launcher.selectedId(), invoice);
+        QCOMPARE(f.row(2), report);
+        QTRY_VERIFY(f.find("detail")->isVisible());
+        QCOMPARE(f.launcher.detail().value("category").toString(), QString("file"));
+        QVERIFY(f.launcher.detail().value("info").toList().size() >= 4);
+        // The notes show their text.
+        type(f.window, "notes");
+        QTRY_COMPARE(f.launcher.selectedId(), Files::Prefix + f.home + "/Documents/notes.md");
+        QCOMPARE(f.launcher.detail().value("category").toString(), QString("text"));
+        QVERIFY(f.launcher.detail().value("text").toString().startsWith("# Notes"));
+        // Ctrl+P narrows it to one kind.
+        f.launcher.setQuery(QString());
+        type(f.window, "rep");
+        QTest::keyClick(f.window, Qt::Key_P, Qt::ControlModifier);
+        QCOMPARE(f.launcher.filterTitle(), QString("Folders"));
+        QTRY_VERIFY(f.find("filterChip")->isVisible());
+        QTRY_COMPARE(f.launcher.selectedId(), Files::Prefix + f.home + "/Documents/Reports");
+        // Tab lists the folder, and Esc comes back.
+        QTest::keyClick(f.window, Qt::Key_Tab);
+        QCOMPARE(f.search(), QString("~/Documents/Reports/"));
+        QTRY_COMPARE(f.launcher.selectedId(), report);
+        QTest::keyClick(f.window, Qt::Key_Escape);
+        QCOMPARE(f.search(), QString("rep"));
+        QCOMPARE(f.launcher.filterTitle(), QString("Folders"));
+        // Round the kinds, back to all of them.
+        QStringList kinds;
+        for (int i = 0; i < 6; ++i) {
+            QTest::keyClick(f.window, Qt::Key_P, Qt::ControlModifier);
+            kinds << f.launcher.filterTitle();
+        }
+        QCOMPARE(kinds, QStringList({"Documents", "Images", "Audio & Video", "PDFs", "Code", "All Files"}));
+        QTRY_VERIFY(!f.find("filterChip")->isVisible());
+
+        // A path typed lists it; Ctrl+O opens a file with another app.
+        f.launcher.setQuery(QString());
+        type(f.window, "~/Downloads/inv");
+        QTRY_COMPARE(f.launcher.selectedId(), invoice);
+        QCOMPARE(f.row(0, RowsModel::TitleRole), QString("~/Downloads"));
+        QTest::keyClick(f.window, Qt::Key_O, Qt::ControlModifier);
+        QCOMPARE(f.launcher.viewKind(), QString("open-with"));
+        QCOMPARE(f.launcher.viewTitle(), QString("Open “invoice-1042.pdf” With"));
+        QTRY_VERIFY(f.launcher.selectedId().startsWith(Backend::OpenWithPrefix));
+        QTest::keyClick(f.window, Qt::Key_Escape);
+        QCOMPARE(f.launcher.viewKind(), QString("files"));
+
+        // Ctrl+D asks before the trash; Esc keeps the file.
+        QTest::keyClick(f.window, Qt::Key_D, Qt::ControlModifier);
+        QVERIFY(f.launcher.alertShown());
+        QCOMPARE(f.launcher.alertTitle(), QString("Move to Trash?"));
+        QTest::keyClick(f.window, Qt::Key_Escape);
+        QVERIFY(!f.launcher.alertShown());
+        QVERIFY(QFile::exists(f.home + "/Downloads/invoice-1042.pdf"));
+        QVERIFY2(f.warnings.isEmpty(), qPrintable(f.warnings.join('\n')));
     }
 
     void aSnippetIsWrittenAndEditedInTheWindow() {

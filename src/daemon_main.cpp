@@ -35,6 +35,7 @@
 #include "config.h"
 #include "bookmarks.h"
 #include "demo.h"
+#include "files.h"
 #include "transfer.h"
 #include "hyprland.h"
 #include "icons.h"
@@ -240,11 +241,22 @@ int main(int argc, char *argv[]) {
     Private::makeDirectory(paths.cache, favicons);
     BookmarkSource bookmarks(demo ? made.home : QDir::homePath(),
                              demo ? made.configHome : QFileInfo(paths.config).absolutePath(), runtime + "/omago", favicons);
+    // The home folder's index, kept in Omago's cache, and what GTK apps
+    // opened lately: the demo's made-up home and its own list. Pictures of
+    // PDFs and videos are made into the cache too; a file manager's are
+    // looked up in the shared thumbnail cache, but not for the demo.
+    const QString cacheHome = QFileInfo(paths.cache).absolutePath();
+    const QString home = demo ? made.home : QDir::homePath();
+    FileIndex files(home, paths.cache + "/files.idx",
+                    demo ? made.recentFile : QFileInfo(paths.data).absolutePath() + "/recently-used.xbel");
+    Thumbnailer thumbnails(paths.cache, demo ? QString() : cacheHome);
     Backend backend({&apps, &menu, &commands, &frecency, &calculator, &rates, &windows, &themes, &clipboard, &emoji, &scripts,
-                     &snippets, &quicklinks, &bookmarks},
+                     &snippets, &quicklinks, &bookmarks, &files, &thumbnails},
                     platform, &hyprland, runtime);
-    if (demo)
+    if (demo) {
         backend.setProgramPath(made.programs);
+        backend.setMimeapps(made.mimeapps);
+    }
     QObject::connect(&backend, &Backend::failed, &app,
                      [](const QString &message) { qWarning("omago: %s", qPrintable(message)); });
     // The demo's history is made up and never watches the real clipboard.

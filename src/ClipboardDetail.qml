@@ -13,6 +13,9 @@ Item {
     readonly property var info: pane.detail.info || []
     readonly property bool hasImage: (pane.detail.image || "") !== ""
     readonly property bool hasColor: (pane.detail.color || "") !== ""
+    // A file with nothing to show: its type's icon, large.
+    readonly property bool hasIcon: !hasImage && !hasColor && (pane.detail.text || "") === ""
+                                    && (pane.detail.icon || "") !== ""
 
     Rectangle {
         id: preview
@@ -29,9 +32,23 @@ Item {
         border.color: Qt.alpha(theme.foreground, 0.1)
         clip: true
 
+        Image {
+            objectName: "fileIcon"
+            visible: pane.hasIcon
+            anchors.centerIn: parent
+            width: pane.px(64)
+            height: pane.px(64)
+            // Its own address at its own size, so it isn't the row's small
+            // picture blown up; never drawn larger than the theme has it.
+            source: pane.hasIcon ? icons.source(pane.detail.icon, Math.round(width * Screen.devicePixelRatio)) : ""
+            sourceSize.width: width * Screen.devicePixelRatio
+            sourceSize.height: height * Screen.devicePixelRatio
+            fillMode: Image.Pad
+        }
+
         Text {
             objectName: "clipboardText"
-            visible: !pane.hasImage && !pane.hasColor
+            visible: !pane.hasImage && !pane.hasColor && !pane.hasIcon
             anchors.fill: parent
             anchors.margins: pane.px(12)
             textFormat: Text.PlainText

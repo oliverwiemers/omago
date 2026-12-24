@@ -159,7 +159,7 @@ RootSearch::Candidate Quicklinks::fallbackCandidate(const Link &link, const QStr
 }
 
 QList<RootSearch::Action> Quicklinks::openActions(const QString &openWith) {
-    const RootSearch::Action browser{"open-browser", Text::tr("Open in Browser"), {}, "primary", QStringLiteral(u"\uf35d")};
+    const RootSearch::Action browser{"open-browser", Text::tr("Open in Browser"), {}, "primary", QStringLiteral(u"\uf08e")};
     const RootSearch::Action privately{"open-private", Text::tr("Open in Private Window"), {}, "primary",
                                        QStringLiteral(u"\uf21b")};
     const RootSearch::Action webapp{"open-webapp", Text::tr("Open as Web App"), {}, "primary", QStringLiteral(u"\uf2d0")};

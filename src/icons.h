@@ -19,7 +19,10 @@ public:
 
     // The address to load the icon from, or nothing when it isn't a picture
     // or isn't there, so the window never asks for an image it can't have.
-    Q_INVOKABLE QString source(const QString &icon);
+    // side, when given, asks for that size in the address itself: Qt keeps
+    // one picture per address, so without it a large view of an icon reuses
+    // the small one a row already asked for, and draws it blown up.
+    Q_INVOKABLE QString source(const QString &icon, int side = 0);
     QString glyphFont() const { return m_glyphFont; }
 
 private:
