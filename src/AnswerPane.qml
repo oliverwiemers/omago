@@ -9,7 +9,7 @@ Item {
     property real unit: 1
     function px(v) { return Math.round(v * pane.unit) }
 
-    // {question, answer, error, note, done} each.
+    // {question, answer, plain, error, note, done} each.
     property var turns: []
     property bool running: false
     property string status: ""
@@ -85,8 +85,9 @@ Item {
                         objectName: "aiAnswer"
                         visible: text !== ""
                         width: parent.width
-                        // Made safe in C++ first: no pictures, no raw HTML.
-                        textFormat: Text.MarkdownText
+                        // Made safe in C++ first: no pictures, no raw HTML. A
+                        // text that replaces the selection shows as it is.
+                        textFormat: turnItem.turn.plain ? Text.PlainText : Text.MarkdownText
                         text: turnItem.turn.answer || ""
                         wrapMode: Text.Wrap
                         color: theme.foreground

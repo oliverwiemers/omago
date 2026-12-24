@@ -114,6 +114,40 @@ private:
 // the text could name.
 QString safeMarkdown(const QString &text);
 
+// An AI command: an instruction carried out on a piece of text (the
+// selection, a clipboard entry), Omago's own or one from [[ai.commands]].
+struct Command {
+    QString id;      // after ai-command: in a command's id
+    QString title;   // as shown: translated, for Omago's own
+    QString english; // the title in English, which is searched too
+    QString prompt;  // what the model is asked to do with the text, in English for Omago's own
+    // replace: the result takes the text's place, in the background;
+    // preview: it is shown first, with Replace Selection;
+    // copy: it goes to the clipboard, in the background;
+    // answer: it is shown, an answer about the text rather than a new text;
+    // chat: Ask AI, about the text.
+    QString output;
+    QString glyph = {};
+    QStringList keywords = {};
+};
+// Omago's own, their titles translated into the language Omago is shown in.
+QList<Command> builtinCommands();
+// What the user's [[ai.commands]] may say as output.
+QStringList commandOutputs();
+// A command's id from its name: "Fix Tone!" is fix-tone.
+QString commandId(const QString &name);
+// The instructions every command goes with, for the model.
+QString commandSystem();
+// The message for a command on `text`: the prompt, then the text set apart,
+// unless the prompt (already expanded) put it in itself.
+QString commandMessage(const QString &prompt, const QString &text, bool textInPrompt);
+// A question about a text, with the text set apart.
+QString aboutMessage(const QString &text, const QString &question);
+// An answer to put in place of `original`: the wrapping a model may add
+// (a code fence, quotes) taken off, and the original's own leading and
+// trailing whitespace kept, so a selection is replaced exactly.
+QString pasteable(const QString &answer, const QString &original);
+
 // Omarchy's local models (`omarchy models`), as its status file lists them:
 // the text model that runs, and where it listens.
 struct LocalModel {

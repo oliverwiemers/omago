@@ -285,6 +285,8 @@ QList<RootSearch::Candidate> Backend::textRows() const {
         translate.subtitle = tr("To %1").arg(Translation::name(translationTarget()));
         rows << translate;
     }
+    // What AI can do with it.
+    rows += aiTextRows();
     if (m_subject->kind == "text") {
         rows << row("save-snippet", tr("Save as Snippet"), QStringLiteral(u"\uf036"), {"snippet", "save", "keep"});
         if (text.size() <= SearchableLength) {
@@ -314,6 +316,7 @@ QList<RootSearch::Section> Backend::textSections(const QString &query, const Roo
     static const QStringList fitting{"open-link", "open-files", "show-files", "copy-paths",
                                      "json",      "base64-decode", "url-decode", "translate"};
     RootSearch::Section suggestions{QStringLiteral("suggestions"), tr("Suggestions"), {}};
+    RootSearch::Section ai{QStringLiteral("ai"), tr("AI"), {}};
     RootSearch::Section transforms{QStringLiteral("transform"), tr("Transform"), {}};
     RootSearch::Section searches{QStringLiteral("search"), tr("Search"), {}};
     // A sentence is offered for translation first; a word or an identifier
@@ -323,6 +326,8 @@ QList<RootSearch::Section> Backend::textSections(const QString &query, const Roo
         const QString what = c.id.mid(TextPrefix.size());
         if (what == "translate" && !words)
             searches.rows.prepend(c);
+        else if (what.startsWith(QLatin1String("ai:")))
+            ai.rows << c;
         else if (fitting.contains(what))
             suggestions.rows << c;
         else if (what.startsWith(SearchPrefix) || what == "save-snippet")
@@ -330,8 +335,14 @@ QList<RootSearch::Section> Backend::textSections(const QString &query, const Roo
         else
             transforms.rows << c;
     }
+    // Prose has AI first; a word, or code to decode, its transforms.
+    const bool prose = words && std::all_of(suggestions.rows.cbegin(), suggestions.rows.cend(), [](const RootSearch::Candidate &c) {
+                           return c.id == TextPrefix + "translate";
+                       });
     QList<RootSearch::Section> out;
-    for (const RootSearch::Section &section : {suggestions, transforms, searches})
+    for (const RootSearch::Section &section :
+         prose ? QList<RootSearch::Section>{suggestions, ai, transforms, searches}
+               : QList<RootSearch::Section>{suggestions, transforms, ai, searches})
         if (!section.rows.isEmpty())
             out << section;
     return out;
@@ -358,6 +369,12 @@ QString Backend::textResult(const QString &id) const {
 QList<RootSearch::Action> Backend::textActions(const RootSearch::Candidate &c) const {
     if (!m_subject)
         return {};
+    // An AI command's row.
+    if (c.id.startsWith(TextPrefix + QLatin1String("ai:"))) {
+        RootSearch::Candidate command = c;
+        command.kind = QStringLiteral("ai-command");
+        return aiActions(command);
+    }
     const QString what = c.id.mid(TextPrefix.size());
     const QString app = RootSearch::appName(appEntries(), m_activeClass);
     const RootSearch::Action copy{"copy", tr("Copy to Clipboard"), "", "primary", QStringLiteral(u"\uf0c5")};
@@ -400,6 +417,11 @@ Outcome Backend::textAction(const RootSearch::Candidate &c, const QString &actio
     done.close = true;
     if (what.startsWith(SearchPrefix))
         return perform(what.mid(SearchPrefix.size()), QStringLiteral("open"), text.simplified());
+    if (what.startsWith(QLatin1String("ai:"))) {
+        RootSearch::Candidate command = c;
+        command.kind = QStringLiteral("ai-command");
+        return aiAction(command, action, QString(), {});
+    }
     if (what == "translate") {
         Outcome next;
         next.push = translateView(text, QString(), m_subject->fromSelection);

@@ -365,6 +365,11 @@ public:
     const QList<AiTurn> &aiTurns() const { return m_ai.turns; }
     bool aiRunning() const { return m_ai.running; }
     bool aiSetup() const { return m_ai.setup; }
+    // An AI command's answer meant to take its text's place: shown as the
+    // text it is, not as Markdown.
+    bool aiReplaces() const { return m_ai.replaces; }
+    // Ask AI About This: a text the questions are about.
+    bool aiHasContext() const { return !m_ai.context.isEmpty(); }
     // Who answers, as last asked: "Claude", a local model's name.
     QString aiProviderName() const { return m_ai.provider; }
     QString aiModel() const { return m_ai.model; }
@@ -374,6 +379,10 @@ public:
     void startChat(const QString &question, const QString &shown, const QString &system, bool fromSelection);
     // The instructions every Quick AI question goes with.
     static QString quickSystem();
+    // AI commands, Omago's own and the config's: on the root search as
+    // ai-command:<id>, and in the text view as text:ai:<id>.
+    static const QString AiCommandPrefix;
+    QList<Ai::Command> aiCommands() const;
 
     // Where the redirect pages for web searches are written.
     QString runtimeDirectory() const { return m_runtime; }
@@ -738,6 +747,17 @@ private:
         bool setup = false;
         bool stopping = false;
         Ai::Reader reader = Ai::Reader();
+        // An AI command's: the text it works on, and whether its answer is
+        // meant to take the text's place.
+        QString original = {};
+        bool replaces = false;
+        // Ask AI About This: the text the first question is about.
+        QString context = {};
+        // Run in the background, with no view: replace or copy once done,
+        // into the window that was in front (its address) for a replace.
+        QString deliver = {};
+        QString window = {};
+        QString title = {};
     };
     AiChat m_ai;
     // Counts the requests, so what comes for one that was replaced is let be.
@@ -761,6 +781,19 @@ private:
     // The answer the ai view's rows act on: the last one that came.
     const AiTurn *lastAnswer() const;
     Outcome storeAiKey(const QString &provider, const QString &key);
+    std::optional<Ai::Command> aiCommand(const QString &id) const;
+    RootSearch::Candidate aiCommandCandidate(const Ai::Command &command) const;
+    QList<RootSearch::Candidate> aiTextRows() const;
+    // Runs a command on `text`: a view to show for a preview, an answer or
+    // a chat, or the window closed while it runs in the background.
+    Outcome runAiCommand(const Ai::Command &command, const QString &text, bool fromSelection);
+    // Puts a background command's result where it goes, or says why not.
+    void deliverAi(bool stopped);
+    // While a command starts, it answers for itself rather than deliverAi.
+    bool m_aiStarting = false;
+    // Whether the window shows, so the selection is read without pressing
+    // Ctrl+C into Omago itself.
+    bool m_shown = false;
 
     // The hosts in ~/.ssh/config, read when SSH Hosts opens.
     QList<Ssh::Host> m_sshHosts;

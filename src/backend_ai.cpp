@@ -13,10 +13,14 @@
 #include <QStandardPaths>
 #include <QUrl>
 
+#include "hyprland.h"
+#include "placeholders.h"
 #include "platform.h"
 #include "textactions.h"
+#include "translation.h"
 
 const QString Backend::AiPrefix = QStringLiteral("ai:");
+const QString Backend::AiCommandPrefix = QStringLiteral("ai-command:");
 
 namespace {
 
@@ -24,6 +28,8 @@ const QString NewId = QStringLiteral("ai:new");
 const QString AskId = QStringLiteral("ai:ask");
 const QString AnswerId = QStringLiteral("ai:answer");
 const QString SetupPrefix = QStringLiteral("ai:setup:");
+// An AI command's row in the text view: text:ai:<id>.
+const QString TextCommandPrefix = QStringLiteral("ai:");
 // Sparkles, Material Design's "creation".
 const QString Glyph = QStringLiteral(u"\U000F0674");
 constexpr int PreviewLength = 80;
@@ -107,6 +113,7 @@ void Backend::askAi() {
         m_ai.running = false;
         emit changed();
         emit aiChanged();
+        deliverAi(false);
         return;
     }
     QPointer<Backend> self(this);
@@ -121,6 +128,7 @@ void Backend::askAi() {
             self->m_ai.setup = setup;
             emit self->changed();
             emit self->aiChanged();
+            self->deliverAi(false);
             return;
         }
         self->streamAi(*provider);
@@ -315,6 +323,7 @@ void Backend::endAi(int request, int exitCode) {
     }
     emit changed();
     emit aiChanged();
+    deliverAi(stopped);
 }
 
 const Backend::AiTurn *Backend::lastAnswer() const {
@@ -417,7 +426,7 @@ QList<RootSearch::Action> Backend::aiActions(const RootSearch::Candidate &c) con
     if (c.kind == "ai-ask")
         return {RootSearch::Action{"ask", m_ai.turns.isEmpty() ? tr("Ask") : tr("Ask a Follow-up"), "↵", "primary",
                                    QStringLiteral(u"\uf1d8")}};
-    if (c.kind == "ai-setup")
+    if (c.kind == "ai-setup" || c.kind == "ai-command")
         return {RootSearch::Action{"open", c.title, "↵", "primary", c.glyph}};
     if (c.kind != "ai-answer")
         return {};
@@ -428,7 +437,7 @@ QList<RootSearch::Action> Backend::aiActions(const RootSearch::Candidate &c) con
     QList<RootSearch::Action> list;
     // The selection is still selected in the window behind, so a paste
     // puts the answer in its place.
-    if (m_ai.fromSelection)
+    if (m_ai.fromSelection && m_ai.replaces)
         list << RootSearch::Action{"paste", tr("Replace Selection"), "", "primary", QStringLiteral(u"\uf0ea")} << copy;
     else
         list << copy << paste;
@@ -461,7 +470,11 @@ Outcome Backend::aiAction(const RootSearch::Candidate &c, const QString &action,
         if (m_ai.running)
             return failure(tr("The answer is still being written"), tr("Stop it with Ctrl+. first"));
         if (m_ai.turns.isEmpty()) {
-            startChat(question, QString(), quickSystem(), false);
+            // Ask AI About This: the first question goes with the text.
+            const QString context = m_ai.context;
+            const bool selected = m_ai.fromSelection;
+            startChat(context.isEmpty() ? question : Ai::aboutMessage(context, question), question, quickSystem(), selected);
+            m_ai.context = context;
         } else {
             AiTurn turn;
             turn.question = question;
@@ -475,6 +488,51 @@ Outcome Backend::aiAction(const RootSearch::Candidate &c, const QString &action,
         Outcome asked;
         asked.clear = true;
         return asked;
+    }
+    if (c.kind == "ai-command") {
+        const bool fromText = c.id.startsWith(TextPrefix);
+        const QString id = fromText ? c.id.mid(TextPrefix.size() + TextCommandPrefix.size()) : c.id.mid(AiCommandPrefix.size());
+        const std::optional<Ai::Command> command = aiCommand(id);
+        if (!command)
+            return failure(tr("There is no AI command %1").arg(id));
+        if (fromText) {
+            if (!m_subject)
+                return failure(tr("The text is gone"));
+            return runAiCommand(*command, m_subject->text, m_subject->fromSelection);
+        }
+        // From the search or a key binding: on what is selected in the
+        // window in front, read first. Ctrl+C is pressed for it only while
+        // Omago isn't shown, or it would go to Omago.
+        QPointer<Backend> self(this);
+        const Ai::Command run = *command;
+        const bool background = run.output == "replace" || run.output == "copy";
+        readSelection(m_config.selectionCopyFallback && !m_shown, [self, run, background](const Subject &subject) {
+            if (!self)
+                return;
+            if (subject.text.trimmed().isEmpty()) {
+                self->hud(tr("Nothing is selected"), true);
+                return;
+            }
+            if (background) {
+                const Outcome ran = self->runAiCommand(run, subject.text, true);
+                if (ran.push)
+                    emit self->subjectReady(*ran.push);
+                else if (ran.toast && ran.toast->failure)
+                    self->hud(ran.toast->message.isEmpty() ? ran.toast->title : ran.toast->message, true);
+                return;
+            }
+            // The view first: opening it leaves an earlier chat, which stops.
+            emit self->subjectReady(aiView(run.title, true));
+            const Outcome ran = self->runAiCommand(run, subject.text, true);
+            if (ran.toast && ran.toast->failure)
+                emit self->failed(ran.toast->message.isEmpty() ? ran.toast->title : ran.toast->message);
+        });
+        if (!background)
+            return Outcome();
+        Outcome working;
+        working.close = true;
+        working.hud = tr("%1…").arg(run.title);
+        return working;
     }
     if (c.kind == "ai-setup") {
         const QString how = c.id.mid(SetupPrefix.size());
@@ -523,7 +581,8 @@ Outcome Backend::aiAction(const RootSearch::Candidate &c, const QString &action,
             return failure(tr("There is no answer"), m_ai.turns.last().error);
         return failure(tr("The answer isn't there yet"));
     }
-    const QString text = answer->answer;
+    // A command's result as it would take the text's place.
+    const QString text = m_ai.replaces ? Ai::pasteable(answer->answer, m_ai.original) : answer->answer;
     if (action == "text-actions") {
         Outcome next;
         View view = textView(text, m_ai.fromSelection);
@@ -575,4 +634,165 @@ Outcome Backend::storeAiKey(const QString &provider, const QString &key) {
     Outcome back;
     back.back = true;
     return back;
+}
+
+QList<Ai::Command> Backend::aiCommands() const {
+    QList<Ai::Command> commands = Ai::builtinCommands();
+    QSet<QString> ids;
+    for (const Ai::Command &command : std::as_const(commands))
+        ids << command.id;
+    for (const Config::AiCommand &own : m_config.aiCommands) {
+        Ai::Command command;
+        const QString base = Ai::commandId(own.name);
+        command.id = base;
+        for (int n = 2; ids.contains(command.id); ++n)
+            command.id = base + '-' + QString::number(n);
+        ids << command.id;
+        command.title = own.name.trimmed();
+        command.english = command.title;
+        command.prompt = own.prompt;
+        command.output = own.output;
+        command.glyph = Glyph;
+        commands << command;
+    }
+    return commands;
+}
+
+std::optional<Ai::Command> Backend::aiCommand(const QString &id) const {
+    for (const Ai::Command &command : aiCommands())
+        if (command.id == id)
+            return command;
+    return std::nullopt;
+}
+
+RootSearch::Candidate Backend::aiCommandCandidate(const Ai::Command &command) const {
+    RootSearch::Candidate c;
+    c.id = AiCommandPrefix + command.id;
+    c.type = QStringLiteral("command");
+    c.kind = QStringLiteral("ai-command");
+    c.title = command.title;
+    c.subtitle = tr("AI");
+    c.glyph = command.glyph.isEmpty() ? Glyph : command.glyph;
+    c.keywords = command.keywords;
+    c.keywords << QStringLiteral("ai") << QStringLiteral("selection");
+    // Found by its English title too, whatever language it is shown in.
+    if (command.english != command.title)
+        c.keywords << command.english;
+    c.typeLabel = tr("Command");
+    // Among the results once typed, not in the empty search's list.
+    c.when = RootSearch::When::Searching;
+    return c;
+}
+
+QList<RootSearch::Candidate> Backend::aiTextRows() const {
+    QList<RootSearch::Candidate> rows;
+    if (!m_config.ai || !m_subject || m_subject->kind != "text")
+        return rows;
+    for (const Ai::Command &command : aiCommands()) {
+        // A text row like the others, so a query ranks them together; its
+        // id says it is an AI command's.
+        RootSearch::Candidate c = aiCommandCandidate(command);
+        c.id = TextPrefix + TextCommandPrefix + command.id;
+        c.kind = QStringLiteral("text");
+        c.typeLabel.clear();
+        c.subtitle.clear();
+        c.when = RootSearch::When::Always;
+        rows << c;
+    }
+    return rows;
+}
+
+Outcome Backend::runAiCommand(const Ai::Command &command, const QString &text, bool fromSelection) {
+    if (!m_config.ai)
+        return failure(tr("AI is turned off"), tr("[ai] enabled is false in config.toml"));
+    if (text.trimmed().isEmpty())
+        return failure(tr("There is no text to work on"));
+    stopAi();
+    m_ai = AiChat();
+    m_ai.fromSelection = fromSelection;
+    m_ai.title = command.title;
+    if (command.output == "chat") {
+        // Asked once the first question is typed.
+        m_ai.context = text;
+        emit changed();
+        emit aiChanged();
+        Outcome next;
+        next.push = aiView(command.title, fromSelection);
+        return next;
+    }
+    // Omago's prompts name the language it is shown in; the user's own may
+    // use the placeholders a snippet does, {selection} among them.
+    QString prompt = command.prompt;
+    const Translation::Language *language = Translation::language(Translation::codeFor(QLocale()));
+    prompt.replace(QStringLiteral("{language}"), language ? QString::fromUtf8(language->name) : QStringLiteral("English"));
+    const bool textInPrompt = Placeholders::uses(prompt, QStringLiteral("selection"));
+    const Placeholders::Expansion expanded = Placeholders::expand(prompt, {}, placeholderEnv(text), Placeholders::Use::Snippet);
+    if (!expanded.error.isEmpty())
+        return failure(tr("%1 can't be run").arg(command.title), expanded.error);
+    m_ai.system = Ai::commandSystem();
+    m_ai.original = text;
+    m_ai.replaces = command.output == "replace" || command.output == "preview";
+    const bool background = command.output == "replace" || command.output == "copy";
+    if (background) {
+        m_ai.deliver = command.output;
+        m_ai.window = m_hyprland ? m_hyprland->activeWindow() : QString();
+    }
+    AiTurn turn;
+    turn.question = Ai::commandMessage(expanded.text, text, textInPrompt);
+    turn.shown = tr("%1: %2").arg(command.title, TextActions::preview(text.simplified(), PreviewLength));
+    m_ai.turns << turn;
+    m_aiStarting = true;
+    askAi();
+    m_aiStarting = false;
+    const bool failedNow = m_ai.turns.last().failed;
+    if (!background || (failedNow && m_ai.setup)) {
+        // Nothing can be asked yet: the chat's view offers to set one up,
+        // and the answer comes there once one is.
+        m_ai.deliver.clear();
+        Outcome next;
+        next.push = aiView(command.title, fromSelection);
+        return next;
+    }
+    if (failedNow) {
+        m_ai.deliver.clear();
+        return failure(tr("%1 can't be run").arg(command.title), m_ai.turns.last().error);
+    }
+    Outcome working;
+    working.close = true;
+    working.hud = tr("%1…").arg(command.title);
+    return working;
+}
+
+void Backend::deliverAi(bool stopped) {
+    // A command started just now says how it went itself.
+    if (m_ai.deliver.isEmpty() || m_ai.turns.isEmpty() || m_aiStarting || m_ai.running)
+        return;
+    const QString how = m_ai.deliver;
+    m_ai.deliver.clear();
+    const AiTurn &turn = m_ai.turns.last();
+    if (stopped)
+        return;
+    if (turn.failed) {
+        // Nothing is set up: the window opens to set something up.
+        if (m_ai.setup)
+            emit subjectReady(aiView(m_ai.title, m_ai.fromSelection));
+        else
+            hud(tr("%1: %2").arg(m_ai.title, turn.error), true);
+        return;
+    }
+    const QString text = Ai::pasteable(turn.answer, m_ai.original);
+    // A text cut short never replaces the selection.
+    if (!turn.note.isEmpty()) {
+        copy(text);
+        hud(tr("%1, so it is on the clipboard").arg(turn.note));
+        return;
+    }
+    // Into the window the text was selected in, while it is still in front
+    // and Omago isn't.
+    if (how == "replace" && !m_shown && (!m_hyprland || m_hyprland->activeWindow() == m_ai.window)) {
+        paste(text);
+        return;
+    }
+    copy(text);
+    hud(how == "replace" ? tr("Another window is in front, so the result is on the clipboard") : tr("Copied to Clipboard"));
 }

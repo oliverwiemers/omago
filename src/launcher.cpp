@@ -310,8 +310,11 @@ QString Launcher::placeholder() const {
         return tr("Search text actions…");
     if (view.kind == "translate")
         return tr("Translate to another language…");
-    if (view.kind == "ai")
-        return m_backend && !m_backend->aiTurns().isEmpty() ? tr("Ask a follow-up…") : tr("Ask anything…");
+    if (view.kind == "ai") {
+        if (m_backend && !m_backend->aiTurns().isEmpty())
+            return tr("Ask a follow-up…");
+        return m_backend && m_backend->aiHasContext() ? tr("Ask about the text…") : tr("Ask anything…");
+    }
     if (view.kind == "audio-outputs" || view.kind == "audio-inputs" || view.kind == "bluetooth")
         return tr("Search devices…");
     if (view.kind == "wifi")
@@ -1604,8 +1607,11 @@ QVariantList Launcher::aiTurns() const {
     if (!m_backend)
         return turns;
     for (const Backend::AiTurn &turn : m_backend->aiTurns())
+        // A text meant to replace the selection is shown as it will be
+        // pasted; an answer as Markdown, made safe.
         turns << QVariantMap{{"question", turn.shown},
-                             {"answer", Ai::safeMarkdown(turn.answer)},
+                             {"answer", m_backend->aiReplaces() ? turn.answer.trimmed() : Ai::safeMarkdown(turn.answer)},
+                             {"plain", m_backend->aiReplaces()},
                              {"error", turn.failed ? turn.error : QString()},
                              {"note", turn.note},
                              {"done", turn.done}};

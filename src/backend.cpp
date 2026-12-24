@@ -173,9 +173,9 @@ void Backend::setConfig(const Config &config) {
         files.hidden = m_config.filesHidden;
         files.ignore = m_config.filesIgnore;
         m_sources.files->setSettings(files);
-        // The projects come and go with root_search.
-        m_rebuild.start();
     }
+    // Projects come and go with root_search, AI commands with [ai].
+    m_rebuild.start();
     ++m_calculatorRevision;
     emit changed();
 }
@@ -194,6 +194,10 @@ void Backend::rebuild() {
     const QList<RootSearch::Candidate> builtins = RootSearch::builtins();
     next += builtins;
     next += RootSearch::windowCommandCandidates();
+    // AI commands work on the selection from the search, too.
+    if (m_config.ai)
+        for (const Ai::Command &command : aiCommands())
+            next << aiCommandCandidate(command);
     if (m_sources.scripts)
         for (const Scripts::Command &command : m_sources.scripts->commands())
             next << scriptCandidate(command);
@@ -702,6 +706,11 @@ QList<RootSearch::Action> Backend::actions(const QString &id, const QString &que
     if (!c)
         return {};
     QList<RootSearch::Action> list = RootSearch::actionsFor(*c);
+    // An AI command says what it does on ↵.
+    if (c->kind == "ai-command" && !list.isEmpty()) {
+        list[0].title = c->title;
+        list[0].icon = c->glyph;
+    }
     if (c->kind == "snippet" && !list.isEmpty()) {
         // Pasted where the keyboard goes back to, named as Clipboard History names it.
         const QString app = RootSearch::appName(appEntries(), m_activeClass);
@@ -803,7 +812,7 @@ Outcome Backend::perform(const QString &id, const QString &action, const QString
         return textAction(c, action);
     if (c.kind == "translation" || c.kind == "translation-result" || c.kind == "translate-language")
         return translationAction(c, action, query);
-    if (c.kind.startsWith(QLatin1String("ai-")))
+    if (c.kind.startsWith(QLatin1String("ai-")) && !shared)
         return aiAction(c, action, query, arguments);
     if ((id == "builtin:ai-key-anthropic" || id == "builtin:ai-key-openai") && action == "open") {
         // Asked in a masked field; it goes to the keyring on secret-tool's
@@ -2065,6 +2074,7 @@ Outcome Backend::outputAction(const QString &action) {
 }
 
 void Backend::setShown(bool shown) {
+    m_shown = shown;
     m_inlineTimer.stop();
     // An old index is built again in the background, never on a timer.
     if (shown && m_sources.files)

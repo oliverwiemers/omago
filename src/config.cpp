@@ -1,6 +1,8 @@
 // Adapted from the Tuna-style Omago's config.cpp.
 #include "config.h"
 
+#include "ai.h"
+
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -234,6 +236,18 @@ Config Config::parse(const QByteArray &toml, QStringList *problems, bool *readab
         ai.string("url", &config.aiUrl);
         ai.string("effort", &config.aiEffort, {"low", "medium", "high", "xhigh", "max"});
         ai.boolean("fallback", &config.aiFallback);
+        for (const toml::table *entry : ai.tables("commands")) {
+            Section command(*entry, "ai.commands", problems);
+            AiCommand read;
+            command.string("name", &read.name);
+            command.string("prompt", &read.prompt);
+            command.string("output", &read.output, Ai::commandOutputs());
+            command.done();
+            if (read.name.trimmed().isEmpty() || read.prompt.trimmed().isEmpty())
+                *problems << QStringLiteral("line %1: ai.commands needs a name and a prompt").arg(lineOf(*entry));
+            else
+                config.aiCommands << read;
+        }
         ai.done();
     }
     if (const toml::table *table = top.table("windows")) {

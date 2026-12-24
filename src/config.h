@@ -22,6 +22,12 @@ struct Config {
         QString name;
         QString url;
     };
+    // An AI command of the user's own, as [[ai.commands]] writes it.
+    struct AiCommand {
+        QString name;
+        QString prompt;
+        QString output = "preview"; // replace, preview, copy or answer
+    };
 
     // [window]
     double zoom = 1.0;                   // 0.8–1.5, scales the card and its text
@@ -77,6 +83,7 @@ struct Config {
     QString aiUrl = {};    // an OpenAI-compatible service's address
     QString aiEffort = QStringLiteral("low"); // Anthropic's effort, for quick answers
     bool aiFallback = true; // Ask AI among the root's fallbacks
+    QList<AiCommand> aiCommands; // [[ai.commands]]
 
     // [windows]
     int screenGap = 0; // pixels between a placed window and the screen's edge

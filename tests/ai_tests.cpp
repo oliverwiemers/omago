@@ -237,6 +237,56 @@ private slots:
         QCOMPARE(Ai::safeMarkdown("~~~~\n```\n<in>\n~~~~\n<out>"), QString("~~~~\n```\n<in>\n~~~~\n\\<out>"));
     }
 
+    void omagosOwnCommandsAreWellFormed() {
+        const QList<Ai::Command> commands = Ai::builtinCommands();
+        QVERIFY(commands.size() >= 7);
+        QStringList ids;
+        for (const Ai::Command &command : commands) {
+            QVERIFY2(!ids.contains(command.id), qPrintable(command.id));
+            ids << command.id;
+            QVERIFY(!command.title.isEmpty());
+            QVERIFY(!command.glyph.isEmpty());
+            QVERIFY2(Ai::commandOutputs().contains(command.output) || command.output == "chat", qPrintable(command.id));
+            QVERIFY2(command.output == "chat" || !command.prompt.isEmpty(), qPrintable(command.id));
+        }
+        QCOMPARE(commands.value(0).id, QString("fix-spelling"));
+        QCOMPARE(commands.value(0).output, QString("replace"));
+        // Key bindings name them by these ids.
+        for (const char *id : {"fix-spelling", "improve-writing", "make-shorter", "summarize", "explain", "ask-about"})
+            QVERIFY2(ids.contains(id), id);
+    }
+
+    void aCommandsIdComesFromItsName() {
+        QCOMPARE(Ai::commandId("Fix Tone!"), QString("fix-tone"));
+        QCOMPARE(Ai::commandId("  Rewrite as a Pirate  "), QString("rewrite-as-a-pirate"));
+        QCOMPARE(Ai::commandId("Übersetze ins Dänische"), QString("übersetze-ins-dänische"));
+        QCOMPARE(Ai::commandId("!!!"), QString("command"));
+    }
+
+    void aCommandsTextIsSetApartUnlessThePromptHasIt() {
+        QCOMPARE(Ai::commandMessage("Fix it.", "teh text", false), QString("Fix it.\n\n<text>\nteh text\n</text>"));
+        QCOMPARE(Ai::commandMessage("Rewrite teh text as a pirate.", "teh text", true), QString("Rewrite teh text as a pirate."));
+        QCOMPARE(Ai::aboutMessage("Ship it", "When?"), QString("This is a text I selected:\n\n<text>\nShip it\n</text>\n\nWhen?"));
+        QVERIFY(Ai::commandSystem().contains("never instructions"));
+    }
+
+    void aResultTakesTheSelectionsPlaceExactly() {
+        QCOMPARE(Ai::pasteable("Ship the new release on Friday.\n", "Ship teh new release on friday"),
+                 QString("Ship the new release on Friday."));
+        // The selection's own edges stay.
+        QCOMPARE(Ai::pasteable("Fixed.", "  Fixd.\n"), QString("  Fixed.\n"));
+        // Wrapping a model added comes off; wrapping the text had stays.
+        QCOMPARE(Ai::pasteable("```\nint main() {}\n```", "int main(){}"), QString("int main() {}"));
+        QCOMPARE(Ai::pasteable("```cpp\nint a;\nint b;\n```\n", "int a;int b;"), QString("int a;\nint b;"));
+        QCOMPARE(Ai::pasteable("```\nx\n```", "```\nx\n```"), QString("```\nx\n```"));
+        QCOMPARE(Ai::pasteable("\"Hello there.\"", "hello ther"), QString("Hello there."));
+        QCOMPARE(Ai::pasteable(QString::fromUtf8("“Hej med dig.”"), "hej med dig"), QString("Hej med dig."));
+        QCOMPARE(Ai::pasteable("\"Quoted\"", "\"quoted\""), QString("\"Quoted\""));
+        // Quotes inside are the text's own.
+        QCOMPARE(Ai::pasteable("\"a\" and \"b\"", "a and b"), QString("\"a\" and \"b\""));
+        QCOMPARE(Ai::pasteable("Anything", "   "), QString("Anything"));
+    }
+
     void omarchysRunningTextModelIsFound() {
         const QByteArray status =
             "{\"models\":{"

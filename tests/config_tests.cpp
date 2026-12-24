@@ -73,6 +73,15 @@ private slots:
                                             "effort = \"high\"\n"
                                             "fallback = false\n"
                                             "\n"
+                                            "[[ai.commands]]\n"
+                                            "name = \"Rewrite as a Pirate\"\n"
+                                            "prompt = \"Say it as a pirate would: {selection}\"\n"
+                                            "output = \"copy\"\n"
+                                            "\n"
+                                            "[[ai.commands]]\n"
+                                            "name = \"Haiku\"\n"
+                                            "prompt = \"Turn it into a haiku.\"\n"
+                                            "\n"
                                             "[windows]\n"
                                             "screen_gap = 8\n"
                                             "window_gap = 4\n"
@@ -111,6 +120,11 @@ private slots:
         QCOMPARE(config.aiUrl, QString("https://openrouter.ai/api/v1"));
         QCOMPARE(config.aiEffort, QString("high"));
         QVERIFY(!config.aiFallback);
+        QCOMPARE(config.aiCommands.size(), 2);
+        QCOMPARE(config.aiCommands[0].name, QString("Rewrite as a Pirate"));
+        QCOMPARE(config.aiCommands[0].prompt, QString("Say it as a pirate would: {selection}"));
+        QCOMPARE(config.aiCommands[0].output, QString("copy"));
+        QCOMPARE(config.aiCommands[1].output, QString("preview"));
         QCOMPARE(config.screenGap, 8);
         QCOMPARE(config.windowGap, 4);
         // An alias is matched as typed, in any case.
@@ -145,6 +159,27 @@ private slots:
         QCOMPARE(config.popToRootTimeout, 90);
         // The rest of the file still counts.
         QCOMPARE(config.navigation, QString("vim"));
+    }
+
+    void anAiCommandNeedsANameAndAPrompt() {
+        QStringList problems;
+        const Config config = Config::parse("[ai]\n"
+                                            "\n"
+                                            "[[ai.commands]]\n"
+                                            "name = \"No Prompt\"\n"
+                                            "\n"
+                                            "[[ai.commands]]\n"
+                                            "name = \"Loud\"\n"
+                                            "prompt = \"Shout it.\"\n"
+                                            "output = \"shout\"\n"
+                                            "model = \"x\"\n",
+                                            &problems);
+        QCOMPARE(problems, QStringList({"line 3: ai.commands needs a name and a prompt",
+                                        "line 9: ai.commands.output should be one of replace, preview, copy, answer",
+                                        "line 10: ai.commands.model is not a setting"}));
+        // A wrong output keeps the default.
+        QCOMPARE(config.aiCommands.size(), 1);
+        QCOMPARE(config.aiCommands[0].output, QString("preview"));
     }
 
     void unknownSectionsAndBadShapesAreNamed() {

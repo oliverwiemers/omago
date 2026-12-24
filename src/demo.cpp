@@ -41,8 +41,14 @@ namespace {
 QByteArray aiAnswer(const QByteArray &input) {
     const bool anthropic = input.contains("api.anthropic.com");
     const bool followUp = input.contains("\\\"role\\\":\\\"assistant\\\"");
+    // An AI command on the made-up selection.
+    const bool command = input.contains("<text>");
     const QString answer =
-        followUp ? QStringLiteral("For whole gigabytes, give `fd` the size as `+1G`:\n\n```bash\nfd --size +1G . ~\n```")
+        command && input.contains("Summarize") ? QStringLiteral("- The new release ships on **Friday**.")
+        : command && input.contains("Explain")  ? QStringLiteral("It says the new release is planned to go out on Friday.")
+        : command && input.contains("Fix the spelling") ? QStringLiteral("Ship the new release on Friday.")
+        : command ? QStringLiteral("Let's ship the new release on Friday.")
+        : followUp ? QStringLiteral("For whole gigabytes, give `fd` the size as `+1G`:\n\n```bash\nfd --size +1G . ~\n```")
                  : QStringLiteral("Use `fd` with a size filter for single files, or `du` for whole folders:\n\n"
                                   "```bash\nfd --size +500M . ~\ndu -h ~ | sort -rh | head -20\n```\n\n"
                                   "- `fd --size +500M` lists the files over 500 MB.\n"

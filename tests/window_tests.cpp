@@ -982,10 +982,19 @@ private slots:
         QTRY_COMPARE(f.launcher.viewKind(), QString("text"));
         QVERIFY(QTest::qWaitForWindowActive(f.window));
         QCOMPARE(f.row(0, RowsModel::KindRole), QString("section"));
-        // A sentence is offered for translation first, then its transforms.
+        // A sentence is offered for translation first, then what AI can do
+        // with it, then its transforms.
         QCOMPARE(f.row(1), QString("text:translate"));
-        QCOMPARE(f.row(3), QString("text:upper"));
+        QCOMPARE(f.row(3), QString("text:ai:fix-spelling"));
         QTest::keyClick(f.window, Qt::Key_Down);
+        QTRY_COMPARE(f.launcher.selectedId(), QString("text:ai:fix-spelling"));
+        QCOMPARE(f.launcher.primaryAction(), QString("Fix Spelling and Grammar"));
+        int upper = -1;
+        for (int i = 0; i < f.launcher.rows()->rowCount() && upper < 0; ++i)
+            if (f.row(i) == "text:upper")
+                upper = i;
+        QVERIFY(upper > 3);
+        f.launcher.select(upper);
         QTRY_COMPARE(f.launcher.selectedId(), QString("text:upper"));
         QTRY_VERIFY(f.find("detail")->isVisible());
         QCOMPARE(f.launcher.detail().value("text").toString(), QString("SHIP THE NEW RELEASE ON FRIDAY"));
@@ -1626,6 +1635,42 @@ private slots:
         QTRY_VERIFY(!f.launcher.shown());
         QCOMPARE(f.platform.lastRan().program, QString("wl-copy"));
         QVERIFY(f.platform.lastRan().input.startsWith("Use `fd` with a size filter"));
+        QVERIFY2(f.warnings.isEmpty(), qPrintable(f.warnings.join('\n')));
+    }
+
+    void anAiCommandOnTheSelectionShowsTheTextThatReplacesIt() {
+        Fixture f;
+        QVERIFY(f.window);
+        // The made-up desktop's selection.
+        const auto previous = f.platform.respond;
+        f.platform.respond = [previous](const Support::FakePlatform::Call &call) -> std::optional<Support::FakePlatform::Answer> {
+            if (call.program == "wl-paste")
+                return Support::FakePlatform::Answer{0, Demo::output(call.program, call.arguments, call.input), {}};
+            return previous(call);
+        };
+        f.platform.answers["secret-tool"] = {0, "sk-ant-made-up\n", {}};
+        f.surface->prepare();
+        f.launcher.openSelection(0, false);
+        QTRY_COMPARE(f.launcher.viewKind(), QString("text"));
+        QVERIFY(QTest::qWaitForWindowActive(f.window));
+        type(f.window, "improve");
+        QTRY_COMPARE(f.row(0), QString("text:ai:improve-writing"));
+        QTest::keyClick(f.window, Qt::Key_Return);
+        QTRY_COMPARE(f.launcher.viewKind(), QString("ai"));
+        QTRY_COMPARE(f.platform.streams.size(), 1);
+        const Support::FakePlatform::Call curl = f.platform.streams[0].call;
+        f.platform.send(1, Demo::output(curl.program, curl.arguments, curl.input));
+        f.platform.end(1, 0);
+        // Shown as the text it is, to replace the selection with ↵.
+        QTRY_COMPARE(f.find("aiAnswer")->property("text").toString(), QString("Let's ship the new release on Friday."));
+        QCOMPARE(f.find("aiAnswer")->property("textFormat").toInt(), 0);
+        QCOMPARE(f.find("aiQuestion")->property("text").toString(), QString("Improve Writing: Ship the new release on Friday"));
+        QTRY_COMPARE(f.launcher.primaryAction(), QString("Replace Selection"));
+        QTest::keyClick(f.window, Qt::Key_Return);
+        QTRY_VERIFY(!f.launcher.shown());
+        QCOMPARE(f.platform.lastRan().program, QString("wl-copy"));
+        QCOMPARE(f.platform.lastRan().input, QByteArray("Let's ship the new release on Friday."));
+        QTRY_COMPARE(f.platform.lastStarted().program, QString("wtype"));
         QVERIFY2(f.warnings.isEmpty(), qPrintable(f.warnings.join('\n')));
     }
 

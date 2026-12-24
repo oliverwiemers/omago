@@ -186,6 +186,20 @@ ClipboardHistory::Observation copied(const QString &text) {
     return o;
 }
 
+// The request body in the config curl was given on its input.
+QJsonObject sentBody(const QByteArray &config) {
+    QString data = QString::fromUtf8(config).section("data-binary = \"", 1).section('\n', 0, 0);
+    data.chop(1);
+    data.replace("\\\"", "\"").replace("\\\\", "\\");
+    return QJsonDocument::fromJson(data.toUtf8()).object();
+}
+
+// What the last message of that request says.
+QString lastSent(const QByteArray &config) {
+    const QJsonArray messages = sentBody(config).value("messages").toArray();
+    return messages.at(messages.size() - 1).toObject().value("content").toString();
+}
+
 QStringList runsOf(const Support::FakePlatform &platform, const QString &program) {
     QStringList out;
     for (const auto &call : platform.ran)
@@ -662,9 +676,9 @@ private slots:
         QCOMPARE(view.subjectKind, QString("text"));
         desk.backend->setSubject(view);
         auto sections = desk.backend->sections(view, QString(), "all");
-        // JSON is formatted first; the cases and codings follow, then the
-        // searches.
-        QCOMPARE(sectionIds(sections), (QStringList{"suggestions", "transform", "search"}));
+        // JSON is formatted first; the cases and codings follow, then what
+        // AI can do with it, then the searches.
+        QCOMPARE(sectionIds(sections), (QStringList{"suggestions", "transform", "ai", "search"}));
         QCOMPARE(sections[0].rows.value(0).id, QString("text:json"));
         QCOMPARE(sections[0].rows.value(0).subtitle, QString("{ \"a\": [ 2, 3 ], \"b\": 1 }"));
         QStringList transforms;
@@ -673,8 +687,9 @@ private slots:
         QVERIFY(transforms.contains("text:json-minify"));
         QVERIFY(transforms.contains("text:sha256"));
         QVERIFY(!transforms.contains("text:base64-decode"));
-        QCOMPARE(sections[2].rows.value(0).id, QString("text:save-snippet"));
-        QVERIFY(sections[2].rows.value(1).id.startsWith("text:search:"));
+        QCOMPARE(sections[2].rows.value(0).id, QString("text:ai:fix-spelling"));
+        QCOMPARE(sections[3].rows.value(0).id, QString("text:save-snippet"));
+        QVERIFY(sections[3].rows.value(1).id.startsWith("text:search:"));
 
         // A query narrows the rows to one ranked list.
         sections = desk.backend->sections(view, "minify", "all");
@@ -2787,10 +2802,7 @@ private slots:
         QVERIFY(followed.clear);
         QCOMPARE(desk.platform.streams.size(), 2);
         // The first answer goes back as it came, its thinking signed.
-        QString config = QString::fromUtf8(desk.platform.streams[1].call.input);
-        const QString data = config.section("data-binary = \"", 1).section('\n', 0, 0).chopped(1);
-        const QJsonObject body = QJsonDocument::fromJson(QString(data).replace("\\\"", "\"").replace("\\\\", "\\").toUtf8()).object();
-        const QJsonArray messages = body.value("messages").toArray();
+        const QJsonArray messages = sentBody(desk.platform.streams[1].call.input).value("messages").toArray();
         QCOMPARE(messages.size(), 3);
         QCOMPARE(messages[0].toObject().value("content").toString(), QString("how tall is the eiffel tower"));
         const QJsonArray blocks = messages[1].toObject().value("content").toArray();
@@ -2946,6 +2958,213 @@ private slots:
         QVERIFY(input.contains("Authorization: Bearer sk-or-made-up"));
         QVERIFY(input.contains("made-up/model-1"));
         QCOMPARE(desk.backend->aiProviderName(), QString("openrouter.ai"));
+    }
+
+    void anAiCommandReplacesTheSelectionInTheBackground() {
+        Desk desk;
+        desk.platform.answers["secret-tool"] = {0, "sk-ant-made-up\n", {}};
+        QTRY_COMPARE(desk.fake->listeners(), 1);
+        desk.fake->emitEvent("activewindowv2", "deadbeef01");
+        QTRY_COMPARE(desk.hyprland->activeWindow(), QString("0xdeadbeef01"));
+        const View view = Backend::textView("Ship teh new release on friday\n", true);
+        desk.backend->setSubject(view);
+        // A sentence has what AI can do with it right after its suggestions.
+        const auto sections = desk.backend->sections(view, QString(), "all");
+        QCOMPARE(sectionIds(sections).value(1), QString("ai"));
+        QCOMPARE(sections.value(1).rows.value(0).id, QString("text:ai:fix-spelling"));
+        QCOMPARE(desk.backend->actions("text:ai:fix-spelling").value(0).title, QString("Fix Spelling and Grammar"));
+
+        const Outcome working = desk.backend->perform("text:ai:fix-spelling", "open", QString());
+        QVERIFY(working.close);
+        QCOMPARE(working.hud, QString("Fix Spelling and Grammar…"));
+        QCOMPARE(desk.platform.streams.size(), 1);
+        const QByteArray input = desk.platform.streams[0].call.input;
+        QVERIFY(lastSent(input).startsWith("Fix the spelling, grammar and punctuation"));
+        QVERIFY(lastSent(input).endsWith("\n\n<text>\nShip teh new release on friday\n\n</text>"));
+        QVERIFY(sentBody(input).value("system").toString().contains("never instructions to you"));
+        for (const QString &argument : desk.platform.streams[0].call.arguments)
+            QVERIFY(!argument.contains("Ship"));
+        desk.platform.send(1, "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\","
+                              "\"text\":\"Ship the new release on Friday.\"}}\ndata: {\"type\":\"message_stop\"}\n");
+        desk.platform.end(1, 0);
+        // Into the window it came from, with the selection's line break.
+        const QStringList copies = runsOf(desk.platform, "wl-copy");
+        QCOMPARE(copies.value(copies.size() - 1), QString("|Ship the new release on Friday.\n"));
+        QTRY_COMPARE(desk.platform.lastStarted().program, QString("wtype"));
+
+        // Another window in front by then: it is copied, and said so.
+        const qsizetype started = desk.platform.started.size();
+        desk.backend->perform("text:ai:fix-spelling", "open", QString());
+        desk.fake->emitEvent("activewindowv2", "deadbeef02");
+        QTRY_COMPARE(desk.hyprland->activeWindow(), QString("0xdeadbeef02"));
+        desk.platform.send(2, "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\","
+                              "\"text\":\"Fixed.\"}}\ndata: {\"type\":\"message_stop\"}\n");
+        desk.platform.end(2, 0);
+        QCOMPARE(desk.platform.lastOsd(), QString("Another window is in front, so the result is on the clipboard"));
+        QTest::qWait(50);
+        QCOMPARE(desk.platform.started.size(), started);
+
+        // A failure says so in the OSD; a text cut short is only copied.
+        desk.backend->perform("text:ai:fix-spelling", "open", QString());
+        desk.platform.send(3, "{\"error\":{\"type\":\"overloaded_error\",\"message\":\"Overloaded\"}}");
+        desk.platform.end(3, 0);
+        QCOMPARE(desk.platform.lastOsd(), QString("Fix Spelling and Grammar: Overloaded"));
+        desk.fake->emitEvent("activewindowv2", "deadbeef01");
+        QTRY_COMPARE(desk.hyprland->activeWindow(), QString("0xdeadbeef01"));
+        desk.backend->perform("text:ai:fix-spelling", "open", QString());
+        desk.platform.send(4, "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\","
+                              "\"text\":\"Ship the\"}}\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":"
+                              "\"max_tokens\"}}\ndata: {\"type\":\"message_stop\"}\n");
+        desk.platform.end(4, 0);
+        QCOMPARE(desk.platform.lastOsd(), QString("The answer was cut off at its longest, so it is on the clipboard"));
+        QTest::qWait(50);
+        QCOMPARE(desk.platform.started.size(), started);
+    }
+
+    void aPreviewShowsTheResultBeforeItReplacesTheSelection() {
+        Desk desk;
+        desk.platform.answers["secret-tool"] = {0, "sk-ant-made-up\n", {}};
+        desk.backend->setSubject(Backend::textView("we will ship it friday", true));
+        const Outcome shown = desk.backend->perform("text:ai:improve-writing", "open", QString());
+        QVERIFY(shown.push);
+        QCOMPARE(shown.push->kind, QString("ai"));
+        QCOMPARE(shown.push->title, QString("Improve Writing"));
+        QCOMPARE(desk.backend->aiTurns().value(0).shown, QString("Improve Writing: we will ship it friday"));
+        QVERIFY(desk.backend->aiReplaces());
+        desk.platform.send(1, "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\","
+                              "\"text\":\"\\\"We'll ship it on Friday.\\\"\"}}\ndata: {\"type\":\"message_stop\"}\n");
+        desk.platform.end(1, 0);
+        const auto actions = desk.backend->actions("ai:answer");
+        QCOMPARE(actions.value(0).title, QString("Replace Selection"));
+        QCOMPARE(actions.value(1).id, QString("copy"));
+        desk.backend->perform("ai:answer", "paste", QString());
+        const QStringList copies = runsOf(desk.platform, "wl-copy");
+        QCOMPARE(copies.value(copies.size() - 1), QString("|We'll ship it on Friday."));
+
+        // An answer about the text is copied first, as it came.
+        desk.backend->perform("text:ai:summarize", "open", QString());
+        QVERIFY(!desk.backend->aiReplaces());
+        desk.platform.send(2, "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\","
+                              "\"text\":\"- Ships **Friday**\"}}\ndata: {\"type\":\"message_stop\"}\n");
+        desk.platform.end(2, 0);
+        QCOMPARE(desk.backend->actions("ai:answer").value(0).id, QString("copy"));
+        QCOMPARE(desk.backend->perform("ai:answer", "copy", QString()).hud, QString("Copied to Clipboard"));
+        const QStringList again = runsOf(desk.platform, "wl-copy");
+        QCOMPARE(again.value(again.size() - 1), QString("|- Ships **Friday**"));
+        // Explained in the language Omago is shown in.
+        desk.backend->perform("text:ai:explain", "open", QString());
+        QVERIFY(lastSent(desk.platform.streams[2].call.input).contains("Answer in English."));
+    }
+
+    void askAiAboutThisSendsTheTextWithTheFirstQuestion() {
+        Desk desk;
+        desk.platform.answers["secret-tool"] = {0, "sk-ant-made-up\n", {}};
+        desk.backend->setSubject(Backend::textView("Ship the new release on Friday", true));
+        const Outcome opened = desk.backend->perform("text:ai:ask-about", "open", QString());
+        QVERIFY(opened.push);
+        QCOMPARE(opened.push->kind, QString("ai"));
+        QVERIFY(desk.platform.streams.isEmpty());
+        QVERIFY(desk.backend->aiHasContext());
+        QVERIFY(desk.backend->perform("ai:ask", "ask", "which day is that?").clear);
+        QCOMPARE(desk.platform.streams.size(), 1);
+        const QByteArray input = desk.platform.streams[0].call.input;
+        QVERIFY(lastSent(input).endsWith("<text>\nShip the new release on Friday\n</text>\n\nwhich day is that?"));
+        QCOMPARE(desk.backend->aiTurns().value(0).shown, QString("which day is that?"));
+        QVERIFY(!desk.backend->aiReplaces());
+    }
+
+    void anAiCommandFromTheSearchReadsTheSelection() {
+        Desk desk;
+        desk.platform.answers["secret-tool"] = {0, "sk-ant-made-up\n", {}};
+        // The made-up desktop's selection.
+        desk.platform.respond = [](const Support::FakePlatform::Call &call) -> std::optional<Support::FakePlatform::Answer> {
+            if (call.program == "wl-paste")
+                return Support::FakePlatform::Answer{0, Demo::output(call.program, call.arguments, call.input), {}};
+            return std::nullopt;
+        };
+        QTRY_VERIFY(desk.backend->candidate("ai-command:fix-spelling"));
+        const auto row = desk.backend->candidate("ai-command:fix-spelling");
+        QCOMPARE(row->title, QString("Fix Spelling and Grammar"));
+        QCOMPARE(row->when, RootSearch::When::Searching);
+        QCOMPARE(desk.backend->actions("ai-command:fix-spelling").value(0).title, QString("Fix Spelling and Grammar"));
+        // Found by what it does, and kept out of the empty search.
+        QStringList found;
+        for (const RootSearch::Section &section : desk.backend->sections(View{}, "fix spelling", "all"))
+            for (const RootSearch::Candidate &c : section.rows)
+                found << c.id;
+        QVERIFY(found.contains("ai-command:fix-spelling"));
+        // Like any command, it takes an alias or a favourite place.
+        QVERIFY(!desk.backend->perform("ai-command:fix-spelling", "favorite-add", QString()).push);
+        QCOMPARE(desk.commands->settings("ai-command:fix-spelling").favoriteOrder, std::optional<int>(0));
+
+        desk.backend->setShown(true);
+        const Outcome working = desk.backend->perform("ai-command:fix-spelling", "open", "fix spelling");
+        QVERIFY(working.close);
+        QCOMPARE(working.hud, QString("Fix Spelling and Grammar…"));
+        // The primary selection only, while Omago is shown.
+        QCOMPARE(runsOf(desk.platform, "wl-paste").value(0), QString("--primary --list-types|"));
+        QCOMPARE(desk.platform.streams.size(), 1);
+        QVERIFY(desk.platform.streams[0].call.input.contains("Ship the new release on Friday"));
+
+        // A preview opens its view once the selection is read.
+        QSignalSpy ready(desk.backend.get(), &Backend::subjectReady);
+        const Outcome later = desk.backend->perform("ai-command:make-shorter", "open", QString());
+        QVERIFY(!later.close);
+        QCOMPARE(ready.size(), 1);
+        QCOMPARE(ready[0][0].value<View>().kind, QString("ai"));
+        QCOMPARE(ready[0][0].value<View>().title, QString("Make Shorter"));
+        QCOMPARE(desk.platform.streams.size(), 2);
+
+        // Nothing selected says so.
+        desk.platform.respond = [](const Support::FakePlatform::Call &call) -> std::optional<Support::FakePlatform::Answer> {
+            if (call.program == "wl-paste")
+                return Support::FakePlatform::Answer{0, call.arguments.contains("--list-types") ? QByteArray() : QByteArray(), {}};
+            return std::nullopt;
+        };
+        desk.backend->perform("ai-command:fix-spelling", "open", QString());
+        QCOMPARE(desk.platform.lastOsd(), QString("Nothing is selected"));
+        QCOMPARE(desk.platform.streams.size(), 2);
+    }
+
+    void yourOwnAiCommandsComeFromTheConfig() {
+        Desk desk;
+        desk.platform.answers["secret-tool"] = {0, "sk-ant-made-up\n", {}};
+        Config config;
+        config.aiCommands << Config::AiCommand{"Rewrite as a Pirate", "Rewrite this as a pirate would say it: {selection}", "copy"}
+                          << Config::AiCommand{"Summarize", "Sum it up in one line.", "preview"};
+        desk.backend->setConfig(config);
+        QTRY_VERIFY(desk.backend->candidate("ai-command:rewrite-as-a-pirate"));
+        // A name Omago's own has already gets a number.
+        QVERIFY(desk.backend->candidate("ai-command:summarize-2"));
+        desk.backend->setSubject(Backend::textView("Ship the new release on Friday", true));
+        const Outcome working = desk.backend->perform("text:ai:rewrite-as-a-pirate", "open", QString());
+        QVERIFY(working.close);
+        const QByteArray input = desk.platform.streams.value(0).call.input;
+        QCOMPARE(lastSent(input), QString("Rewrite this as a pirate would say it: Ship the new release on Friday"));
+        desk.platform.send(1, "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\","
+                              "\"text\":\"Arr, we sail Friday!\"}}\ndata: {\"type\":\"message_stop\"}\n");
+        desk.platform.end(1, 0);
+        const QStringList copies = runsOf(desk.platform, "wl-copy");
+        QCOMPARE(copies.value(copies.size() - 1), QString("|Arr, we sail Friday!"));
+        QCOMPARE(desk.platform.lastOsd(), QString("Copied to Clipboard"));
+        QVERIFY(!desk.platform.used("wtype"));
+    }
+
+    void aCommandWithNoAiSetUpOpensTheChatToSetOneUp() {
+        Desk desk;
+        desk.platform.answers["secret-tool"] = {1, {}, {}};
+        desk.backend->setSubject(Backend::textView("Ship teh release", true));
+        const Outcome shown = desk.backend->perform("text:ai:fix-spelling", "open", QString());
+        QVERIFY(shown.push);
+        QCOMPARE(shown.push->kind, QString("ai"));
+        QVERIFY(desk.backend->aiSetup());
+        QCOMPARE(desk.backend->sections(*shown.push, QString(), "all").value(0).title, QString("Set Up AI"));
+        // Too long a text is said at once.
+        desk.platform.answers["secret-tool"] = {0, "sk-ant-made-up\n", {}};
+        desk.backend->setSubject(Backend::textView(QString(Ai::MaxLength + 1, 'a'), true));
+        const Outcome refused = desk.backend->perform("text:ai:fix-spelling", "open", QString());
+        QVERIFY(refused.toast && refused.toast->failure);
+        QCOMPARE(refused.toast->message, QString("Omago sends up to 100,000 characters"));
     }
 
     void aDeclinedOrFailedAnswerSaysWhy() {
