@@ -27,6 +27,8 @@ include(GNUInstallDirs)
 # Where `omago` finds the daemon once installed, relative to itself.
 set(OMAGO_DAEMON_DIR "${CMAKE_INSTALL_LIBDIR}/omago")
 file(RELATIVE_PATH OMAGO_DAEMON_FROM_BIN "/${CMAKE_INSTALL_BINDIR}" "/${OMAGO_DAEMON_DIR}")
+# And where the daemon finds `omago`, for what a reminder runs.
+file(RELATIVE_PATH OMAGO_BIN_FROM_DAEMON "/${OMAGO_DAEMON_DIR}" "/${CMAKE_INSTALL_BINDIR}")
 
 # The client: what a key binding runs. Loading the Qt GUI stack costs a
 # process about 12 ms before main() and QtCore alone under 3, and every key
@@ -38,7 +40,8 @@ target_link_libraries(omago_client PUBLIC Qt6::Core)
 target_compile_options(omago_client PUBLIC -Wall -Wextra)
 target_compile_definitions(omago_client PRIVATE
   OMAGO_VERSION="${PROJECT_VERSION}"
-  OMAGO_DAEMON_FROM_BIN="${OMAGO_DAEMON_FROM_BIN}")
+  OMAGO_DAEMON_FROM_BIN="${OMAGO_DAEMON_FROM_BIN}"
+  OMAGO_BIN_FROM_DAEMON="${OMAGO_BIN_FROM_DAEMON}")
 
 # Everything else but the two mains, shared by the daemon and the tests, so
 # each source compiles once and a new file in src/ needs no line here.

@@ -17,6 +17,7 @@
   "%1 can't open a new window": "%1 can't open a new window",
   "%1 could not be connected": "%1 could not be connected",
   "%1 could not be disconnected": "%1 could not be disconnected",
+  "%1 could not be ended": "%1 could not be ended",
   "%1 could not be moved to the trash": "%1 could not be moved to the trash",
   "%1 could not be opened": "%1 could not be opened",
   "%1 could not be started": "%1 could not be started",
@@ -25,6 +26,8 @@
   "%1 failed (exit %2)": "%1 failed (exit %2)",
   "%1 finished": "%1 finished",
   "%1 goes to the trash, where it can be put back from.": "%1 goes to the trash, where it can be put back from.",
+  "%1 h %2 min": "%1 h %2 min",
+  "%1 has already quit": "%1 has already quit",
   "%1 is already set up": "%1 is already set up",
   "%1 is no longer installed": "%1 is no longer installed",
   "%1 is not an image": "%1 is not an image",
@@ -34,6 +37,7 @@
     "one": "%1 takes %n argument",
     "other": "%1 takes %n arguments"
   },
+  "%1 · PID %2": "%1 · PID %2",
   "%1 → %2": "%1 → %2",
   "%Ln characters": {
     "one": "%Ln character",
@@ -63,9 +67,21 @@
     "one": "%n h ago",
     "other": "%n h ago"
   },
+  "%n hours": {
+    "one": "%n hour",
+    "other": "%n hours"
+  },
   "%n min ago": {
     "one": "%n min ago",
     "other": "%n min ago"
+  },
+  "%n minutes": {
+    "one": "%n minute",
+    "other": "%n minutes"
+  },
+  "%n minutes are up": {
+    "one": "%n minute is up",
+    "other": "%n minutes are up"
   },
   "%n more to paste with Paste Next": {
     "one": "%n more to paste with Paste Next",
@@ -129,10 +145,12 @@
   "Argument %1": "Argument %1",
   "Arguments": "Arguments",
   "Armenian": "Armenian",
+  "Asked %1 to quit": "Asked %1 to quit",
   "Astronomical Units": {
     "one": "Astronomical Unit",
     "other": "Astronomical Units"
   },
+  "At %1, in %2": "At %1, in %2",
   "Athens": "Athens",
   "Atlanta": "Atlanta",
   "Atmospheres": {
@@ -214,6 +232,10 @@
   },
   "Canadian Dollar": "Canadian Dollar",
   "Cancel": "Cancel",
+  "Cancel All": "Cancel All",
+  "Cancel All Reminders": "Cancel All Reminders",
+  "Cancel All Reminders?": "Cancel All Reminders?",
+  "Cancel Reminder": "Cancel Reminder",
   "Cape Town": "Cape Town",
   "Carats": {
     "one": "Carat",
@@ -288,6 +310,7 @@
   "Copy Link": "Copy Link",
   "Copy Name": "Copy Name",
   "Copy Output": "Copy Output",
+  "Copy PID": "Copy PID",
   "Copy Path": "Copy Path",
   "Copy Paths": "Copy Paths",
   "Copy Question and Answer": "Copy Question and Answer",
@@ -408,11 +431,13 @@
   },
   "Encode as Base64": "Encode as Base64",
   "Encode for a URL": "Encode for a URL",
+  "Ended %1": "Ended %1",
   "English": "English",
   "Entry deleted": "Entry deleted",
   "Esperanto": "Esperanto",
   "Estonian": "Estonian",
   "Euro": "Euro",
+  "Every reminder still waiting is cancelled, those set with Omarchy too.": "Every reminder still waiting is cancelled, those set with Omarchy too.",
   "Expression": "Expression",
   "Fahrenheit": {
     "one": "Fahrenheit",
@@ -455,6 +480,8 @@
   "Folder": "Folder",
   "Folders": "Folders",
   "Food & Drink": "Food & Drink",
+  "Force Quit": "Force Quit",
+  "Force Quit %1?": "Force Quit %1?",
   "Forint": "Forint",
   "Format JSON": "Format JSON",
   "Frecency": "Frecency",
@@ -559,6 +586,7 @@
     "one": "Imperial Gallon",
     "other": "Imperial Gallons"
   },
+  "In %1, at %2": "In %1, at %2",
   "In %Ln days": {
     "one": "In %Ln day",
     "other": "In %Ln days"
@@ -919,6 +947,7 @@
   "No monitor for the focused window": "No monitor for the focused window",
   "No open windows": "No open windows",
   "No password": "No password",
+  "No reminders are waiting": "No reminders are waiting",
   "No results": "No results",
   "No room on the monitor": "No room on the monitor",
   "No text found in the image": "No text found in the image",
@@ -977,6 +1006,9 @@
     "other": "Ounces"
   },
   "PDFs": "PDFs",
+  "PID %1": "PID %1",
+  "PID %1 is asked to quit. Work it hasn't saved may be lost.": "PID %1 is asked to quit. Work it hasn't saved may be lost.",
+  "PID %1 is ended at once, without a chance to save its work.": "PID %1 is ended at once, without a chance to save its work.",
   "Pacific Time": "Pacific Time",
   "Pair and Connect": "Pair and Connect",
   "Paired": "Paired",
@@ -1085,6 +1117,10 @@
   "Quicklink deleted": "Quicklink deleted",
   "Quicklink saved": "Quicklink saved",
   "Quicklinks": "Quicklinks",
+  "Quit": "Quit",
+  "Quit %1?": "Quit %1?",
+  "Quit Process": "Quit Process",
+  "Quit a Process": "Quit a Process",
   "Radians": {
     "one": "Radian",
     "other": "Radians"
@@ -1097,6 +1133,10 @@
   "Recently Used cleared": "Recently Used cleared",
   "Recommended": "Recommended",
   "Recording is off: history = false under [clipboard] in config.toml.": "Recording is off: history = false under [clipboard] in config.toml.",
+  "Reminder": "Reminder",
+  "Reminder cancelled": "Reminder cancelled",
+  "Reminder set for %1": "Reminder set for %1",
+  "Reminders": "Reminders",
   "Remove Alias": "Remove Alias",
   "Remove Blank Lines": "Remove Blank Lines",
   "Remove Duplicate Lines": "Remove Duplicate Lines",
@@ -1176,6 +1216,8 @@
   "Search for apps and commands…": "Search for apps and commands…",
   "Search layouts…": "Search layouts…",
   "Search networks…": "Search networks…",
+  "Search processes…": "Search processes…",
+  "Search reminders…": "Search reminders…",
   "Search text actions…": "Search text actions…",
   "Search themes…": "Search themes…",
   "Search windows…": "Search windows…",
@@ -1192,7 +1234,9 @@
   "Serbian": "Serbian",
   "Service": "Service",
   "Set Alias": "Set Alias",
+  "Set Reminder": "Set Reminder",
   "Set Volume to %1%": "Set Volume to %1%",
+  "Set a Reminder": "Set a Reminder",
   "Shanghai": "Shanghai",
   "Share with LocalSend": "Share with LocalSend",
   "Shekel": "Shekel",
@@ -1257,6 +1301,7 @@
     "one": "Square Yard",
     "other": "Square Yards"
   },
+  "Start Timer": "Start Timer",
   "Start a sequence with Paste Sequentially from Here in Clipboard History": "Start a sequence with Paste Sequentially from Here in Clipboard History",
   "Status": "Status",
   "Stockholm": "Stockholm",
@@ -1280,6 +1325,7 @@
   "Switch to Window": "Switch to Window",
   "Sydney": "Sydney",
   "Symbols": "Symbols",
+  "System": "System",
   "São Paulo": "São Paulo",
   "Tablespoons": {
     "one": "Tablespoon",
@@ -1332,6 +1378,8 @@
   "The link could not be opened": "The link could not be opened",
   "The quicklink %1 is gone": "The quicklink %1 is gone",
   "The quicklinks could not be saved": "The quicklinks could not be saved",
+  "The reminder could not be set": "The reminder could not be set",
+  "The reminder could not be set: %1": "The reminder could not be set: %1",
   "The script %1 is gone": "The script %1 is gone",
   "The script failed": "The script failed",
   "The script finished": "The script finished",
@@ -1364,6 +1412,7 @@
   "This removes every calculation from Calculator History.": "This removes every calculation from Calculator History.",
   "This removes every unpinned entry from Clipboard History. Pinned entries are kept.": "This removes every unpinned entry from Clipboard History. Pinned entries are kept.",
   "This removes the quicklink from quicklinks.json.": "This removes the quicklink from quicklinks.json.",
+  "Timer for %1": "Timer for %1",
   "Times copied": "Times copied",
   "Title": "Title",
   "Title Case": "Title Case",
@@ -1444,6 +1493,7 @@
   "Unpin Emoji": "Unpin Emoji",
   "Unpin Entry": "Unpin Entry",
   "Unpinned": "Unpinned",
+  "Upcoming Reminders": "Upcoming Reminders",
   "Urdu": "Urdu",
   "Use as Fallback": "Use as Fallback",
   "Use “%1” with…": "Use “%1” with…",

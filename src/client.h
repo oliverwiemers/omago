@@ -47,6 +47,10 @@ QStringList pickWords(const QStringList &options, const QByteArray &input, const
 
 // The daemon program: beside this one in a build, or where it is installed.
 QString daemonPath();
+// And `omago`, seen from the daemon, for what a reminder's unit runs.
+QString clientPath();
+// A reminder's unit as Omago names it: omarchy-reminder-10m-1766580000.
+bool reminderUnit(const QString &word);
 
 struct Options {
     QString socket;      // defaults to socketPath()

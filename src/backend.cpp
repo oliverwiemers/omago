@@ -372,6 +372,10 @@ QList<RootSearch::Section> Backend::sections(const View &view, const QString &qu
         return audioSections(view.kind == "audio-inputs", query, ctx);
     if (view.kind == "bluetooth" || view.kind == "wifi" || view.kind == "keyboard-layouts")
         return deviceSections(view.kind, query, ctx);
+    if (view.kind == "reminders")
+        return reminderSections(query, ctx);
+    if (view.kind == "processes")
+        return processSections(query, ctx);
     if (view.kind == "script-filter") {
         const Scripts::Command *command = m_sources.scripts ? m_sources.scripts->command(m_filter.path) : nullptr;
         if (!command || view.commandId != m_filter.path)
@@ -442,6 +446,8 @@ QList<RootSearch::Section> Backend::sections(const View &view, const QString &qu
         sections.prepend(RootSearch::Section{QStringLiteral("translation"), tr("Translation"), {translationCard(*request)}});
     if (const auto volume = volumeCandidate(query))
         sections.prepend(RootSearch::Section{QStringLiteral("volume"), tr("Volume"), {*volume}});
+    if (const auto reminder = reminderCandidate(ReminderId, query))
+        sections.prepend(RootSearch::Section{QStringLiteral("reminder"), tr("Reminder"), {*reminder}});
     for (RootSearch::Section &section : sections)
         for (RootSearch::Candidate &row : section.rows)
             decorateSystem(&row);
@@ -521,6 +527,10 @@ std::optional<RootSearch::Candidate> Backend::candidate(const QString &id, const
     if (id.startsWith(BluetoothPrefix) || id.startsWith(NetworkPrefix) || id.startsWith(LayoutPrefix) || id == "bluetooth-scan"
         || id == "wifi-rescan")
         return deviceCandidate(id);
+    if (id == ReminderId || id.startsWith(ReminderPrefix))
+        return reminderCandidate(id, query);
+    if (id.startsWith(Processes::Prefix))
+        return processCandidate(id);
     if (id == TypedTextId) {
         if (query.trimmed().isEmpty())
             return std::nullopt;
@@ -643,6 +653,14 @@ QList<RootSearch::Action> Backend::actions(const QString &id, const QString &que
         const auto c = deviceCandidate(id);
         return c ? deviceActions(*c) : QList<RootSearch::Action>();
     }
+    if (id == ReminderId || id.startsWith(ReminderPrefix)) {
+        const auto c = reminderCandidate(id, query);
+        return c ? reminderActions(*c) : QList<RootSearch::Action>();
+    }
+    if (id.startsWith(Processes::Prefix)) {
+        const auto c = processCandidate(id);
+        return c ? processActions(*c) : QList<RootSearch::Action>();
+    }
     if (id == TranslationId || id.startsWith(TranslatePrefix)) {
         const auto c = candidate(id, query);
         return c ? translationActions(*c) : QList<RootSearch::Action>();
@@ -758,6 +776,16 @@ Outcome Backend::perform(const QString &id, const QString &action, const QString
         return audioAction(c, action);
     if (c.kind == "bluetooth" || c.kind == "wifi" || c.kind == "layout" || c.kind == "device-scan")
         return deviceAction(c, action, arguments);
+    if (c.kind == "reminder" || c.kind == "pending-reminder")
+        return reminderAction(c, action, query);
+    if (c.kind == "process")
+        return processAction(c, action, confirmed);
+    if (id == "builtin:clear-reminders" && action == "open") {
+        visit();
+        if (!start({"omarchy-reminder", "clear"}))
+            return failure(tr("%1 could not be started").arg("omarchy-reminder"));
+        return done;
+    }
     if ((id == "builtin:toggle-bluetooth" || id == "builtin:toggle-wifi" || id == "builtin:next-keyboard-layout")
         && action == "open") {
         visit();
@@ -774,6 +802,12 @@ Outcome Backend::perform(const QString &id, const QString &action, const QString
         if (!start(command))
             return failure(tr("%1 could not be started").arg(command.first()));
         return done;
+    }
+    if (id == "builtin:set-reminder" && action == "open") {
+        visit();
+        Outcome next;
+        next.query = QStringLiteral("timer ");
+        return next;
     }
     if (id == "builtin:translate" && action == "open") {
         if (!m_config.translate)
@@ -1096,6 +1130,10 @@ Outcome Backend::openView(const RootSearch::Candidate &c) {
         readNetworks(false);
     if (view.kind == "keyboard-layouts")
         readLayouts();
+    if (view.kind == "reminders")
+        readReminders();
+    if (view.kind == "processes")
+        readProcesses();
     if (view.kind == "themes" && m_sources.themes) {
         m_sources.themes->refresh();
         if (!m_sources.themes->current().isEmpty())

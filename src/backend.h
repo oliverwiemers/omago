@@ -14,6 +14,8 @@
 #include "clipboardhistory.h"
 #include "config.h"
 #include "devices.h"
+#include "processes.h"
+#include "reminders.h"
 #include "files.h"
 #include "pick.h"
 #include "placeholders.h"
@@ -317,6 +319,19 @@ public:
         m_layoutNames.reset();
     }
 
+    // A reminder a query asks for ("timer 10 tea"), the reminders view's
+    // rows (reminder:<unit>) and the processes view's (process:<pid>:<start>),
+    // in backend_reminders.cpp.
+    static const QString ReminderId;
+    static const QString ReminderPrefix;
+    // What a reminder's unit runs when it goes off: `omago reminder <unit>`.
+    void setClientPath(const QString &path) { m_clientPath = path; }
+    // Where processes are read from: /proc, unless the demo or a test says.
+    void setProcessRoot(const QString &path) { m_processRoot = path; }
+    // A reminder went off: its message, read from its file, in a
+    // notification, and the file gone. False for a unit that isn't one.
+    bool remind(const QString &unit);
+
     // Where the redirect pages for web searches are written.
     QString runtimeDirectory() const { return m_runtime; }
     static constexpr int redirectLifetimeMs = 60000;
@@ -614,4 +629,27 @@ private:
                           bool bluetooth);
     // Bluetooth or Wi-Fi on or off, or the next keyboard layout.
     Outcome toggleRadio(const QString &id);
+
+    // Reminders waiting, as last read when their view opened.
+    QList<Reminders::Pending> m_reminders;
+    bool m_remindersRead = false;
+    QString m_clientPath = QStringLiteral("omago");
+    void readReminders();
+    // The message a reminder's file holds, or empty.
+    QString reminderMessage(const QString &unit) const;
+    std::optional<RootSearch::Candidate> reminderCandidate(const QString &id, const QString &query) const;
+    QList<RootSearch::Section> reminderSections(const QString &query, const RootSearch::Context &ctx) const;
+    QList<RootSearch::Action> reminderActions(const RootSearch::Candidate &c) const;
+    Outcome reminderAction(const RootSearch::Candidate &c, const QString &action, const QString &query);
+    Outcome setReminder(const Reminders::Request &request);
+    void refreshIndicator();
+
+    // The user's processes, as last read when their view opened.
+    QList<Processes::Process> m_processes;
+    QString m_processRoot = QStringLiteral("/proc");
+    void readProcesses();
+    std::optional<RootSearch::Candidate> processCandidate(const QString &id) const;
+    QList<RootSearch::Section> processSections(const QString &query, const RootSearch::Context &ctx) const;
+    QList<RootSearch::Action> processActions(const RootSearch::Candidate &c) const;
+    Outcome processAction(const RootSearch::Candidate &c, const QString &action, bool confirmed);
 };

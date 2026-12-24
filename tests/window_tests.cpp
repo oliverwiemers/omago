@@ -1095,6 +1095,25 @@ private slots:
         QVERIFY(f.warnings.isEmpty());
     }
 
+    void aTimerIsSetFromTheSearchField() {
+        Fixture f;
+        QVERIFY(f.open());
+        type(f.window, "timer 10 tea");
+        // Below its section's header.
+        QTRY_COMPARE(f.row(1), Backend::ReminderId);
+        QCOMPARE(f.row(1, RowsModel::TitleRole), QString("tea"));
+        QCOMPARE(f.launcher.primaryAction(), QString("Set Reminder"));
+        QTest::keyClick(f.window, Qt::Key_Return);
+        QTRY_VERIFY(!f.launcher.shown());
+        Support::FakePlatform::Call run;
+        for (const auto &call : f.platform.ran)
+            if (call.program == "systemd-run")
+                run = call;
+        QVERIFY(run.arguments.contains("--on-active=10m"));
+        QVERIFY(!run.arguments.join(' ').contains("tea"));
+        QVERIFY(f.warnings.isEmpty());
+    }
+
     void aQueryNamingALanguageShowsItsTranslation() {
         Fixture f;
         const auto previous = f.platform.respond;

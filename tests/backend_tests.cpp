@@ -9,6 +9,7 @@
 #include <QTemporaryDir>
 #include <QUrl>
 #include <QtTest>
+#include <unistd.h>
 #include <memory>
 
 #include "apps.h"
@@ -1169,6 +1170,186 @@ private slots:
         const Outcome switched = desk.backend->perform(rows[1].id, "open", QString());
         QCOMPARE(switched.hud, QString("German (no dead keys)"));
         QTRY_VERIFY(desk.fake->received.join('\n').contains("switchxkblayout all 1"));
+    }
+
+    void aQuerySetsAReminderWhoseMessageStaysInAPrivateFile() {
+        Desk desk;
+        const qint64 now = QDateTime(QDate(2026, 12, 24), QTime(14, 0)).toMSecsSinceEpoch();
+        desk.backend->setClock([now] { return now; });
+        desk.backend->setClientPath("/opt/omago/bin/omago");
+        const QString query = "remind me in 20 minutes to call Ada";
+        View root;
+        const auto sections = desk.backend->sections(root, query, "all");
+        QCOMPARE(sections.value(0).id, QString("reminder"));
+        const RootSearch::Candidate row = sections[0].rows.value(0);
+        QCOMPARE(row.id, Backend::ReminderId);
+        QCOMPARE(row.title, QString("call Ada"));
+        const QString at = QLocale().toString(QTime(14, 20), QLocale::ShortFormat);
+        QCOMPARE(row.subtitle, QString("In 20 minutes, at %1").arg(at));
+        QCOMPARE(desk.backend->actions(row.id, query).value(0).title, QString("Set Reminder"));
+
+        const Outcome set = desk.backend->perform(row.id, "open", query);
+        QVERIFY(set.close);
+        QCOMPARE(set.hud, QString("Reminder set for %1").arg(at));
+        const QString unit = QString("omarchy-reminder-20m-%1").arg(now / 1000);
+        Support::FakePlatform::Call run;
+        for (const auto &call : desk.platform.ran)
+            if (call.program == "systemd-run")
+                run = call;
+        // The unit only names the reminder; what it says is in its file.
+        QCOMPARE(run.arguments, (QStringList{"--user", "--quiet", "--collect", "--on-active=20m", "--unit=" + unit,
+                                             "/opt/omago/bin/omago", "reminder", unit}));
+        for (const auto &call : desk.platform.ran)
+            QVERIFY(!call.arguments.join(' ').contains("Ada"));
+        const QString folder = desk.dir.path() + "/runtime/omarchy-reminders";
+        const QString file = folder + "/" + unit + ".message";
+        QCOMPARE(Support::read(file), QByteArray("call Ada"));
+        const auto others = QFile::ReadGroup | QFile::WriteGroup | QFile::ExeGroup | QFile::ReadOther | QFile::WriteOther
+                            | QFile::ExeOther;
+        QCOMPARE(QFileInfo(file).permissions() & others, QFileDevice::Permissions());
+        QCOMPARE(QFileInfo(folder).permissions() & others, QFileDevice::Permissions());
+        QVERIFY(desk.platform.shellCalls.contains(QStringList{"omarchy.indicators", "refresh"}));
+
+        // A timer has nothing to say, and no file.
+        desk.platform.ran.clear();
+        const QString timer = "timer 1h30m";
+        QCOMPARE(desk.backend->candidate(Backend::ReminderId, timer)->title, QString("Timer for 1 h 30 min"));
+        QCOMPARE(desk.backend->actions(Backend::ReminderId, timer).value(0).title, QString("Start Timer"));
+        QVERIFY(desk.backend->perform(Backend::ReminderId, "open", timer).close);
+        QVERIFY(desk.platform.ran.value(0).arguments.contains("--on-active=90m"));
+        QCOMPARE(QDir(folder).entryList(QDir::Files).size(), 1);
+
+        // systemd-run turns it down: the file goes, and the OSD says why.
+        desk.platform.answers["systemd-run"] = {1, {}, "Failed to start transient timer unit: Unit already exists."};
+        desk.backend->perform(Backend::ReminderId, "open", "timer 5 tea");
+        QCOMPARE(QDir(folder).entryList(QDir::Files).size(), 1);
+        QVERIFY(desk.platform.lastOsd().contains("Unit already exists."));
+        QVERIFY(!desk.backend->candidate(Backend::ReminderId, "timer"));
+    }
+
+    void aReminderGoesOffAsANotification() {
+        Desk desk;
+        const QString unit = "omarchy-reminder-25m-1766570000";
+        const QString file = desk.dir.path() + "/runtime/omarchy-reminders/" + unit + ".message";
+        QVERIFY(Support::write(file, "Take the bread out"));
+        QVERIFY(desk.backend->remind(unit));
+        QCOMPARE(desk.platform.notified.size(), 1);
+        QCOMPARE(desk.platform.notified[0].title, QString("Reminder"));
+        QCOMPARE(desk.platform.notified[0].body, QString("Take the bread out"));
+        QCOMPARE(desk.platform.notified[0].glyph, QString(u"\U000F088C"));
+        QVERIFY(!QFileInfo::exists(file));
+        QVERIFY(desk.platform.shellCalls.contains(QStringList{"omarchy.indicators", "refresh"}));
+        // A timer says how long it was.
+        QVERIFY(desk.backend->remind("omarchy-reminder-25m-1766570001"));
+        QCOMPARE(desk.platform.notified.value(1).body, QString("25 minutes are up"));
+        // Only a reminder's unit, never a path.
+        QVERIFY(!desk.backend->remind("omarchy-reminder-1m-1/../../x"));
+        QCOMPARE(desk.platform.notified.size(), 2);
+    }
+
+    void remindersWaitingAreListedAndCancelled() {
+        Desk desk;
+        const qint64 now = QDateTime(QDate(2026, 12, 24), QTime(14, 0)).toMSecsSinceEpoch();
+        desk.backend->setClock([now] { return now; });
+        const qint64 seconds = now / 1000;
+        desk.platform.respond = [seconds](const Support::FakePlatform::Call &call) -> std::optional<Support::FakePlatform::Answer> {
+            if (call.program == "systemctl" && call.arguments.contains("list-timers")) {
+                const QString json = QString(R"json([{"unit":"omarchy-reminder-45m-1766571200.timer","next":%1},
+                                                     {"unit":"omarchy-reminder-25m-1766570000.timer","next":%2}])json")
+                                         .arg((seconds + 40 * 60) * 1000000)
+                                         .arg((seconds + 15 * 60 - 30) * 1000000);
+                return Support::FakePlatform::Answer{0, json.toUtf8(), {}};
+            }
+            return std::nullopt;
+        };
+        const QString file = desk.dir.path() + "/runtime/omarchy-reminders/omarchy-reminder-25m-1766570000.message";
+        QVERIFY(Support::write(file, "Take the bread out"));
+        const Outcome opened = desk.backend->perform("builtin:reminders", "open", QString());
+        QVERIFY(opened.push);
+        QCOMPARE(opened.push->kind, QString("reminders"));
+        const auto sections = desk.backend->sections(*opened.push, QString(), "all");
+        QCOMPARE(sections.value(0).rows.size(), 2);
+        const RootSearch::Candidate bread = sections[0].rows[0];
+        QCOMPARE(bread.id, Backend::ReminderPrefix + "omarchy-reminder-25m-1766570000");
+        QCOMPARE(bread.title, QString("Take the bread out"));
+        QCOMPARE(bread.subtitle,
+                 QString("At %1, in 15 minutes").arg(QLocale().toString(QTime(14, 14, 30), QLocale::ShortFormat)));
+        QCOMPARE(sections[0].rows[1].title, QString("Timer for 45 minutes"));
+        QCOMPARE(desk.backend->sections(*opened.push, "bread", "all").value(0).rows.value(0).id, bread.id);
+
+        const Outcome cancelled = desk.backend->perform(bread.id, "cancel", QString());
+        QCOMPARE(cancelled.toast->title, QString("Reminder cancelled"));
+        bool stopped = false;
+        for (const auto &call : desk.platform.ran)
+            stopped |= call.program == "systemctl"
+                       && call.arguments == QStringList{"--user", "stop", "omarchy-reminder-25m-1766570000.timer",
+                                                        "omarchy-reminder-25m-1766570000.service"};
+        QVERIFY(stopped);
+        QVERIFY(!QFileInfo::exists(file));
+
+        // All of them, after asking, through Omarchy's own command.
+        const Outcome ask = desk.backend->perform("builtin:clear-reminders", "open", QString());
+        QVERIFY(ask.confirm);
+        QVERIFY(desk.backend->perform("builtin:clear-reminders", "open", QString(), {}, true).close);
+        QCOMPARE(desk.platform.lastStarted().program, QString("omarchy-reminder"));
+        QCOMPARE(desk.platform.lastStarted().arguments, QStringList{"clear"});
+        // Set a Reminder starts the query off.
+        QCOMPARE(desk.backend->perform("builtin:set-reminder", "open", QString()).query, std::optional<QString>("timer "));
+    }
+
+    void processesAreAskedToQuitOrEndedAfterAsking() {
+        Desk desk;
+        const QString proc = desk.dir.path() + "/proc";
+        const uint me = ::getuid();
+        auto process = [&](int pid, const QByteArray &name, const QByteArray &command, int kilobytes) {
+            const QString folder = proc + "/" + QString::number(pid);
+            Support::write(folder + "/status", "Name:\t" + name + "\nState:\tS (sleeping)\nUid:\t" + QByteArray::number(me) +
+                                                   "\nVmRSS:\t" + QByteArray::number(kilobytes) + " kB\n");
+            Support::write(folder + "/stat", QByteArray::number(pid) + " (" + name +
+                                                 ") S 1 2 3 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 " + QByteArray::number(9000 + pid) + " 0\n");
+            Support::write(folder + "/cmdline", QByteArray(command).replace(' ', '\0') + QByteArray(1, '\0'));
+        };
+        process(2412, "chromium", "/usr/lib/chromium/chromium --ozone-platform=wayland", 831488);
+        process(3390, "node", "node server.js", 270336);
+        process(1210, "Hyprland", "Hyprland", 268000);
+        process(1001, "systemd", "/usr/lib/systemd/systemd --user", 12800);
+        desk.backend->setProcessRoot(proc);
+
+        const Outcome opened = desk.backend->perform("builtin:kill-process", "open", QString());
+        QVERIFY(opened.push);
+        const View view = *opened.push;
+        auto rows = desk.backend->sections(view, QString(), "all").value(0).rows;
+        // The session's own are never listed.
+        QCOMPARE(rows.size(), 2);
+        QCOMPARE(rows[0].id, QString("process:2412:11412"));
+        QCOMPARE(rows[0].title, QString("Chromium"));
+        QCOMPARE(rows[0].subtitle, QString("chromium · PID 2412"));
+        QCOMPARE(rows[0].icon, QString());
+        QCOMPARE(rows[1].title, QString("node"));
+        QCOMPARE(rows[1].subtitle, QString("PID 3390"));
+        QCOMPARE(rows[1].typeLabel, QLocale().formattedDataSize(qint64(270336) * 1024, 0, QLocale::DataSizeTraditionalFormat));
+        QCOMPARE(desk.backend->sections(view, "3390", "all").value(0).rows.value(0).title, QString("node"));
+
+        // Quitting asks first, then sends TERM.
+        const Outcome ask = desk.backend->perform(rows[1].id, "quit", QString());
+        QVERIFY(ask.confirm);
+        QCOMPARE(ask.confirm->title, QString("Quit node?"));
+        QVERIFY(desk.platform.ran.isEmpty());
+        const Outcome quit = desk.backend->perform(rows[1].id, "quit", QString(), {}, true);
+        QCOMPARE(quit.toast->title, QString("Asked node to quit"));
+        QCOMPARE(desk.platform.ran.value(0).program, QString("kill"));
+        QCOMPARE(desk.platform.ran.value(0).arguments, (QStringList{"-s", "TERM", "--", "3390"}));
+        QCOMPARE(desk.backend->perform(rows[0].id, "force-quit", QString()).confirm->title, QString("Force Quit Chromium?"));
+        desk.backend->perform(rows[0].id, "force-quit", QString(), {}, true);
+        QCOMPARE(desk.platform.ran.value(1).arguments, (QStringList{"-s", "KILL", "--", "2412"}));
+
+        // The pid went to another process meanwhile: it is left alone.
+        process(3390, "node", "node server.js", 270336);
+        Support::write(proc + "/3390/stat", "3390 (node) S 1 2 3 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 77777 0\n");
+        const Outcome gone = desk.backend->perform(rows[1].id, "quit", QString(), {}, true);
+        QVERIFY(gone.toast && gone.toast->failure);
+        QCOMPARE(gone.toast->title, QString("node has already quit"));
+        QCOMPARE(desk.platform.ran.size(), 2);
     }
 
     void theSelectionIsReadFromThePrimarySelection() {

@@ -263,7 +263,9 @@ int main(int argc, char *argv[]) {
     if (demo) {
         backend.setProgramPath(made.programs);
         backend.setMimeapps(made.mimeapps);
+        backend.setProcessRoot(made.processes);
     }
+    backend.setClientPath(Client::clientPath());
     QObject::connect(&backend, &Backend::failed, &app,
                      [](const QString &message) { qWarning("omago: %s", qPrintable(message)); });
     // The demo's history is made up and never watches the real clipboard.
@@ -386,6 +388,12 @@ int main(int argc, char *argv[]) {
             }
             const QString error = launcher.run(id, request.clock);
             return {error.isEmpty(), error};
+        }
+        // A reminder went off (`omago reminder <unit>`, run by its timer).
+        if (what == "reminder") {
+            if (!backend.remind(request.words.value(1)))
+                return {false, QStringLiteral("there is no reminder '%1'").arg(request.words.value(1))};
+            return {};
         }
         if (what == "selection") {
             // The made-up desktop's selection is made up too; its windows

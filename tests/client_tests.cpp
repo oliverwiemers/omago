@@ -31,6 +31,7 @@ class ClientTests : public QObject {
     QString runtime() const { return m_home.path() + "/run"; }
     QString uwsmLog() const { return m_home.path() + "/uwsm.log"; }
     QString osdLog() const { return m_home.path() + "/osd.log"; }
+    QString notifyLog() const { return m_home.path() + "/notify.log"; }
 
     Result omago(const QStringList &arguments, int timeoutMs = 15000) {
         QProcess process;
@@ -87,9 +88,17 @@ private slots:
         // made-up home has no Wayland display for anyway.
         QVERIFY(Support::write(m_home.path() + "/bin/wl-paste", "#!/bin/bash\nexit 1\n"));
         QVERIFY(Support::makeExecutable(m_home.path() + "/bin/wl-paste"));
+        // Omarchy's notifications and its words: noted, never shown.
+        QVERIFY(Support::write(m_home.path() + "/bin/omarchy-notification-send",
+                               "#!/bin/bash\necho \"$*\" >> '" + notifyLog().toUtf8() + "'\n"));
+        QVERIFY(Support::makeExecutable(m_home.path() + "/bin/omarchy-notification-send"));
+        QVERIFY(Support::write(m_home.path() + "/bin/omarchy-i18n", "#!/bin/bash\necho \"$*\"\n"));
+        QVERIFY(Support::makeExecutable(m_home.path() + "/bin/omarchy-i18n"));
 
         m_environment = QProcessEnvironment::systemEnvironment();
+        // No session bus either, so no daemon here sends the desktop a notification.
         for (const char *name : {"HYPRLAND_INSTANCE_SIGNATURE", "WAYLAND_DISPLAY", "DISPLAY", "OMARCHY_LOOK_SCREENSHOT",
+                                 "DBUS_SESSION_BUS_ADDRESS",
                                  "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME"})
             m_environment.remove(name);
         m_environment.insert("HOME", m_home.path());
@@ -445,6 +454,34 @@ private slots:
         const Result missing = omago({"import", "quicklinks", m_home.path() + "/none.json"});
         QCOMPARE(missing.exitCode, 1);
         QVERIFY(missing.errors.contains("none.json could not be read"));
+    }
+
+    void aReminderGoesToOmagoOrSaysOnlyThatTheTimeIsUp() {
+        QCOMPARE(omago({"reminder"}).exitCode, 2);
+        QCOMPARE(omago({"reminder", "omarchy-reminder-10m-1/../x"}).exitCode, 2);
+        QCOMPARE(omago({"reminder", "omarchy-reminder-10m-1766580000", "extra"}).exitCode, 2);
+        QCOMPARE(omago({"--demo", "reminder", "omarchy-reminder-10m-1766580000"}).exitCode, 1);
+
+        // Without Omago, Omarchy's words for the time, and nothing of the message.
+        const QString unit = "omarchy-reminder-10m-1766580000";
+        const QString message = runtime() + "/omarchy-reminders/" + unit + ".message";
+        QVERIFY(Support::write(message, "call Ada"));
+        QCOMPARE(omago({"reminder", unit}).exitCode, 0);
+        QVERIFY(started().isEmpty());
+        const QByteArray sent = Support::read(notifyLog());
+        QVERIFY2(sent.contains("reminder.title --count 10 reminder.minutesUp 10"), sent.constData());
+        QVERIFY(!sent.contains("Ada"));
+        QVERIFY(!QFileInfo::exists(message));
+        QTRY_VERIFY(Support::read(osdLog()).contains("omarchy.indicators refresh"));
+
+        // With Omago running, it reads the message itself.
+        QFile::remove(notifyLog());
+        QCOMPARE(omago({"show"}).exitCode, 0);
+        QCOMPARE(omago({"hide"}).exitCode, 0);
+        QVERIFY(Support::write(message, "call Ada"));
+        QCOMPARE(omago({"reminder", unit}).exitCode, 0);
+        QVERIFY(!QFileInfo::exists(message));
+        QVERIFY(!QFileInfo::exists(notifyLog()));
     }
 
     void theClientLoadsQtCoreAndNothingElseOfQt() {

@@ -358,6 +358,18 @@ QList<RootSearch::Candidate> RootSearch::builtins() {
     // Puts "translate " in the search field, to type the text after.
     command("translate", Text::tr("Translate"), "Translate", Text::tr("Text"), QStringLiteral(u"\uf1ab"),
             {"translate", "translation", "language", "google"});
+    // Reminders as Omarchy keeps them, so the bar counts them, and the
+    // user's own processes.
+    command("set-reminder", Text::tr("Set a Reminder"), "Set a Reminder", Text::tr("Reminders"), QStringLiteral(u"\uf0f3"),
+            {"reminder", "remind", "timer", "alarm", "countdown", "notify", "later"});
+    command("reminders", Text::tr("Upcoming Reminders"), "Upcoming Reminders", Text::tr("Reminders"),
+            QStringLiteral(u"\uf0f3"), {"reminders", "timers", "upcoming", "pending", "show"})
+        .view = "reminders";
+    command("clear-reminders", Text::tr("Cancel All Reminders"), "Cancel All Reminders", Text::tr("Reminders"),
+            QStringLiteral(u"\uf0f3"), {"reminders", "timers", "clear", "cancel", "stop"});
+    command("kill-process", Text::tr("Quit a Process"), "Quit a Process", Text::tr("System"), QStringLiteral(u"\uf0e7"),
+            {"kill", "process", "task", "manager", "quit", "force", "end", "pid", "htop", "top"})
+        .view = "processes";
     return out;
 }
 
@@ -952,6 +964,10 @@ std::optional<RootSearch::Confirmation> RootSearch::confirmationFor(const QStrin
         return Confirmation{Text::tr("Shut Down"), Text::tr("Are you sure you want to shut down?"), Text::tr("Shut Down")};
     if (id == "omarchy:system.reboot")
         return Confirmation{Text::tr("Restart"), Text::tr("Are you sure you want to restart?"), Text::tr("Restart")};
+    if (id == "builtin:clear-reminders")
+        return Confirmation{Text::tr("Cancel All Reminders?"),
+                            Text::tr("Every reminder still waiting is cancelled, those set with Omarchy too."),
+                            Text::tr("Cancel All")};
     if (id == "omarchy:system.logout")
         return Confirmation{Text::tr("Log Out"), Text::tr("Are you sure you want to log out?"), Text::tr("Log Out")};
     return std::nullopt;

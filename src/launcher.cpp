@@ -312,6 +312,10 @@ QString Launcher::placeholder() const {
         return tr("Search networks…");
     if (view.kind == "keyboard-layouts")
         return tr("Search layouts…");
+    if (view.kind == "reminders")
+        return tr("Search reminders…");
+    if (view.kind == "processes")
+        return tr("Search processes…");
     return tr("Search for apps and commands…");
 }
 

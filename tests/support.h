@@ -131,6 +131,18 @@ public:
     }
     QString lastOsd() const { return lastOsdShown().value("message").toString(); }
 
+    // Desktop notifications sent.
+    struct Notification {
+        QString title;
+        QString body;
+        QString glyph;
+    };
+    QList<Notification> notified;
+    bool notify(const QString &title, const QString &body, const QString &glyph) override {
+        notified.append({title, body, glyph});
+        return true;
+    }
+
     // Programs whose output streams: a test sends it and ends them.
     struct Stream {
         Call call;

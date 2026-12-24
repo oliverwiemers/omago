@@ -22,6 +22,7 @@
 #include <QTimer>
 #include <QUrl>
 #include <QUrlQuery>
+#include <unistd.h>
 
 #include "calculator.h"
 #include "clipboardstore.h"
@@ -656,6 +657,57 @@ void Demo::writeFirefox(const QString &profile, const QList<Site> &sites) {
     }
 }
 
+namespace {
+
+// The user's processes on the made-up desktop, and two that are the
+// session's own, a root one and a zombie, which are never listed.
+QString writeProcesses(const QString &root) {
+    struct Process {
+        int pid;
+        const char *name;
+        const char *command; // its arguments, split at spaces
+        qint64 kilobytes;
+        uint uid;
+        char state;
+    };
+    const uint me = ::getuid();
+    const Process processes[] = {
+        {1001, "systemd", "/usr/lib/systemd/systemd --user", 12800, me, 'S'},
+        {1210, "Hyprland", "Hyprland", 268000, me, 'S'},
+        {2, "kthreadd", "", 0, 0, 'S'},
+        {2412, "chromium", "/usr/lib/chromium/chromium --ozone-platform=wayland", 831488, me, 'S'},
+        {2468, "chromium", "/usr/lib/chromium/chromium --type=renderer", 411648, me, 'S'},
+        {3120, "omawrite", "omawrite /home/ada/notes.md", 151552, me, 'S'},
+        {3301, "foot", "foot", 38912, me, 'S'},
+        {3305, "bash", "bash", 6144, me, 'S'},
+        {3390, "node", "node /home/ada/Projects/tide-tables/server.js", 270336, me, 'S'},
+        {3502, "mpv", "mpv --player-operation-mode=pseudo-gui -- harbour.mp4", 98304, me, 'S'},
+        {3600, "tide-sync", "tide-sync", 0, me, 'Z'},
+        {512, "sshd", "sshd: /usr/bin/sshd -D", 8192, 0, 'S'},
+    };
+    for (const Process &p : processes) {
+        const QString folder = root + "/" + QString::number(p.pid);
+        write(folder + "/status", QStringLiteral("Name:\t%1\nState:\t%2 (sleeping)\nUid:\t%3\t%3\t%3\t%3\nVmRSS:\t%4 kB\n")
+                                      .arg(p.name, QChar(p.state))
+                                      .arg(p.uid)
+                                      .arg(p.kilobytes)
+                                      .toUtf8());
+        // The 22nd field is when it started.
+        write(folder + "/stat", QStringLiteral("%1 (%2) %3 1 %1 %1 0 -1 4194560 0 0 0 0 0 0 0 0 20 0 1 0 %4 0 0\n")
+                                    .arg(p.pid)
+                                    .arg(p.name, QChar(p.state))
+                                    .arg(100000 + p.pid)
+                                    .toUtf8());
+        QByteArray command = QByteArray(p.command).replace(' ', '\0');
+        if (!command.isEmpty())
+            command += '\0';
+        write(folder + "/cmdline", command);
+    }
+    return root;
+}
+
+} // namespace
+
 Demo::Files Demo::populate(const QString &root, const Paths &paths) {
     Files files;
     files.applications = {root + "/applications"};
@@ -724,6 +776,8 @@ Demo::Files Demo::populate(const QString &root, const Paths &paths) {
                   {"Qt 6 Documentation", "https://doc.qt.io/qt-6/", {"Reading"}, siteIcon(QColor("#41cd52"))},
                   {"The Rust Book", "https://doc.rust-lang.org/book/", {"Reading"}}});
     files.recentFile = writeHome(files.home);
+    files.processes = writeProcesses(root + "/proc");
+    write(root + "/runtime/omarchy-reminders/" + ReminderUnit + ".message", "Take the bread out of the oven");
     files.mimeapps = root + "/mimeapps.list";
     write(files.mimeapps, "[Default Applications]\napplication/pdf=signed.desktop\ntext/markdown=omawrite.desktop\n");
 
@@ -983,6 +1037,15 @@ QByteArray Demo::output(const QString &program, const QStringList &arguments, co
                                    {"icon", "phone"}, {"paired", false}, {"trusted", false}, {"connected", false}, {"battery", QJsonValue()}};
         return QJsonDocument(devices).toJson(QJsonDocument::Compact);
     }
+    // Two reminders waiting, one with a message.
+    if (program == "systemctl" && arguments.contains("list-timers")) {
+        const qint64 now = QDateTime::currentSecsSinceEpoch();
+        auto timer = [](const QString &unit, qint64 next) {
+            return QJsonObject{{"unit", unit + ".timer"}, {"activates", unit + ".service"}, {"next", double(next) * 1000000}};
+        };
+        return QJsonDocument(QJsonArray{timer(ReminderUnit, now + 15 * 60), timer(TimerUnit, now + 40 * 60)})
+            .toJson(QJsonDocument::Compact);
+    }
     // Made-up networks: the one in use, a saved one, an open one and a locked one.
     if (program == "omarchy-network-wifi") {
         if (arguments.contains("toggle"))
@@ -1050,3 +1113,5 @@ int Demo::Stage::stream(const QString &program, const QStringList &arguments, co
 void Demo::Stage::stop(int) {}
 
 bool Demo::Stage::shell(const QStringList &) { return true; }
+
+bool Demo::Stage::notify(const QString &, const QString &, const QString &) { return true; }

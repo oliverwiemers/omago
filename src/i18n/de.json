@@ -17,6 +17,7 @@
   "%1 can't open a new window": "%1 kann kein neues Fenster öffnen",
   "%1 could not be connected": "%1 konnte nicht verbunden werden",
   "%1 could not be disconnected": "%1 konnte nicht getrennt werden",
+  "%1 could not be ended": "%1 konnte nicht beendet werden",
   "%1 could not be moved to the trash": "%1 konnte nicht in den Papierkorb verschoben werden",
   "%1 could not be opened": "%1 konnte nicht geöffnet werden",
   "%1 could not be started": "%1 konnte nicht gestartet werden",
@@ -25,6 +26,8 @@
   "%1 failed (exit %2)": "%1 fehlgeschlagen (Exit-Code %2)",
   "%1 finished": "%1 ist fertig",
   "%1 goes to the trash, where it can be put back from.": "%1 kommt in den Papierkorb und kann von dort zurückgelegt werden.",
+  "%1 h %2 min": "%1 Std. %2 Min.",
+  "%1 has already quit": "%1 ist schon beendet",
   "%1 is already set up": "%1 ist schon eingerichtet",
   "%1 is no longer installed": "%1 ist nicht mehr installiert",
   "%1 is not an image": "%1 ist kein Bild",
@@ -34,6 +37,7 @@
     "one": "%1 braucht %n Argument",
     "other": "%1 braucht %n Argumente"
   },
+  "%1 · PID %2": "%1 · PID %2",
   "%1 → %2": "%1 → %2",
   "%Ln characters": {
     "one": "%Ln Zeichen",
@@ -63,9 +67,21 @@
     "one": "vor %n Std.",
     "other": "vor %n Std."
   },
+  "%n hours": {
+    "one": "%n Stunde",
+    "other": "%n Stunden"
+  },
   "%n min ago": {
     "one": "vor %n Min.",
     "other": "vor %n Min."
+  },
+  "%n minutes": {
+    "one": "%n Minute",
+    "other": "%n Minuten"
+  },
+  "%n minutes are up": {
+    "one": "%n Minute ist um",
+    "other": "%n Minuten sind um"
   },
   "%n more to paste with Paste Next": {
     "one": "Noch %n zum Einfügen mit „Nächstes einfügen“",
@@ -125,10 +141,12 @@
   "Argument %1": "Argument %1",
   "Arguments": "Argumente",
   "Armenian": "Armenisch",
+  "Asked %1 to quit": "%1 wurde gebeten, sich zu beenden",
   "Astronomical Units": {
     "one": "Astronomische Einheit",
     "other": "Astronomische Einheiten"
   },
+  "At %1, in %2": "Um %1, in %2",
   "Athens": "Athen",
   "Atmospheres": {
     "one": "Atmosphäre",
@@ -197,6 +215,10 @@
   },
   "Canadian Dollar": "Kanadischer Dollar",
   "Cancel": "Abbrechen",
+  "Cancel All": "Alle abbrechen",
+  "Cancel All Reminders": "Alle Erinnerungen abbrechen",
+  "Cancel All Reminders?": "Alle Erinnerungen abbrechen?",
+  "Cancel Reminder": "Erinnerung abbrechen",
   "Cape Town": "Kapstadt",
   "Carats": {
     "one": "Karat",
@@ -269,6 +291,7 @@
   "Copy Link": "Link kopieren",
   "Copy Name": "Namen kopieren",
   "Copy Output": "Ausgabe kopieren",
+  "Copy PID": "PID kopieren",
   "Copy Path": "Pfad kopieren",
   "Copy Paths": "Pfade kopieren",
   "Copy Question and Answer": "Frage und Antwort kopieren",
@@ -383,11 +406,13 @@
   },
   "Encode as Base64": "Als Base64 kodieren",
   "Encode for a URL": "Für eine URL kodieren",
+  "Ended %1": "%1 beendet",
   "English": "Englisch",
   "Entry deleted": "Eintrag gelöscht",
   "Esperanto": "Esperanto",
   "Estonian": "Estnisch",
   "Euro": "Euro",
+  "Every reminder still waiting is cancelled, those set with Omarchy too.": "Jede noch wartende Erinnerung wird abgebrochen, auch die mit Omarchy gestellten.",
   "Expression": "Ausdruck",
   "Fahrenheit": {
     "one": "Grad Fahrenheit",
@@ -430,6 +455,8 @@
   "Folder": "Ordner",
   "Folders": "Ordner",
   "Food & Drink": "Essen & Trinken",
+  "Force Quit": "Sofort beenden",
+  "Force Quit %1?": "%1 sofort beenden?",
   "Forint": "Forint",
   "Format JSON": "JSON formatieren",
   "Frecency": "Frecency",
@@ -528,6 +555,7 @@
     "one": "Britische Gallone",
     "other": "Britische Gallonen"
   },
+  "In %1, at %2": "In %1, um %2",
   "In %Ln days": {
     "one": "In %Ln Tag",
     "other": "In %Ln Tagen"
@@ -868,6 +896,7 @@
   "No monitor for the focused window": "Kein Monitor für das Fenster im Fokus",
   "No open windows": "Keine offenen Fenster",
   "No password": "Kein Passwort",
+  "No reminders are waiting": "Keine Erinnerungen ausstehend",
   "No results": "Keine Treffer",
   "No room on the monitor": "Kein Platz auf dem Monitor",
   "No text found in the image": "Kein Text im Bild gefunden",
@@ -924,6 +953,9 @@
     "other": "Unzen"
   },
   "PDFs": "PDFs",
+  "PID %1": "PID %1",
+  "PID %1 is asked to quit. Work it hasn't saved may be lost.": "PID %1 wird gebeten, sich zu beenden. Nicht Gespeichertes kann verloren gehen.",
+  "PID %1 is ended at once, without a chance to save its work.": "PID %1 wird sofort beendet, ohne die Möglichkeit zu speichern.",
   "Pacific Time": "US-Westküstenzeit",
   "Pair and Connect": "Koppeln und verbinden",
   "Paired": "Gekoppelt",
@@ -1028,6 +1060,10 @@
   "Quicklink deleted": "Quicklink gelöscht",
   "Quicklink saved": "Quicklink gespeichert",
   "Quicklinks": "Quicklinks",
+  "Quit": "Beenden",
+  "Quit %1?": "%1 beenden?",
+  "Quit Process": "Prozess beenden",
+  "Quit a Process": "Einen Prozess beenden",
   "Radians": {
     "one": "Radiant",
     "other": "Radiant"
@@ -1040,6 +1076,10 @@
   "Recently Used cleared": "Zuletzt verwendet geleert",
   "Recommended": "Empfohlen",
   "Recording is off: history = false under [clipboard] in config.toml.": "Die Aufzeichnung ist aus: history = false unter [clipboard] in config.toml.",
+  "Reminder": "Erinnerung",
+  "Reminder cancelled": "Erinnerung abgebrochen",
+  "Reminder set for %1": "Erinnerung um %1 gestellt",
+  "Reminders": "Erinnerungen",
   "Remove Alias": "Alias entfernen",
   "Remove Blank Lines": "Leerzeilen entfernen",
   "Remove Duplicate Lines": "Doppelte Zeilen entfernen",
@@ -1115,6 +1155,8 @@
   "Search for apps and commands…": "Apps und Befehle suchen…",
   "Search layouts…": "Belegungen durchsuchen…",
   "Search networks…": "Netzwerke durchsuchen…",
+  "Search processes…": "Prozesse durchsuchen…",
+  "Search reminders…": "Erinnerungen durchsuchen…",
   "Search text actions…": "Textaktionen durchsuchen…",
   "Search themes…": "Designs durchsuchen…",
   "Search windows…": "Fenster durchsuchen…",
@@ -1129,7 +1171,9 @@
   "Serbian": "Serbisch",
   "Service": "Dienst",
   "Set Alias": "Alias festlegen",
+  "Set Reminder": "Erinnerung stellen",
   "Set Volume to %1%": "Lautstärke auf %1 % stellen",
+  "Set a Reminder": "Erinnerung stellen",
   "Share with LocalSend": "Mit LocalSend teilen",
   "Shekel": "Schekel",
   "Shell": "Shell",
@@ -1193,6 +1237,7 @@
     "one": "Quadratyard",
     "other": "Quadratyards"
   },
+  "Start Timer": "Timer starten",
   "Start a sequence with Paste Sequentially from Here in Clipboard History": "Beginne eine Folge mit „Ab hier nacheinander einfügen“ im Zwischenablageverlauf",
   "Status": "Status",
   "Stones": {
@@ -1214,6 +1259,7 @@
   "Switch to %1": "Zu %1 wechseln",
   "Switch to Window": "Zum Fenster wechseln",
   "Symbols": "Symbole",
+  "System": "System",
   "Tablespoons": {
     "one": "Esslöffel",
     "other": "Esslöffel"
@@ -1264,6 +1310,8 @@
   "The link could not be opened": "Der Link konnte nicht geöffnet werden",
   "The quicklink %1 is gone": "Den Quicklink %1 gibt es nicht mehr",
   "The quicklinks could not be saved": "Die Quicklinks konnten nicht gespeichert werden",
+  "The reminder could not be set": "Die Erinnerung konnte nicht gestellt werden",
+  "The reminder could not be set: %1": "Die Erinnerung konnte nicht gestellt werden: %1",
   "The script %1 is gone": "Das Skript %1 gibt es nicht mehr",
   "The script failed": "Das Skript ist fehlgeschlagen",
   "The script finished": "Das Skript ist fertig",
@@ -1296,6 +1344,7 @@
   "This removes every calculation from Calculator History.": "Damit werden alle Rechnungen aus dem Rechnerverlauf entfernt.",
   "This removes every unpinned entry from Clipboard History. Pinned entries are kept.": "Damit werden alle nicht angehefteten Einträge aus dem Zwischenablageverlauf entfernt. Angeheftete bleiben.",
   "This removes the quicklink from quicklinks.json.": "Damit wird der Quicklink aus quicklinks.json entfernt.",
+  "Timer for %1": "Timer für %1",
   "Times copied": "Wie oft kopiert",
   "Title": "Titel",
   "Title Case": "Jedes Wort Groß",
@@ -1374,6 +1423,7 @@
   "Unpin Emoji": "Emoji lösen",
   "Unpin Entry": "Eintrag lösen",
   "Unpinned": "Gelöst",
+  "Upcoming Reminders": "Anstehende Erinnerungen",
   "Urdu": "Urdu",
   "Use as Fallback": "Als Ausweichsuche verwenden",
   "Use “%1” with…": "„%1“ verwenden mit…",

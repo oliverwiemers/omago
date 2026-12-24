@@ -44,6 +44,12 @@ public:
     // never shows in another process's arguments. False when there is no
     // such socket, and nothing was sent.
     virtual bool shell(const QStringList &call) = 0;
+
+    // A desktop notification, sent over D-Bus to whoever shows them (the
+    // Omarchy shell), so what it says never shows in another process's
+    // arguments either. `glyph` is the shell's own hint for its icon. False
+    // when it could not be sent.
+    virtual bool notify(const QString &title, const QString &body, const QString &glyph) = 0;
 };
 
 class SystemPlatform : public QObject, public Platform {
@@ -59,6 +65,7 @@ public:
                Finished done) override;
     void stop(int job) override;
     bool shell(const QStringList &call) override;
+    bool notify(const QString &title, const QString &body, const QString &glyph) override;
 
     // Where the shell listens: omarchy-shell's own rule, from the shell's
     // folder and the display. Empty without OMARCHY_PATH or a display.

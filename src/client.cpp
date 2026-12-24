@@ -7,6 +7,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QProcess>
+#include <QRegularExpression>
 #include <QStandardPaths>
 #include <QThread>
 
@@ -35,6 +36,8 @@ const char *usage = "Usage: omago [command]\n"
                     "                        what can be done with it: open a link, change its case,\n"
                     "                        decode it, translate it, replace it\n"
                     "  daemon                Start without showing it; the key binding finds it running\n"
+                    "  reminder <unit>       What a reminder Omago set runs when it goes off: the\n"
+                    "                        running Omago shows its message as a notification\n"
                     "  quit                  Stop the running Omago\n"
                     "  run <id> [--arg <value>]...\n"
                     "                        Run a command without showing the launcher, or open its\n"
@@ -63,7 +66,8 @@ const char *usage = "Usage: omago [command]\n"
                     "  -h, --help     Show this\n"
                     "  -v, --version  Show the version\n";
 
-const QStringList commands{"toggle", "show", "hide", "selection", "daemon", "quit", "call", "run", "import", "export", "pick"};
+const QStringList commands{"toggle", "show", "hide", "selection", "daemon", "quit", "call", "run", "import", "export", "pick",
+                           "reminder"};
 
 const struct {
     const char *name;
@@ -267,6 +271,20 @@ QString Client::daemonPath() {
     return QDir::cleanPath(directory + "/" + OMAGO_DAEMON_FROM_BIN + "/omago-daemon");
 }
 
+QString Client::clientPath() {
+    const QString self = QFileInfo(QStringLiteral("/proc/self/exe")).canonicalFilePath();
+    const QString directory = QFileInfo(self).absolutePath();
+    const QString beside = directory + "/omago";
+    if (QFileInfo(beside).isExecutable())
+        return beside;
+    return QDir::cleanPath(directory + "/" + OMAGO_BIN_FROM_DAEMON + "/omago");
+}
+
+bool Client::reminderUnit(const QString &word) {
+    static const QRegularExpression unit(QStringLiteral("^omarchy-reminder-\\d{1,6}m-\\d{1,12}$"));
+    return unit.match(word).hasMatch();
+}
+
 int Client::main(int argc, char **argv, Options options) {
     // Taken first, so what it measures includes reading the arguments.
     const qint64 started = now();
@@ -293,6 +311,14 @@ int Client::main(int argc, char **argv, Options options) {
     if (!commands.contains(command)) {
         std::fprintf(stderr, "omago: there is no command '%s'\n\n%s", qPrintable(command), usage);
         return 2;
+    }
+    if (command == "reminder" && (words.size() != 2 || !reminderUnit(words[1]))) {
+        std::fputs("omago: reminder takes the unit of a reminder Omago set, such as omarchy-reminder-10m-1766580000\n", stderr);
+        return 2;
+    }
+    if (command == "reminder" && demo) {
+        std::fputs("omago: the demo sets no reminders, so it has none to show\n", stderr);
+        return 1;
     }
     if (command == "call" && words.size() < 2) {
         std::fputs("omago: call needs a method, such as: omago call ping\n", stderr);
@@ -347,7 +373,7 @@ int Client::main(int argc, char **argv, Options options) {
     }
     const bool takesView = command == "toggle" || command == "show";
     if (command != "call" && command != "run" && command != "import" && command != "export" && command != "pick"
-        && words.size() > (takesView ? 2 : 1)) {
+        && command != "reminder" && words.size() > (takesView ? 2 : 1)) {
         std::fprintf(stderr, "omago: %s takes no arguments\n", qPrintable(command));
         return 2;
     }
@@ -383,6 +409,22 @@ int Client::main(int argc, char **argv, Options options) {
     // Nothing is running.
     if (command == "hide" || command == "quit")
         return 0;
+    // Started by a timer, which is no place for the daemon to live: without
+    // Omago to read the message, Omarchy's own words for the time that is
+    // up, and nothing of what the message said in any arguments.
+    if (command == "reminder") {
+        const QString unit = words[1];
+        const QString minutes = unit.section('-', 2, 2).chopped(1);
+        QProcess::execute(QStringLiteral("bash"),
+                          {QStringLiteral("-c"),
+                           QStringLiteral("omarchy-notification-send -g \U000F088C \"$(omarchy-i18n reminder.title)\" "
+                                          "\"$(omarchy-i18n --count \"$1\" reminder.minutesUp \"$1\")\"; "
+                                          "omarchy-shell -q omarchy.indicators refresh >/dev/null 2>&1 || true"),
+                           QStringLiteral("bash"), minutes});
+        const QString runtime = qEnvironmentVariable("XDG_RUNTIME_DIR", QStringLiteral("/tmp"));
+        QFile::remove(runtime + "/omarchy-reminders/" + unit + ".message");
+        return 0;
+    }
     if (command == "call") {
         std::fputs("omago: Omago is not running\n", stderr);
         return 1;

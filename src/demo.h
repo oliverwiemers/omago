@@ -31,7 +31,13 @@ struct Files {
     QString configHome = {};
     QString recentFile = {}; // GTK's recently-used.xbel
     QString mimeapps = {};   // which app opens what
+    QString processes = {};  // a made-up /proc
 };
+
+// The made-up reminders: one with a message, kept in the runtime folder
+// as Omarchy keeps it, and a timer.
+inline const QString ReminderUnit = QStringLiteral("omarchy-reminder-25m-1766570000");
+inline const QString TimerUnit = QStringLiteral("omarchy-reminder-60m-1766571200");
 
 // A made-up browser profile's bookmark, and the site's icon as the browser
 // keeps it.
@@ -84,6 +90,8 @@ public:
     void stop(int job) override;
     // Shows nothing.
     bool shell(const QStringList &call) override;
+    // Shows nothing either.
+    bool notify(const QString &title, const QString &body, const QString &glyph) override;
 
     static constexpr int StreamLineMs = 10;
 };

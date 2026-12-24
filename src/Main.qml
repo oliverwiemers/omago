@@ -659,6 +659,7 @@ ApplicationWindow {
                     : launcher.query.length > 0 ? qsTr("No results")
                     : launcher.viewKind === "themes" ? qsTr("Loading themes…")
                     : launcher.viewKind === "bluetooth" || launcher.viewKind === "wifi" ? qsTr("Searching…")
+                    : launcher.viewKind === "reminders" ? qsTr("No reminders are waiting")
                     : launcher.viewKind === "windows" ? qsTr("No open windows")
                     : qsTr("No results")
 

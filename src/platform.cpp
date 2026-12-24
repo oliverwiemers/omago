@@ -2,6 +2,8 @@
 #include "platform.h"
 
 #include <QCryptographicHash>
+#include <QDBusConnection>
+#include <QDBusMessage>
 #include <QFileInfo>
 #include <QLocalSocket>
 #include <QProcess>
@@ -136,4 +138,20 @@ bool SystemPlatform::shell(const QStringList &call) {
     });
     socket->connectToServer(path);
     return true;
+}
+
+bool SystemPlatform::notify(const QString &title, const QString &body, const QString &glyph) {
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected())
+        return false;
+    QDBusMessage call = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.Notifications"),
+                                                       QStringLiteral("/org/freedesktop/Notifications"),
+                                                       QStringLiteral("org.freedesktop.Notifications"), QStringLiteral("Notify"));
+    // Omarchy's own hints, as omarchy-notification-send gives them.
+    QVariantMap hints{{QStringLiteral("urgency"), QVariant::fromValue(uchar(1))}};
+    if (!glyph.isEmpty())
+        hints.insert(QStringLiteral("omarchy-glyph"), glyph);
+    call << QStringLiteral("Omago") << uint(0) << QString() << title << body << QStringList() << hints << int(-1);
+    // Let go: the answer is only the notification's number.
+    return bus.send(call);
 }
