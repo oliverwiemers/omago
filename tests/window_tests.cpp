@@ -1563,6 +1563,72 @@ private slots:
         QVERIFY2(f.warnings.isEmpty(), qPrintable(f.warnings.join('\n')));
     }
 
+    void aQuestionIsAnsweredInTheChatAsItIsWritten() {
+        Fixture f;
+        QVERIFY(f.open());
+        f.platform.answers["secret-tool"] = {0, "sk-ant-made-up\n", {}};
+        type(f.window, "ask ai");
+        QTRY_COMPARE(f.row(f.launcher.selected()), QString("builtin:ask-ai"));
+        QTest::keyClick(f.window, Qt::Key_Return);
+        QTRY_COMPARE(f.launcher.viewKind(), QString("ai"));
+        QCOMPARE(f.launcher.placeholder(), QString("Ask anything…"));
+        QVERIFY(!f.find("answerView")->isVisible());
+
+        type(f.window, "how do I find big files");
+        QTRY_COMPARE(f.row(f.launcher.selected()), QString("ai:ask"));
+        QTest::keyClick(f.window, Qt::Key_Return);
+        // Asked, the field empties for a follow-up and the chat shows.
+        QTRY_COMPARE(f.platform.streams.size(), 1);
+        QCOMPARE(f.search(), QString());
+        QTRY_VERIFY(f.find("answerView")->isVisible());
+        QVERIFY(!f.find("rows")->isVisible());
+        QCOMPARE(f.find("aiQuestion")->property("text").toString(), QString("how do I find big files"));
+        QCOMPARE(f.find("aiNote")->property("text").toString(), QString("Thinking…"));
+        QCOMPARE(f.find("aiStatus")->property("text").toString(), QString("Claude is writing…"));
+        QCOMPARE(f.launcher.placeholder(), QString("Ask a follow-up…"));
+
+        // Claude's answer, as the demo makes it up, in two pieces.
+        const Support::FakePlatform::Call curl = f.platform.streams[0].call;
+        const QByteArray answer = Demo::output(curl.program, curl.arguments, curl.input);
+        QVERIFY(!answer.isEmpty());
+        f.platform.send(1, answer.left(answer.size() / 2));
+        QTRY_VERIFY(f.find("aiAnswer")->property("text").toString().startsWith("Use `fd`"));
+        f.platform.send(1, answer.mid(answer.size() / 2));
+        f.platform.end(1, 0);
+        QTRY_COMPARE(f.find("aiStatus")->property("text").toString(), QString("Claude · claude-opus-5-6"));
+        QVERIFY(f.find("aiAnswer")->property("text").toString().endsWith("hidden folders too."));
+        QVERIFY(f.find("aiNote")->property("text").toString().isEmpty());
+
+        // Ctrl+R asks again; Esc leaves the chat and stops it.
+        QTest::keyClick(f.window, Qt::Key_R, Qt::ControlModifier);
+        QTRY_COMPARE(f.platform.streams.size(), 2);
+        QTest::keyClick(f.window, Qt::Key_Escape);
+        QTRY_COMPARE(f.launcher.viewKind(), QString("root"));
+        QVERIFY(f.platform.streams[1].stopped);
+
+        // Asked from the search, ↵ on the answer copies it and closes.
+        type(f.window, "how do I find big files");
+        auto askRow = [&f] {
+            for (int i = 0; i < f.launcher.rows()->rowCount(); ++i)
+                if (f.row(i) == "ai:new")
+                    return i;
+            return -1;
+        };
+        QTRY_VERIFY(askRow() >= 0);
+        f.launcher.select(askRow());
+        QTest::keyClick(f.window, Qt::Key_Return);
+        QTRY_COMPARE(f.launcher.viewKind(), QString("ai"));
+        QTRY_COMPARE(f.platform.streams.size(), 3);
+        f.platform.send(3, answer);
+        f.platform.end(3, 0);
+        QTRY_COMPARE(f.row(f.launcher.selected()), QString("ai:answer"));
+        QTest::keyClick(f.window, Qt::Key_Return);
+        QTRY_VERIFY(!f.launcher.shown());
+        QCOMPARE(f.platform.lastRan().program, QString("wl-copy"));
+        QVERIFY(f.platform.lastRan().input.startsWith("Use `fd` with a size filter"));
+        QVERIFY2(f.warnings.isEmpty(), qPrintable(f.warnings.join('\n')));
+    }
+
     void aScriptFilterShowsItsRowsForEachQuery() {
         Fixture f;
         QVERIFY(f.open());

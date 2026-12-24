@@ -139,6 +139,9 @@ Launcher::Launcher(QObject *parent) : QObject(parent) {
     m_toastTimer.setSingleShot(true);
     connect(&m_toastTimer, &QTimer::timeout, this, &Launcher::clearToast);
     connect(this, &Launcher::selectedChanged, this, &Launcher::detailChanged);
+    // The ai view asks for a follow-up once it has an answer.
+    connect(this, &Launcher::viewChanged, this, &Launcher::placeholderChanged);
+    connect(this, &Launcher::aiChanged, this, &Launcher::placeholderChanged);
     connect(this, &Launcher::selectedChanged, this, &Launcher::updateArguments);
 }
 
@@ -181,6 +184,7 @@ void Launcher::setBackend(Backend *backend) {
                 m_backend->hud(toast.title, toast.failure, toast.printed);
         });
         connect(m_backend, &Backend::outputChanged, this, &Launcher::outputChanged);
+        connect(m_backend, &Backend::aiChanged, this, &Launcher::aiChanged);
         connect(m_backend, &Backend::picked, this, [this](const QStringList &values) { finishPick(true, values); });
         // A text read in the background (the selection): its view on top
         // of what's open, or on its own.
@@ -306,6 +310,8 @@ QString Launcher::placeholder() const {
         return tr("Search text actions…");
     if (view.kind == "translate")
         return tr("Translate to another language…");
+    if (view.kind == "ai")
+        return m_backend && !m_backend->aiTurns().isEmpty() ? tr("Ask a follow-up…") : tr("Ask anything…");
     if (view.kind == "audio-outputs" || view.kind == "audio-inputs" || view.kind == "bluetooth")
         return tr("Search devices…");
     if (view.kind == "wifi")
@@ -525,7 +531,7 @@ void Launcher::refresh() {
             // Never shown, not even here.
             row.title = view.title;
             row.glyph = QStringLiteral(u"\uf023");
-            row.action = tr("Connect");
+            row.action = view.action == "save-key" ? tr("Save Key") : tr("Connect");
         } else {
             row.title = view.title;
             row.subtitle = m_query.trimmed();
@@ -1077,6 +1083,8 @@ void Launcher::apply(const Outcome &outcome) {
         popToRoot();
         setQuery(*outcome.query);
     }
+    if (outcome.clear)
+        setQuery(QString());
     if (outcome.back && depth() > 0) {
         // Done with: what it held is saved, so no draft stays.
         m_drafts.remove(current().view.commandId);
@@ -1241,6 +1249,9 @@ void Launcher::leave(const View &view) {
         m_backend->stopOutput();
     if (view.kind == "script-filter")
         m_backend->stopFilter();
+    // An answer still being written stops with its view.
+    if (view.kind == "ai")
+        m_backend->stopAi();
     if (view.kind == "pick") {
         m_backend->clearPick();
         finishPick(false, {});
@@ -1587,6 +1598,35 @@ void Launcher::argumentBack() {
 QObject *Launcher::output() const { return m_backend ? m_backend->output() : nullptr; }
 
 QString Launcher::outputStatus() const { return m_backend ? m_backend->outputStatus() : QString(); }
+
+QVariantList Launcher::aiTurns() const {
+    QVariantList turns;
+    if (!m_backend)
+        return turns;
+    for (const Backend::AiTurn &turn : m_backend->aiTurns())
+        turns << QVariantMap{{"question", turn.shown},
+                             {"answer", Ai::safeMarkdown(turn.answer)},
+                             {"error", turn.failed ? turn.error : QString()},
+                             {"note", turn.note},
+                             {"done", turn.done}};
+    return turns;
+}
+
+bool Launcher::aiRunning() const { return m_backend && m_backend->aiRunning(); }
+
+bool Launcher::aiSetup() const { return m_backend && m_backend->aiSetup(); }
+
+QString Launcher::aiStatus() const {
+    if (!m_backend)
+        return QString();
+    const QString who = m_backend->aiProviderName();
+    const QString model = m_backend->aiModel();
+    if (m_backend->aiRunning())
+        return who.isEmpty() ? tr("Asking…") : tr("%1 is writing…").arg(who);
+    if (who.isEmpty())
+        return QString();
+    return model.isEmpty() || model == who ? who : tr("%1 · %2").arg(who, model);
+}
 
 bool Launcher::outputRunning() const {
     if (!m_backend)

@@ -36,6 +36,9 @@ ApplicationWindow {
     readonly property bool listKeys: launcher.panel === "" && !launcher.alertShown && !launcher.helpShown
     // A script's output takes the list's place, and ↑ ↓ scroll it.
     readonly property bool outputShown: !launcher.compact && launcher.viewKind === "script-output"
+    // So does Quick AI's chat, once a question is asked.
+    readonly property bool answerShown: !launcher.compact && launcher.viewKind === "ai" && launcher.aiTurns.length > 0
+                                        && !launcher.aiSetup
     // So does a snippet being written.
     readonly property bool formShown: launcher.viewKind === "snippet-form"
 
@@ -123,11 +126,13 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+["; onActivated: launcher.popView() }
     Shortcut {
         sequence: "Up"
-        onActivated: launcher.helpShown ? help.scroll(-1) : win.outputShown && win.listKeys ? output.scroll(-1) : launcher.up()
+        onActivated: launcher.helpShown ? help.scroll(-1) : win.outputShown && win.listKeys ? output.scroll(-1)
+                     : win.answerShown && win.listKeys ? answer.scroll(-1) : launcher.up()
     }
     Shortcut {
         sequence: "Down"
-        onActivated: launcher.helpShown ? help.scroll(1) : win.outputShown && win.listKeys ? output.scroll(1) : launcher.down()
+        onActivated: launcher.helpShown ? help.scroll(1) : win.outputShown && win.listKeys ? output.scroll(1)
+                     : win.answerShown && win.listKeys ? answer.scroll(1) : launcher.down()
     }
     Shortcut { sequences: ["Meta+K"]; onActivated: launcher.move(-1) }
     Shortcut { sequences: ["Meta+J"]; onActivated: launcher.move(1) }
@@ -141,11 +146,13 @@ ApplicationWindow {
     }
     Shortcut {
         sequence: "PgUp"
-        onActivated: launcher.helpShown ? help.scroll(-8) : win.outputShown && win.listKeys ? output.scroll(-8) : launcher.move(-8)
+        onActivated: launcher.helpShown ? help.scroll(-8) : win.outputShown && win.listKeys ? output.scroll(-8)
+                     : win.answerShown && win.listKeys ? answer.scroll(-8) : launcher.move(-8)
     }
     Shortcut {
         sequence: "PgDown"
-        onActivated: launcher.helpShown ? help.scroll(8) : win.outputShown && win.listKeys ? output.scroll(8) : launcher.move(8)
+        onActivated: launcher.helpShown ? help.scroll(8) : win.outputShown && win.listKeys ? output.scroll(8)
+                     : win.answerShown && win.listKeys ? answer.scroll(8) : launcher.move(8)
     }
     Shortcut { sequence: "Ctrl+Up"; onActivated: launcher.jumpSection(-1) }
     Shortcut { sequence: "Ctrl+Down"; onActivated: launcher.jumpSection(1) }
@@ -476,7 +483,7 @@ ApplicationWindow {
             ListView {
                 id: list
                 objectName: "rows"
-                visible: !launcher.compact && !win.outputShown && !win.formShown
+                visible: !launcher.compact && !win.outputShown && !win.formShown && !win.answerShown
                 anchors.left: parent.left
                 anchors.right: detail.shown ? detail.left : parent.right
                 anchors.top: cardHeader.bottom
@@ -540,6 +547,20 @@ ApplicationWindow {
                 unit: win.unit
                 model: launcher.output
                 running: launcher.outputRunning
+            }
+
+            AnswerPane {
+                id: answer
+                objectName: "answer"
+                visible: win.answerShown
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: cardHeader.bottom
+                anchors.bottom: cardFooter.top
+                unit: win.unit
+                turns: launcher.aiTurns
+                running: launcher.aiRunning
+                status: launcher.aiStatus
             }
 
             // Switch Theme's preview and Clipboard History's detail: the
@@ -642,7 +663,7 @@ ApplicationWindow {
                 objectName: "empty"
                 anchors.centerIn: list
                 width: list.width - win.px(48)
-                visible: !launcher.compact && !win.outputShown && !win.formShown && list.count === 0
+                visible: !launcher.compact && !win.outputShown && !win.formShown && !win.answerShown && list.count === 0
                 spacing: win.px(6)
                 readonly property bool noCalculations: launcher.viewKind === "calculator-history" && launcher.query.length === 0
                 readonly property bool noClips: launcher.viewKind === "clipboard" && launcher.query.length === 0
@@ -663,6 +684,7 @@ ApplicationWindow {
                     : launcher.viewKind === "packages" ? qsTr("Type a package's name or what it does")
                     : launcher.viewKind === "aur" ? qsTr("Searching the AUR…")
                     : launcher.viewKind === "ssh-hosts" ? qsTr("No hosts in ~/.ssh/config")
+                    : launcher.viewKind === "ai" ? qsTr("Type a question, then press ↵")
                     : launcher.viewKind === "windows" ? qsTr("No open windows")
                     : qsTr("No results")
 

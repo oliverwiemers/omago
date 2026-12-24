@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QHash>
+#include <QJsonArray>
 #include <QList>
 #include <QMetaType>
 #include <QObject>
@@ -10,6 +11,7 @@
 #include <functional>
 #include <optional>
 
+#include "ai.h"
 #include "audio.h"
 #include "clipboardhistory.h"
 #include "config.h"
@@ -115,6 +117,8 @@ struct Outcome {
     std::optional<QString> query = {};
     std::optional<Toast> toast = {};
     std::optional<RootSearch::Confirmation> confirm = {};
+    // The search field empties, in the view that stays (a question asked).
+    bool clear = false;
 };
 
 // The root search and everything a row can do: the candidates from apps,
@@ -342,6 +346,35 @@ public:
     // At most this many packages are listed for a query.
     static constexpr int PackageRows = 60;
 
+    // Quick AI (backend_ai.cpp): the ai view's chat, one at a time. Its
+    // rows: ai:new (the root's Ask AI), ai:ask (a question typed in the
+    // view), ai:answer (what the answer can be used for) and ai:setup:<how>
+    // while no model can be asked.
+    static const QString AiPrefix;
+    static View aiView(const QString &title, bool fromSelection);
+    struct AiTurn {
+        QString question; // what was sent
+        QString shown;    // what the chat shows for it: the question, or an AI command's name
+        QString answer = {};
+        QJsonArray content = {}; // Anthropic's blocks, once the answer is complete
+        bool done = false;
+        bool failed = false;
+        QString error = {};
+        QString note = {}; // what to know about an answer that came (cut off)
+    };
+    const QList<AiTurn> &aiTurns() const { return m_ai.turns; }
+    bool aiRunning() const { return m_ai.running; }
+    bool aiSetup() const { return m_ai.setup; }
+    // Who answers, as last asked: "Claude", a local model's name.
+    QString aiProviderName() const { return m_ai.provider; }
+    QString aiModel() const { return m_ai.model; }
+    // Stops the answer being written, when its view closes.
+    void stopAi();
+    // Starts a chat with a first question, for the ai view about to open.
+    void startChat(const QString &question, const QString &shown, const QString &system, bool fromSelection);
+    // The instructions every Quick AI question goes with.
+    static QString quickSystem();
+
     // Where the redirect pages for web searches are written.
     QString runtimeDirectory() const { return m_runtime; }
     static constexpr int redirectLifetimeMs = 60000;
@@ -362,6 +395,8 @@ signals:
     void picked(const QStringList &values);
     // A text view to open once its text is known (the selection).
     void subjectReady(const View &view);
+    // The chat's text changed: an answer came on, or ended.
+    void aiChanged();
 
 private:
     RootSearch::Context context() const;
@@ -688,6 +723,44 @@ private:
     bool inTerminal(const QString &command, const QString &package);
     // An app's own: removes its web app, TUI or package, after asking.
     Outcome uninstallApp(const RootSearch::Candidate &c, bool confirmed);
+
+    // The chat in the ai view, and the answer being read.
+    struct AiChat {
+        int generation = 0;
+        QList<AiTurn> turns;
+        QString system;
+        bool fromSelection = false;
+        QString provider = {};
+        QString model = {};
+        int job = 0;
+        bool running = false;
+        // No model could be asked: the view offers ways to set one up.
+        bool setup = false;
+        bool stopping = false;
+        Ai::Reader reader = Ai::Reader();
+    };
+    AiChat m_ai;
+    // Counts the requests, so what comes for one that was replaced is let be.
+    int m_aiRequest = 0;
+    // Asks for the last turn's answer: finds who answers, then streams it.
+    void askAi();
+    // Who answers as [ai] says, with its key from the keyring or Omarchy's
+    // file; `failed` says why none can, `setup` that none is set up.
+    void resolveAi(std::function<void(const std::optional<Ai::Provider> &provider, const QString &failed, bool setup)> done);
+    void lookupAiKey(const QString &provider, std::function<void(const QString &key, bool ran)> done);
+    std::optional<Ai::Provider> localAi() const;
+    void streamAi(const Ai::Provider &provider);
+    void endAi(int generation, int exitCode);
+    QList<Ai::Message> aiMessages() const;
+    QString aiError(int exitCode, const Ai::Reader &reader, const QString &provider) const;
+    std::optional<RootSearch::Candidate> aiCandidate(const QString &id, const QString &query) const;
+    QList<RootSearch::Section> aiSections(const QString &query) const;
+    QList<RootSearch::Action> aiActions(const RootSearch::Candidate &c) const;
+    Outcome aiAction(const RootSearch::Candidate &c, const QString &action, const QString &query,
+                     const QHash<QString, QString> &arguments);
+    // The answer the ai view's rows act on: the last one that came.
+    const AiTurn *lastAnswer() const;
+    Outcome storeAiKey(const QString &provider, const QString &key);
 
     // The hosts in ~/.ssh/config, read when SSH Hosts opens.
     QList<Ssh::Host> m_sshHosts;

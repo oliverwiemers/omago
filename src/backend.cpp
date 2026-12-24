@@ -368,6 +368,8 @@ QList<RootSearch::Section> Backend::sections(const View &view, const QString &qu
         return textSections(query, ctx);
     if (view.kind == "translate")
         return translateSections(query);
+    if (view.kind == "ai")
+        return aiSections(query);
     if (view.kind == "audio-outputs" || view.kind == "audio-inputs")
         return audioSections(view.kind == "audio-inputs", query, ctx);
     if (view.kind == "bluetooth" || view.kind == "wifi" || view.kind == "keyboard-layouts")
@@ -481,11 +483,18 @@ QList<RootSearch::Section> Backend::sections(const View &view, const QString &qu
             sections.insert(at, files);
         }
     }
-    // Last of the fallbacks: what can be done with the text itself.
-    for (RootSearch::Section &section : sections)
-        if (section.id == "fallback-commands")
-            if (const auto typed = candidate(TypedTextId, query))
-                section.rows << *typed;
+    // Last of the fallbacks: what can be done with the text itself. Asking
+    // AI comes after the searches, so ↵ on a query nothing matched still
+    // searches the web.
+    for (RootSearch::Section &section : sections) {
+        if (section.id != "fallback-commands")
+            continue;
+        if (m_config.aiFallback)
+            if (const auto ask = aiCandidate(AiPrefix + "new", query))
+                section.rows << *ask;
+        if (const auto typed = candidate(TypedTextId, query))
+            section.rows << *typed;
+    }
     return sections;
 }
 
@@ -526,6 +535,8 @@ std::optional<RootSearch::Candidate> Backend::candidate(const QString &id, const
     }
     if (id.startsWith(TranslatePrefix))
         return translateCandidate(id);
+    if (id.startsWith(AiPrefix))
+        return aiCandidate(id, query);
     if (id == VolumeId)
         return volumeCandidate(query);
     if (id.startsWith(AudioOutputPrefix) || id.startsWith(AudioInputPrefix))
@@ -683,6 +694,10 @@ QList<RootSearch::Action> Backend::actions(const QString &id, const QString &que
         const auto c = candidate(id, query);
         return c ? translationActions(*c) : QList<RootSearch::Action>();
     }
+    if (id.startsWith(AiPrefix)) {
+        const auto c = aiCandidate(id, query);
+        return c ? aiActions(*c) : QList<RootSearch::Action>();
+    }
     const auto c = candidate(id, query);
     if (!c)
         return {};
@@ -788,6 +803,36 @@ Outcome Backend::perform(const QString &id, const QString &action, const QString
         return textAction(c, action);
     if (c.kind == "translation" || c.kind == "translation-result" || c.kind == "translate-language")
         return translationAction(c, action, query);
+    if (c.kind.startsWith(QLatin1String("ai-")))
+        return aiAction(c, action, query, arguments);
+    if ((id == "builtin:ai-key-anthropic" || id == "builtin:ai-key-openai") && action == "open") {
+        // Asked in a masked field; it goes to the keyring on secret-tool's
+        // standard input, and Omago keeps it nowhere.
+        View ask;
+        ask.kind = QStringLiteral("input");
+        ask.title = id.endsWith("anthropic") ? tr("Anthropic API Key") : tr("OpenAI API Key");
+        ask.commandId = id;
+        ask.purpose = QStringLiteral("password");
+        ask.argument = QStringLiteral("key");
+        ask.action = QStringLiteral("save-key");
+        ask.placeholder = tr("Paste the key");
+        Outcome next;
+        next.push = ask;
+        return next;
+    }
+    if ((id == "builtin:ai-key-anthropic" || id == "builtin:ai-key-openai") && action == "save-key")
+        return storeAiKey(id.endsWith("anthropic") ? QStringLiteral("anthropic") : QStringLiteral("openai"),
+                          arguments.value(QStringLiteral("key")));
+    if (id == "builtin:ai-forget-keys" && action == "open") {
+        for (const char *provider : {"anthropic", "openai"})
+            if (m_platform)
+                m_platform->run("secret-tool", QStringList{QStringLiteral("clear")} + Ai::keyAttributes(provider), QByteArray(),
+                                [](int, const QByteArray &, const QByteArray &) {});
+        Outcome done;
+        done.close = true;
+        done.hud = tr("Omago's AI keys are gone from your keyring");
+        return done;
+    }
     if (c.kind == "volume")
         return volumeAction(query);
     if (c.kind == "audio-output" || c.kind == "audio-input")
@@ -1162,6 +1207,14 @@ Outcome Backend::openView(const RootSearch::Candidate &c) {
         readPackages();
     if (view.kind == "ssh-hosts")
         readSshHosts();
+    if (view.kind == "ai") {
+        if (!m_config.ai)
+            return failure(tr("AI is turned off"), tr("[ai] enabled is false in config.toml"));
+        // A new chat, empty until a question is asked.
+        stopAi();
+        m_ai = AiChat();
+        emit aiChanged();
+    }
     if (view.kind == "themes" && m_sources.themes) {
         m_sources.themes->refresh();
         if (!m_sources.themes->current().isEmpty())

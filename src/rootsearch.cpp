@@ -376,6 +376,15 @@ QList<RootSearch::Candidate> RootSearch::builtins() {
     command("kill-process", Text::tr("Quit a Process"), "Quit a Process", Text::tr("System"), QStringLiteral(u"\uf0e7"),
             {"kill", "process", "task", "manager", "quit", "force", "end", "pid", "htop", "top"})
         .view = "processes";
+    command("ask-ai", Text::tr("Ask AI"), "Ask AI", Text::tr("AI"), QStringLiteral(u"\U000F0674"),
+            {"ai", "ask", "chat", "claude", "gpt", "llm", "question", "quick ai", "assistant"})
+        .view = "ai";
+    command("ai-key-anthropic", Text::tr("Set Anthropic API Key"), "Set Anthropic API Key", Text::tr("AI"),
+            QStringLiteral(u"\uf084"), {"ai", "anthropic", "claude", "key", "api", "token", "setup"});
+    command("ai-key-openai", Text::tr("Set OpenAI API Key"), "Set OpenAI API Key", Text::tr("AI"), QStringLiteral(u"\uf084"),
+            {"ai", "openai", "gpt", "openrouter", "key", "api", "token", "setup"});
+    command("ai-forget-keys", Text::tr("Forget AI API Keys"), "Forget AI API Keys", Text::tr("AI"), QStringLiteral(u"\uf084"),
+            {"ai", "key", "keys", "api", "forget", "remove", "delete", "keyring"});
     return out;
 }
 
@@ -978,6 +987,10 @@ std::optional<RootSearch::Confirmation> RootSearch::confirmationFor(const QStrin
                             Text::tr("Cancel All")};
     if (id == "omarchy:system.logout")
         return Confirmation{Text::tr("Log Out"), Text::tr("Are you sure you want to log out?"), Text::tr("Log Out")};
+    if (id == "builtin:ai-forget-keys")
+        return Confirmation{Text::tr("Forget AI API Keys?"),
+                            Text::tr("The Anthropic and OpenAI keys Omago keeps in your keyring are removed."),
+                            Text::tr("Forget Keys")};
     return std::nullopt;
 }
 

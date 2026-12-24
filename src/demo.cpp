@@ -36,6 +36,49 @@ namespace {
 // in the demo without the network.
 // Google Translate's answer for a few made-up texts, in its own shape;
 // anything else comes back as it went.
+// A made-up model's answer, a few words at a time, as Anthropic or an
+// OpenAI-compatible service streams it: a follow-up gets a short one.
+QByteArray aiAnswer(const QByteArray &input) {
+    const bool anthropic = input.contains("api.anthropic.com");
+    const bool followUp = input.contains("\\\"role\\\":\\\"assistant\\\"");
+    const QString answer =
+        followUp ? QStringLiteral("For whole gigabytes, give `fd` the size as `+1G`:\n\n```bash\nfd --size +1G . ~\n```")
+                 : QStringLiteral("Use `fd` with a size filter for single files, or `du` for whole folders:\n\n"
+                                  "```bash\nfd --size +500M . ~\ndu -h ~ | sort -rh | head -20\n```\n\n"
+                                  "- `fd --size +500M` lists the files over 500 MB.\n"
+                                  "- `du -h … | sort -rh` puts the largest folders first.\n\n"
+                                  "Add `--hidden` to `fd` to look in hidden folders too.");
+    // Words with what follows them, so the pieces join to the answer.
+    QStringList pieces;
+    static const QRegularExpression word(QStringLiteral("\\S+\\s*"));
+    for (auto it = word.globalMatch(answer); it.hasNext();)
+        pieces << it.next().captured();
+    QByteArray out;
+    auto event = [&out](const QJsonObject &data) {
+        out += "data: " + QJsonDocument(data).toJson(QJsonDocument::Compact) + "\n\n";
+    };
+    if (anthropic) {
+        out += "event: message_start\n";
+        event({{"type", "message_start"},
+               {"message", QJsonObject{{"model", "claude-opus-5-6"}, {"role", "assistant"}, {"content", QJsonArray()}}}});
+        event({{"type", "content_block_start"}, {"index", 0}, {"content_block", QJsonObject{{"type", "text"}, {"text", ""}}}});
+        for (const QString &piece : std::as_const(pieces))
+            event({{"type", "content_block_delta"},
+                   {"index", 0},
+                   {"delta", QJsonObject{{"type", "text_delta"}, {"text", piece}}}});
+        event({{"type", "content_block_stop"}, {"index", 0}});
+        event({{"type", "message_delta"}, {"delta", QJsonObject{{"stop_reason", "end_turn"}}}});
+        event({{"type", "message_stop"}});
+        return out;
+    }
+    for (const QString &piece : std::as_const(pieces))
+        event({{"model", "inkling-2-mini-llamacpp"},
+               {"choices", QJsonArray{QJsonObject{{"index", 0}, {"delta", QJsonObject{{"content", piece}}}}}}});
+    event({{"choices", QJsonArray{QJsonObject{{"index", 0}, {"delta", QJsonObject()}, {"finish_reason", "stop"}}}}});
+    out += "data: [DONE]\n\n";
+    return out;
+}
+
 QByteArray translated(const QStringList &arguments, const QByteArray &input) {
     const QString target = QUrlQuery(QUrl(arguments.value(arguments.size() - 1))).queryItemValue("tl");
     const QString text = QUrl::fromPercentEncoding(input.mid(2));
@@ -1026,8 +1069,15 @@ QByteArray Demo::output(const QString &program, const QStringList &arguments, co
     }
     if (program == "curl" && arguments.join(' ').contains("translate.googleapis.com"))
         return translated(arguments, input);
+    // The question goes in curl's config, on its input.
+    if (program == "curl" && arguments.contains("--config") &&
+        (input.contains("api.anthropic.com") || input.contains("/chat/completions")))
+        return aiAnswer(input);
     if (program == "curl")
         return rates();
+    // A made-up key for Claude, so the demo can ask.
+    if (program == "secret-tool" && arguments.value(0) == "lookup")
+        return arguments.contains("anthropic") ? "sk-ant-demo-made-up\n" : QByteArray();
     if (program == "pactl") {
         if (arguments.contains("get-default-sink"))
             return "alsa_output.pci-0000_00_1f.3.analog-stereo\n";

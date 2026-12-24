@@ -226,6 +226,16 @@ Config Config::parse(const QByteArray &toml, QStringList *problems, bool *readab
         translate.string("second_language", &config.translateSecond);
         translate.done();
     }
+    if (const toml::table *table = top.table("ai")) {
+        Section ai(*table, "ai", problems);
+        ai.boolean("enabled", &config.ai);
+        ai.string("provider", &config.aiProvider, {"auto", "anthropic", "openai", "omarchy"});
+        ai.string("model", &config.aiModel);
+        ai.string("url", &config.aiUrl);
+        ai.string("effort", &config.aiEffort, {"low", "medium", "high", "xhigh", "max"});
+        ai.boolean("fallback", &config.aiFallback);
+        ai.done();
+    }
     if (const toml::table *table = top.table("windows")) {
         Section windows(*table, "windows", problems);
         windows.whole("screen_gap", &config.screenGap, 0, 500);

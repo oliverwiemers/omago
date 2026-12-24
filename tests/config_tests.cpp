@@ -26,6 +26,11 @@ private slots:
         QVERIFY(config.filesIndex);
         QVERIFY(config.filesInRoot);
         QVERIFY(config.filesIgnore.contains("node_modules"));
+        QVERIFY(config.ai);
+        QCOMPARE(config.aiProvider, QString("auto"));
+        QVERIFY(config.aiModel.isEmpty());
+        QCOMPARE(config.aiEffort, QString("low"));
+        QVERIFY(config.aiFallback);
     }
 
     void everySettingIsRead() {
@@ -60,6 +65,14 @@ private slots:
                                             "ignore = [\"node_modules\", \"Steam\"]\n"
                                             "root_search = false\n"
                                             "\n"
+                                            "[ai]\n"
+                                            "enabled = true\n"
+                                            "provider = \"openai\"\n"
+                                            "model = \"made-up/model-1\"\n"
+                                            "url = \"https://openrouter.ai/api/v1\"\n"
+                                            "effort = \"high\"\n"
+                                            "fallback = false\n"
+                                            "\n"
                                             "[windows]\n"
                                             "screen_gap = 8\n"
                                             "window_gap = 4\n"
@@ -92,6 +105,12 @@ private slots:
         QVERIFY(config.filesHidden);
         QCOMPARE(config.filesIgnore, QStringList({"node_modules", "Steam"}));
         QVERIFY(!config.filesInRoot);
+        QVERIFY(config.ai);
+        QCOMPARE(config.aiProvider, QString("openai"));
+        QCOMPARE(config.aiModel, QString("made-up/model-1"));
+        QCOMPARE(config.aiUrl, QString("https://openrouter.ai/api/v1"));
+        QCOMPARE(config.aiEffort, QString("high"));
+        QVERIFY(!config.aiFallback);
         QCOMPARE(config.screenGap, 8);
         QCOMPARE(config.windowGap, 4);
         // An alias is matched as typed, in any case.

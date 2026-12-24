@@ -351,12 +351,14 @@ private slots:
         QCOMPARE(runsOf(desk.platform, "wl-copy").value(0), QString("|https://app.hey.com"));
 
         // Google and DuckDuckGo are the fallbacks until another is chosen,
-        // with Text Actions on what was typed last.
+        // then Ask AI, and Text Actions on what was typed last.
         View root;
-        QCOMPARE(desk.backend->sections(root, "tide", "all").constLast().rows.size(), 3);
+        QCOMPARE(desk.backend->sections(root, "tide", "all").constLast().rows.size(), 4);
+        QCOMPARE(desk.backend->sections(root, "tide", "all").constLast().rows.value(0).id, QString("fallback:google"));
+        QCOMPARE(desk.backend->sections(root, "tide", "all").constLast().rows.value(2).id, QString("ai:new"));
         QCOMPARE(desk.backend->sections(root, "tide", "all").constLast().rows.constLast().id, Backend::TypedTextId);
         QVERIFY(desk.backend->perform("quicklink:hey", "use-as-fallback", QString()).toast);
-        QTRY_COMPARE(desk.backend->sections(root, "tide", "all").constLast().rows.size(), 4);
+        QTRY_COMPARE(desk.backend->sections(root, "tide", "all").constLast().rows.size(), 5);
         QVERIFY(desk.backend->perform("quicklink:google", "remove-fallback", QString()).toast);
         QTRY_COMPARE(desk.backend->sections(root, "tide", "all").constLast().rows.value(0).id, QString("fallback:duckduckgo"));
 
@@ -2692,6 +2694,303 @@ private slots:
         desk.backend->setConfig(config);
         QVERIFY(!sectionIds(desk.backend->sections(View{}, "10 usd in eur", "all")).contains("calculator"));
         QVERIFY(!desk.platform.used("curl"));
+    }
+
+    void claudeAnswersAQuestionAskedFromTheSearch() {
+        Desk desk;
+        desk.platform.answers["secret-tool"] = {0, "sk-ant-made-up\n", {}};
+        const auto fallbacks = desk.backend->sections(View{}, "how tall is the eiffel tower", "all").constLast();
+        QCOMPARE(fallbacks.id, QString("fallback-commands"));
+        // After the web searches, before Text Actions.
+        QCOMPARE(fallbacks.rows.value(fallbacks.rows.size() - 2).id, QString("ai:new"));
+        QCOMPARE(fallbacks.rows.value(fallbacks.rows.size() - 2).subtitle, QString("how tall is the eiffel tower"));
+
+        QSignalSpy changed(desk.backend.get(), &Backend::aiChanged);
+        const Outcome asked = desk.backend->perform("ai:new", "open", "how tall is the eiffel tower");
+        QVERIFY(asked.push);
+        QCOMPARE(asked.push->kind, QString("ai"));
+        // The keyring is asked by the key's attributes alone.
+        QCOMPARE(runsOf(desk.platform, "secret-tool"), QStringList{"lookup application omago provider anthropic|"});
+        QCOMPARE(desk.platform.streams.size(), 1);
+        const auto curl = desk.platform.streams[0].call;
+        QCOMPARE(curl.program, QString("curl"));
+        QCOMPARE(curl.arguments, Ai::curlArguments());
+        // The key and the question go on curl's input, never in arguments.
+        QVERIFY(curl.input.contains("url = \"https://api.anthropic.com/v1/messages\""));
+        QVERIFY(curl.input.contains("x-api-key: sk-ant-made-up"));
+        QVERIFY(curl.input.contains("how tall is the eiffel tower"));
+        QVERIFY(curl.input.contains(Backend::quickSystem().left(30).toUtf8()));
+        QVERIFY(desk.backend->aiRunning());
+        QCOMPARE(desk.backend->aiProviderName(), QString("Claude"));
+
+        // The answer grows as it comes, and can be stopped meanwhile.
+        const qsizetype before = changed.size();
+        desk.platform.send(1, "data: {\"type\":\"message_start\",\"message\":{\"model\":\"claude-opus-5-6\"}}\n\n"
+                              "data: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\","
+                              "\"text\":\"\"}}\n\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":"
+                              "\"text_delta\",\"text\":\"330 \"}}\n");
+        QCOMPARE(desk.backend->aiTurns().value(0).answer, QString("330 "));
+        QVERIFY(changed.size() > before);
+        QCOMPARE(desk.backend->sections(*asked.push, QString(), "all").value(0).rows.value(0).id, QString("ai:answer"));
+        QStringList ids;
+        for (const RootSearch::Action &action : desk.backend->actions("ai:answer"))
+            ids << action.id;
+        QVERIFY(ids.contains("stop"));
+        QVERIFY(desk.backend->perform("ai:answer", "copy", QString()).toast->failure);
+
+        desk.platform.send(1, "\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\","
+                              "\"text\":\"metres.\"}}\n\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":"
+                              "\"end_turn\"}}\n\ndata: {\"type\":\"message_stop\"}\n\n");
+        desk.platform.end(1, 0);
+        QVERIFY(!desk.backend->aiRunning());
+        const Backend::AiTurn turn = desk.backend->aiTurns().value(0);
+        QCOMPARE(turn.answer, QString("330 metres."));
+        QVERIFY(turn.done);
+        QVERIFY(!turn.failed);
+        QVERIFY(turn.note.isEmpty());
+        QCOMPARE(desk.backend->aiModel(), QString("claude-opus-5-6"));
+
+        // ↵ copies it; Ask Again takes the stop's place.
+        ids.clear();
+        for (const RootSearch::Action &action : desk.backend->actions("ai:answer"))
+            ids << action.id;
+        QCOMPARE(ids, (QStringList{"copy", "paste", "text-actions", "regenerate", "copy-chat"}));
+        const Outcome copied = desk.backend->perform("ai:answer", "copy", QString());
+        QCOMPARE(copied.hud, QString("Copied to Clipboard"));
+        const QStringList copies = runsOf(desk.platform, "wl-copy");
+        QCOMPARE(copies.value(copies.size() - 1), QString("|330 metres."));
+        // Nothing of the chat is kept: not as a search, not as a visit.
+        QVERIFY(desk.backend->searchHistory().isEmpty());
+    }
+
+    void aFollowUpSendsTheConversationBack() {
+        Desk desk;
+        desk.platform.answers["secret-tool"] = {0, "sk-ant-made-up\n", {}};
+        const Outcome asked = desk.backend->perform("ai:new", "open", "how tall is the eiffel tower");
+        QVERIFY(asked.push);
+        desk.platform.send(1, "data: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"thinking\","
+                              "\"thinking\":\"\",\"signature\":\"\"}}\n"
+                              "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"signature_delta\","
+                              "\"signature\":\"c2lnbmVk\"}}\n"
+                              "data: {\"type\":\"content_block_start\",\"index\":1,\"content_block\":{\"type\":\"text\","
+                              "\"text\":\"\"}}\n"
+                              "data: {\"type\":\"content_block_delta\",\"index\":1,\"delta\":{\"type\":\"text_delta\","
+                              "\"text\":\"330 metres.\"}}\n"
+                              "data: {\"type\":\"message_stop\"}\n");
+        desk.platform.end(1, 0);
+
+        // Typed in the chat, the question is a follow-up.
+        const auto rows = desk.backend->sections(*asked.push, "and in feet?", "all").value(0).rows;
+        QCOMPARE(rows.value(0).id, QString("ai:ask"));
+        QCOMPARE(rows.value(0).subtitle, QString("Ask a follow-up"));
+        const Outcome followed = desk.backend->perform("ai:ask", "ask", "and in feet?");
+        QVERIFY(followed.clear);
+        QCOMPARE(desk.platform.streams.size(), 2);
+        // The first answer goes back as it came, its thinking signed.
+        QString config = QString::fromUtf8(desk.platform.streams[1].call.input);
+        const QString data = config.section("data-binary = \"", 1).section('\n', 0, 0).chopped(1);
+        const QJsonObject body = QJsonDocument::fromJson(QString(data).replace("\\\"", "\"").replace("\\\\", "\\").toUtf8()).object();
+        const QJsonArray messages = body.value("messages").toArray();
+        QCOMPARE(messages.size(), 3);
+        QCOMPARE(messages[0].toObject().value("content").toString(), QString("how tall is the eiffel tower"));
+        const QJsonArray blocks = messages[1].toObject().value("content").toArray();
+        QCOMPARE(blocks.size(), 2);
+        QCOMPARE(blocks[0].toObject().value("signature").toString(), QString("c2lnbmVk"));
+        QCOMPARE(messages[2].toObject().value("content").toString(), QString("and in feet?"));
+        QCOMPARE(desk.backend->aiTurns().size(), 2);
+
+        // Asked while it is written, a third waits.
+        QVERIFY(desk.backend->perform("ai:ask", "ask", "and in yards?").toast->failure);
+        desk.platform.send(2, "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\","
+                              "\"text\":\"1,083 feet.\"}}\n");
+        desk.platform.end(2, 0);
+        // Cut short, it is kept and said so, and goes back as text only.
+        QCOMPARE(desk.backend->aiTurns().value(1).note, QString("The answer ended before it was complete"));
+        QVERIFY(desk.backend->aiTurns().value(1).content.isEmpty());
+        const Outcome chat = desk.backend->perform("ai:answer", "copy-chat", QString());
+        QCOMPARE(chat.hud, QString("Copied to Clipboard"));
+        const QStringList copies = runsOf(desk.platform, "wl-copy");
+        QCOMPARE(copies.value(copies.size() - 1),
+                 QString("|> how tall is the eiffel tower\n\n330 metres.\n\n> and in feet?\n\n1,083 feet."));
+    }
+
+    void anAnswerCanBeStoppedAndAskedAgain() {
+        Desk desk;
+        desk.platform.answers["secret-tool"] = {0, "sk-ant-made-up\n", {}};
+        desk.backend->perform("ai:new", "open", "write a long poem about tides");
+        desk.platform.send(1, "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\","
+                              "\"text\":\"The sea goes out\"}}\n");
+        QCOMPARE(desk.backend->perform("ai:answer", "stop", QString()).close, false);
+        QVERIFY(desk.platform.streams[0].stopped);
+        desk.platform.end(1, 143);
+        Backend::AiTurn turn = desk.backend->aiTurns().value(0);
+        QCOMPARE(turn.note, QString("Stopped"));
+        QVERIFY(!turn.failed);
+        QCOMPARE(turn.answer, QString("The sea goes out"));
+
+        desk.backend->perform("ai:answer", "regenerate", QString());
+        QCOMPARE(desk.platform.streams.size(), 2);
+        QVERIFY(desk.backend->aiRunning());
+        QVERIFY(desk.backend->aiTurns().value(0).answer.isEmpty());
+        // Leaving the chat stops it too.
+        desk.backend->stopAi();
+        QVERIFY(desk.platform.streams[1].stopped);
+    }
+
+    void withoutAKeyAiOffersToBeSetUpAndAsksOnceItIs() {
+        Desk desk;
+        // A keyring that keeps what it is given.
+        QHash<QString, QByteArray> keyring;
+        desk.platform.respond = [&keyring](const Support::FakePlatform::Call &call) -> std::optional<Support::FakePlatform::Answer> {
+            if (call.program != "secret-tool")
+                return std::nullopt;
+            const QString provider = call.arguments.constLast();
+            if (call.arguments.value(0) == "store")
+                keyring[provider] = call.input;
+            if (call.arguments.value(0) == "lookup")
+                return keyring.contains(provider) ? Support::FakePlatform::Answer{0, keyring[provider], {}}
+                                                  : Support::FakePlatform::Answer{1, {}, {}};
+            return Support::FakePlatform::Answer{};
+        };
+        const Outcome asked = desk.backend->perform("ai:new", "open", "how tall is the eiffel tower");
+        QVERIFY(asked.push);
+        QVERIFY(desk.platform.streams.isEmpty());
+        QVERIFY(desk.backend->aiSetup());
+        QCOMPARE(desk.backend->aiTurns().value(0).error, QString("No AI is set up yet"));
+        QCOMPARE(runsOf(desk.platform, "secret-tool"),
+                 (QStringList{"lookup application omago provider anthropic|", "lookup application omago provider openai|"}));
+        const auto setup = desk.backend->sections(*asked.push, QString(), "all").value(0);
+        QCOMPARE(setup.title, QString("Set Up AI"));
+        QStringList ids;
+        for (const RootSearch::Candidate &row : setup.rows)
+            ids << row.id;
+        QCOMPARE(ids, (QStringList{"ai:setup:anthropic", "ai:setup:openai", "ai:setup:local", "ai:setup:config"}));
+
+        // The key is typed in a masked field and goes to the keyring on
+        // secret-tool's input.
+        const Outcome field = desk.backend->perform("ai:setup:anthropic", "open", QString());
+        QVERIFY(field.push);
+        QCOMPARE(field.push->kind, QString("input"));
+        QCOMPARE(field.push->purpose, QString("password"));
+        QSignalSpy notified(desk.backend.get(), &Backend::notify);
+        const Outcome saved = desk.backend->perform(field.push->commandId, field.push->action, QString(),
+                                                    {{field.push->argument, " sk-ant-new-key \n"}});
+        QVERIFY(saved.back);
+        const QStringList runs = runsOf(desk.platform, "secret-tool");
+        QCOMPARE(runs.value(2), QString("store --label Omago: Anthropic API key application omago provider anthropic|sk-ant-new-key"));
+        QCOMPARE(notified.size(), 1);
+        QCOMPARE(notified[0][0].value<Toast>().title, QString("The key is in your keyring"));
+        // The question that waited is asked with it.
+        QCOMPARE(desk.platform.streams.size(), 1);
+        QVERIFY(desk.platform.streams[0].call.input.contains("x-api-key: sk-ant-new-key"));
+        for (const QString &argument : desk.platform.streams[0].call.arguments)
+            QVERIFY(!argument.contains("sk-ant"));
+        QVERIFY(!desk.backend->aiSetup());
+
+        // Forgotten after a question, both keys go.
+        QVERIFY(desk.backend->perform("builtin:ai-forget-keys", "open", QString()).confirm);
+        QVERIFY(desk.backend->perform("builtin:ai-forget-keys", "open", QString(), {}, true).close);
+        const QStringList cleared = runsOf(desk.platform, "secret-tool").mid(runs.size());
+        QCOMPARE(cleared, (QStringList{"clear application omago provider anthropic|", "clear application omago provider openai|"}));
+    }
+
+    void omarchysLocalModelAnswersWhenOneRuns() {
+        Desk desk;
+        const QString home = desk.dir.path() + "/home";
+        QVERIFY(Support::write(Ai::statusPath(home),
+                               "{\"models\":{\"inkling\":{\"kind\":\"text\",\"unit\":\"active\",\"endpoint\":"
+                               "\"http://127.0.0.1:8188/v1\",\"recipe\":\"inkling-2-mini-llamacpp\",\"name\":\"Inkling 2 Mini\"}}}"));
+        QVERIFY(Support::write(Ai::keyPath(home), "local-made-up-key\n"));
+        desk.backend->perform("ai:new", "open", "hvad hedder Danmarks hovedstad?");
+        // Found before the keyring is asked.
+        QVERIFY(runsOf(desk.platform, "secret-tool").isEmpty());
+        QCOMPARE(desk.platform.streams.size(), 1);
+        const QByteArray input = desk.platform.streams[0].call.input;
+        QVERIFY(input.contains("url = \"http://127.0.0.1:8188/v1/chat/completions\""));
+        QVERIFY(input.contains("Authorization: Bearer local-made-up-key"));
+        QVERIFY(input.contains("inkling-2-mini-llamacpp"));
+        QCOMPARE(desk.backend->aiProviderName(), QString("Inkling 2 Mini"));
+        desk.platform.send(1, "data: {\"choices\":[{\"delta\":{\"content\":\"København\"}}]}\n\n"
+                              "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n");
+        desk.platform.end(1, 0);
+        QCOMPARE(desk.backend->aiTurns().value(0).answer, QString("København"));
+        QVERIFY(desk.backend->aiTurns().value(0).note.isEmpty());
+
+        // Asked for Claude, the local model is passed over.
+        Config config;
+        config.aiProvider = QStringLiteral("anthropic");
+        desk.backend->setConfig(config);
+        desk.backend->perform("ai:new", "open", "hello");
+        QCOMPARE(runsOf(desk.platform, "secret-tool"), QStringList{"lookup application omago provider anthropic|"});
+        QCOMPARE(desk.backend->aiTurns().value(0).error, QString("No Anthropic API key is in your keyring"));
+    }
+
+    void anOpenAiCompatibleServiceNeedsItsModelNamed() {
+        Desk desk;
+        desk.platform.answers["secret-tool"] = {0, "sk-or-made-up\n", {}};
+        Config config;
+        config.aiProvider = QStringLiteral("openai");
+        config.aiUrl = QStringLiteral("https://openrouter.ai/api/v1");
+        desk.backend->setConfig(config);
+        desk.backend->perform("ai:new", "open", "hello");
+        QCOMPARE(runsOf(desk.platform, "secret-tool"), QStringList{"lookup application omago provider openai|"});
+        QCOMPARE(desk.backend->aiTurns().value(0).error, QString("Name the model to ask as [ai] model in config.toml"));
+        QVERIFY(!desk.backend->aiSetup());
+
+        config.aiModel = QStringLiteral("made-up/model-1");
+        desk.backend->setConfig(config);
+        desk.backend->perform("ai:new", "open", "hello");
+        QCOMPARE(desk.platform.streams.size(), 1);
+        const QByteArray input = desk.platform.streams[0].call.input;
+        QVERIFY(input.contains("url = \"https://openrouter.ai/api/v1/chat/completions\""));
+        QVERIFY(input.contains("Authorization: Bearer sk-or-made-up"));
+        QVERIFY(input.contains("made-up/model-1"));
+        QCOMPARE(desk.backend->aiProviderName(), QString("openrouter.ai"));
+    }
+
+    void aDeclinedOrFailedAnswerSaysWhy() {
+        Desk desk;
+        desk.platform.answers["secret-tool"] = {0, "sk-ant-made-up\n", {}};
+        auto ask = [&desk](const QByteArray &said, int exitCode) {
+            desk.backend->perform("ai:new", "open", "a question");
+            const int job = desk.platform.lastStream();
+            desk.platform.send(job, said);
+            desk.platform.end(job, exitCode);
+            return desk.backend->aiTurns().value(0);
+        };
+        // What came before a decline isn't kept.
+        Backend::AiTurn turn = ask("data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\","
+                                   "\"text\":\"Sure, \"}}\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":"
+                                   "\"refusal\"}}\ndata: {\"type\":\"message_stop\"}\n",
+                                   0);
+        QVERIFY(turn.failed);
+        QVERIFY(turn.answer.isEmpty());
+        QCOMPARE(turn.error, QString("Claude declined to answer this"));
+        const Outcome nothing = desk.backend->perform("ai:answer", "copy", QString());
+        QVERIFY(nothing.toast && nothing.toast->failure);
+        QCOMPARE(nothing.toast->message, QString("Claude declined to answer this"));
+
+        turn = ask("{\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"invalid x-api-key\"}}", 0);
+        QCOMPARE(turn.error, QString("invalid x-api-key"));
+        turn = ask("curl: (7) Failed to connect\n", 7);
+        QCOMPARE(turn.error, QString("Claude can't be reached"));
+        turn = ask(QByteArray(), 28);
+        QCOMPARE(turn.error, QString("Claude took too long to answer"));
+        turn = ask("data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"Long\"}}\n"
+                   "data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"max_tokens\"}}\n"
+                   "data: {\"type\":\"message_stop\"}\n",
+                   0);
+        QVERIFY(!turn.failed);
+        QCOMPARE(turn.note, QString("The answer was cut off at its longest"));
+
+        // Turned off, it is gone from the search.
+        Config config;
+        config.ai = false;
+        desk.backend->setConfig(config);
+        const QList<RootSearch::Section> sections = desk.backend->sections(View{}, "a question", "all");
+        QCOMPARE(sections.value(sections.size() - 1).id, QString("fallback-commands"));
+        for (const RootSearch::Candidate &row : sections.value(sections.size() - 1).rows)
+            QVERIFY(row.id != "ai:new");
     }
 };
 

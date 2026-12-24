@@ -113,7 +113,7 @@ class Launcher : public QObject {
     Q_PROPERTY(QString viewKind READ viewKind NOTIFY viewChanged)
     // The search field holds a password: hidden as it is typed.
     Q_PROPERTY(bool secret READ secret NOTIFY viewChanged)
-    Q_PROPERTY(QString placeholder READ placeholder NOTIFY viewChanged)
+    Q_PROPERTY(QString placeholder READ placeholder NOTIFY placeholderChanged)
     // The selected row's picture, as a URL (Switch Theme's previews).
     Q_PROPERTY(QString preview READ preview NOTIFY selectedChanged)
     Q_PROPERTY(QString previewTitle READ previewTitle NOTIFY selectedChanged)
@@ -159,6 +159,13 @@ class Launcher : public QObject {
     Q_PROPERTY(QString outputStatus READ outputStatus NOTIFY outputChanged)
     // …or a script filter's asking.
     Q_PROPERTY(bool outputRunning READ outputRunning NOTIFY outputChanged)
+    // Quick AI's chat, in its view, as the answer is written: each turn as
+    // {question, answer, error, note, done}; who answers; and whether no
+    // model is set up, when the view lists ways to set one up instead.
+    Q_PROPERTY(QVariantList aiTurns READ aiTurns NOTIFY aiChanged)
+    Q_PROPERTY(bool aiRunning READ aiRunning NOTIFY aiChanged)
+    Q_PROPERTY(QString aiStatus READ aiStatus NOTIFY aiChanged)
+    Q_PROPERTY(bool aiSetup READ aiSetup NOTIFY aiChanged)
     // A form's fields besides the name in the search field, as the view
     // opens with them ({keyword, text}), and the one to start in ("text",
     // or empty for the search field).
@@ -227,6 +234,10 @@ public:
     QObject *output() const;
     QString outputStatus() const;
     bool outputRunning() const;
+    QVariantList aiTurns() const;
+    bool aiRunning() const;
+    QString aiStatus() const;
+    bool aiSetup() const;
     QVariantMap form() const;
     // The form in front has changes that aren't saved.
     bool formEdited() const;
@@ -346,6 +357,8 @@ signals:
     void argumentValuesChanged();
     void argumentFocusChanged();
     void outputChanged();
+    void aiChanged();
+    void placeholderChanged();
     // The window should select the query, so what is typed next replaces it.
     void querySelected();
     // ↵ on a row while there is no backend; what it does is the row's action.

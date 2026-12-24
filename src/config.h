@@ -67,6 +67,17 @@ struct Config {
     QString translateLanguage = {};  // where to: empty is Omago's language
     QString translateSecond = QStringLiteral("en"); // for a text already in it
 
+    // [ai]
+    // Quick AI and the AI commands. Nothing is sent until a question is
+    // asked. "auto" asks Omarchy's local model when one runs, else Claude
+    // when its key is in the keyring, else the OpenAI-compatible service.
+    bool ai = true;
+    QString aiProvider = QStringLiteral("auto"); // auto, anthropic, openai or omarchy
+    QString aiModel = {};  // empty: claude-opus-5-6, or the local model that runs
+    QString aiUrl = {};    // an OpenAI-compatible service's address
+    QString aiEffort = QStringLiteral("low"); // Anthropic's effort, for quick answers
+    bool aiFallback = true; // Ask AI among the root's fallbacks
+
     // [windows]
     int screenGap = 0; // pixels between a placed window and the screen's edge
     int windowGap = 0; // pixels between two placed windows
