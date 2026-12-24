@@ -347,6 +347,10 @@ int main(int argc, char *argv[]) {
             const QString error = launcher.run(request.words.value(1), request.clock, request.words.mid(2));
             return {error.isEmpty(), error};
         }
+        if (what == "deeplink") {
+            const QString error = launcher.openLink(request.words.value(1), request.clock);
+            return {error.isEmpty(), error};
+        }
         if (what == "import") {
             // The demo's stores are made up and thrown away.
             if (demo)

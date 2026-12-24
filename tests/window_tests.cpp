@@ -18,6 +18,7 @@
 #include "bookmarks.h"
 #include "clipboardstore.h"
 #include "emojistore.h"
+#include "deeplink.h"
 #include "demo.h"
 #include "exchangerates.h"
 #include "fakehyprland.h"
@@ -625,6 +626,55 @@ private slots:
         QVERIFY(f.calculator->history().isEmpty());
         QCOMPARE(f.launcher.rows()->rowCount(), 0);
         QTRY_VERIFY(f.find("empty")->isVisible());
+        QVERIFY2(f.warnings.isEmpty(), qPrintable(f.warnings.join('\n')));
+    }
+
+    void aLinkSearchesOrOpensButAsksBeforeItRunsAnything() {
+        Fixture f;
+        // A search, typed in the window.
+        QCOMPARE(f.launcher.openLink("omago://search?query=omacalc"), QString());
+        QVERIFY(f.launcher.shown());
+        QCOMPARE(f.launcher.query(), QString("omacalc"));
+        QTRY_COMPARE(f.launcher.selectedId(), QString("app:omacalc"));
+        f.launcher.hide();
+
+        // An app opens at once, and so does a view.
+        QCOMPARE(f.launcher.openLink("omago://run/app:omacalc"), QString());
+        QVERIFY(!f.launcher.alertShown());
+        QCOMPARE(f.platform.lastStarted().arguments, (QStringList{"--", "gtk-launch", "--", "omacalc.desktop"}));
+        QCOMPARE(f.launcher.openLink("omago://run/builtin:clipboard-history"), QString());
+        QVERIFY(f.launcher.shown());
+        QCOMPARE(f.launcher.viewKind(), QString("clipboard"));
+        f.launcher.hide();
+
+        // A script asks first, whatever the page that opened the link wanted.
+        const QString script = "script:" + f.paths.scripts() + "/open-project.sh";
+        const auto ranProject = [&f] {
+            for (const auto &call : f.platform.started + f.platform.ran)
+                if (call.arguments.contains("lisbon-trip"))
+                    return true;
+            return false;
+        };
+        QCOMPARE(f.launcher.openLink(Deeplink::forCommand(script, {{"argument1", "lisbon-trip"}})), QString());
+        QVERIFY(f.launcher.shown());
+        QTRY_VERIFY(f.window->isActive());
+        QVERIFY(f.launcher.alertShown());
+        QCOMPARE(f.launcher.alertTitle(), QString("Run Open Project?"));
+        QTRY_VERIFY(f.find("alert")->isVisible());
+        QTest::keyClick(f.window, Qt::Key_Escape);
+        QVERIFY(!f.launcher.alertShown());
+        QVERIFY(!ranProject());
+        // ↵ runs it, with the link's argument.
+        QCOMPARE(f.launcher.openLink(Deeplink::forCommand(script, {{"argument1", "lisbon-trip"}})), QString());
+        QTest::keyClick(f.window, Qt::Key_Return);
+        QVERIFY(!f.launcher.alertShown());
+        QTRY_VERIFY(ranProject());
+
+        // What can't be found, or isn't a link, is said.
+        QCOMPARE(f.launcher.openLink("omago://run/builtin:sideways"), QString("There is no command builtin:sideways"));
+        QCOMPARE(f.launcher.openLink(Deeplink::forCommand(script, {{"colour", "red"}})),
+                 QString("Open Project has no argument colour"));
+        QVERIFY(f.launcher.openLink("omago://elsewhere").contains("no link Omago knows"));
         QVERIFY2(f.warnings.isEmpty(), qPrintable(f.warnings.join('\n')));
     }
 

@@ -20,6 +20,7 @@
 
 #include "apps.h"
 #include "clipboardstore.h"
+#include "deeplink.h"
 #include "emojistore.h"
 #include "exchangerates.h"
 #include "files.h"
@@ -815,7 +816,7 @@ Outcome Backend::perform(const QString &id, const QString &action, const QString
         return calculatorAction(c, action);
     // Favourites, aliases, ranking and disabling work alike on every row.
     const bool shared = action.startsWith("favorite-") || action == "set-alias" || action == "remove-alias"
-                        || action == "reset-ranking" || action == "disable";
+                        || action == "reset-ranking" || action == "disable" || action == "copy-deeplink";
     if (c.kind == "snippet" && !shared)
         return snippetAction(c, action, q, arguments);
     if (c.kind == "text")
@@ -963,7 +964,7 @@ Outcome Backend::perform(const QString &id, const QString &action, const QString
         return clipboardAction(c, action);
     if (c.kind == "emoji")
         return emojiAction(c, action, query);
-    if (c.kind == "script")
+    if (c.kind == "script" && !shared)
         return scriptAction(c, action, q, arguments, confirmed);
     if (c.kind == "script-output")
         return outputAction(action);
@@ -1091,6 +1092,11 @@ Outcome Backend::perform(const QString &id, const QString &action, const QString
             route = c.target;
         }
         summon("omarchy.menu", QString::fromUtf8(QJsonDocument(QJsonObject{{"menu", route}}).toJson(QJsonDocument::Compact)));
+        return done;
+    }
+    if (action == "copy-deeplink") {
+        copy(Deeplink::forCommand(id));
+        done.hud = tr("Copied to Clipboard");
         return done;
     }
     if (action == "copy-id" || action == "copy-command") {
@@ -3177,4 +3183,10 @@ Outcome Backend::openWithAction(const RootSearch::Candidate &c, const QString &a
     Outcome done;
     done.close = true;
     return done;
+}
+
+bool Backend::onlyOpens(const RootSearch::Candidate &c) {
+    // A script's view runs the script, so it isn't among these.
+    return c.kind == "app" || c.kind == "app-action" || c.kind == "quicklink" || c.kind == "bookmark"
+           || (c.kind == "builtin" && !c.view.isEmpty());
 }

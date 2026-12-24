@@ -140,6 +140,9 @@ private slots:
         QCOMPARE(omago({"run"}).exitCode, 2);
         QCOMPARE(omago({"run", "a", "b"}).exitCode, 2);
         QCOMPARE(omago({"run", "a", "--arg"}).exitCode, 2);
+        QCOMPARE(omago({"deeplink"}).exitCode, 2);
+        QCOMPARE(omago({"deeplink", "https://example.com"}).exitCode, 2);
+        QCOMPARE(omago({"deeplink", "omago://search", "extra"}).exitCode, 2);
         QVERIFY(started().isEmpty());
     }
 
@@ -273,6 +276,13 @@ private slots:
         QCOMPARE(unknown.exitCode, 1);
         QVERIFY(unknown.errors.contains("There is no command builtin:sideways"));
         QVERIFY(!state().value("shown").toBool());
+        // A link reaches it the same way, and says what is wrong with it.
+        const Result link = omago({"deeplink", "omago://elsewhere"});
+        QCOMPARE(link.exitCode, 1);
+        QVERIFY(link.errors.contains("omago://search and omago://run"));
+        QCOMPARE(omago({"deeplink", "omago://search?query=hello"}).exitCode, 0);
+        QVERIFY(state().value("shown").toBool());
+        QCOMPARE(omago({"hide"}).exitCode, 0);
     }
 
     void runFillsAScriptsArgumentsInOrder() {

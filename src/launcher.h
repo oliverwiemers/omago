@@ -254,6 +254,10 @@ public:
     // it needs the window (a view, a question). `values` fill its arguments
     // in order. The error, or empty.
     QString run(const QString &id, qint64 clientClock = 0, const QStringList &values = {});
+    // Opens an omago:// link (`omago deeplink <url>`): a search, or a
+    // command, asked first unless it only opens an app, a view or a link,
+    // since any web page can open one. The error, or empty.
+    QString openLink(const QString &url, qint64 clientClock = 0);
     // `omago selection`: shows the window on a text view of its own, over
     // the root.
     void openSubject(const View &view, qint64 clientClock = 0);
@@ -390,8 +394,12 @@ private:
         QHash<QString, QString> arguments = {};
         // The question is whether to discard the form in front.
         bool discard = false;
+        // The question is whether to run what a link asked for; the
+        // command may then ask a question of its own.
+        bool fromLink = false;
     };
 
+    QString runFound(const QString &id, qint64 clientClock, const QHash<QString, QString> &arguments);
     const Frame &current() const { return m_stack.constLast(); }
     void refresh();
     void setRowsKeepingSelection(const QList<Row> &rows);

@@ -94,6 +94,15 @@ endif()
 # before it is packaged; a package installs the same files under /usr.
 install(TARGETS omago RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(TARGETS omago-daemon RUNTIME DESTINATION ${OMAGO_DAEMON_DIR})
-install(FILES share/omago.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+install(FILES share/omago.desktop share/omago-deeplink.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+# omago:// links reach `omago deeplink` once the desktop's cache lists its
+# handler; a package's install has the system's hook do it instead.
+install(CODE "
+  if(NOT DEFINED ENV{DESTDIR})
+    find_program(OMAGO_UPDATE_DESKTOP_DATABASE update-desktop-database)
+    if(OMAGO_UPDATE_DESKTOP_DATABASE)
+      execute_process(COMMAND \${OMAGO_UPDATE_DESKTOP_DATABASE} -q \"\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_DATADIR}/applications\")
+    endif()
+  endif()")
 install(FILES share/omago.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
 install(FILES LICENSE DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/omago)

@@ -15,6 +15,7 @@
 #include "apps.h"
 #include "backend.h"
 #include "bookmarks.h"
+#include "deeplink.h"
 #include "demo.h"
 #include "clipboardstore.h"
 #include "emojistore.h"
@@ -1188,6 +1189,37 @@ private slots:
         const Outcome switched = desk.backend->perform(rows[1].id, "open", QString());
         QCOMPARE(switched.hud, QString("German (no dead keys)"));
         QTRY_VERIFY(desk.fake->received.join('\n').contains("switchxkblayout all 1"));
+    }
+
+    void copyDeeplinkCopiesALinkThatRunsTheRow() {
+        Desk desk;
+        const QString script = desk.addScript("my note.sh", "#!/bin/bash\n# @raycast.schemaVersion 1\n# @raycast.title My Note\n"
+                                                            "# @raycast.mode silent\necho hi\n");
+        for (const QString &id : {QString("builtin:switch-theme"), QString("app:folio"), script}) {
+            const auto actions = desk.backend->actions(id, QString());
+            const bool offered = std::any_of(actions.cbegin(), actions.cend(),
+                                             [](const RootSearch::Action &a) { return a.id == "copy-deeplink"; });
+            QVERIFY2(offered, qPrintable(id));
+            const Outcome copied = desk.backend->perform(id, "copy-deeplink", QString());
+            QVERIFY2(copied.close, qPrintable(id));
+            QCOMPARE(copied.hud, QString("Copied to Clipboard"));
+            QCOMPARE(runsOf(desk.platform, "wl-copy").constLast(), "|" + Deeplink::forCommand(id));
+        }
+        QVERIFY(runsOf(desk.platform, "wl-copy").constLast().startsWith("|omago://run/script%3A%2F"));
+        // Every kind of row takes the shared actions, a script's too.
+        for (const QString &id : {script, QString("app:folio"), QString("builtin:paste-plain-text"), QString("omarchy:system"),
+                                  QString("omarchy:system.lock")}) {
+            const Outcome favorite = desk.backend->perform(id, "favorite-add", QString());
+            QVERIFY2(favorite.toast, qPrintable(id));
+            QCOMPARE(favorite.toast->title, QString("Added to Favorites"));
+            QVERIFY2(desk.backend->perform(id, "copy-deeplink", QString()).close, qPrintable(id));
+        }
+        // Only what opens something may run from a link without a question.
+        QVERIFY(Backend::onlyOpens(*desk.backend->candidate("app:folio")));
+        QVERIFY(Backend::onlyOpens(*desk.backend->candidate("builtin:switch-theme")));
+        QVERIFY(!Backend::onlyOpens(*desk.backend->candidate(script)));
+        QVERIFY(!Backend::onlyOpens(*desk.backend->candidate("builtin:paste-plain-text")));
+        QVERIFY(!Backend::onlyOpens(*desk.backend->candidate("builtin:window-management.leftHalf")));
     }
 
     void noteInTheSearchAddsALineToTodaysNote() {
@@ -2464,7 +2496,7 @@ private slots:
         QStringList titles;
         for (const RootSearch::Action &action : desk.backend->actions(id))
             titles << action.title;
-        QCOMPARE(titles.mid(0, 3), (QStringList{"Run Script", "Show in File Manager", "Edit Script"}));
+        QCOMPARE(titles.mid(0, 4), (QStringList{"Run Script", "Copy Deeplink", "Show in File Manager", "Edit Script"}));
 
         // Edit Script opens it in the user's editor.
         QVERIFY(desk.backend->perform(id, "edit-script", QString()).close);

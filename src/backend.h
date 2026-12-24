@@ -324,6 +324,9 @@ public:
         m_layoutNames.reset();
     }
 
+    // A row that only opens something (an app, a view, a link), which a
+    // deeplink may do without asking.
+    static bool onlyOpens(const RootSearch::Candidate &c);
     // The daily note a query adds to ("note buy milk"), in backend_notes.cpp.
     static const QString NoteId;
     // A reminder a query asks for ("timer 10 tea"), the reminders view's

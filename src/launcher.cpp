@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "clipboardhistory.h"
+#include "deeplink.h"
 #include "emoji.h"
 #include "jsonstore.h"
 #include "scripts.h"
@@ -675,6 +676,55 @@ QString Launcher::run(const QString &id, qint64 clientClock, const QStringList &
     QHash<QString, QString> arguments;
     for (int i = 0; i < values.size(); ++i)
         arguments.insert(found->arguments[i].name, values[i]);
+    return runFound(id, clientClock, arguments);
+}
+
+QString Launcher::openLink(const QString &url, qint64 clientClock) {
+    if (!m_backend)
+        return tr("Omago isn't ready");
+    QString error;
+    const auto link = Deeplink::parse(url, &error);
+    if (!link) {
+        m_backend->hud(tr("This link can't be opened"), true);
+        return error;
+    }
+    if (link->kind == Deeplink::Link::Kind::Search) {
+        show(clientClock);
+        popToRoot();
+        setQuery(link->query);
+        return QString();
+    }
+    const auto found = m_backend->candidate(link->id);
+    if (!found) {
+        const QString missing = tr("There is no command %1").arg(link->id);
+        m_backend->hud(missing, true);
+        return missing;
+    }
+    for (auto it = link->arguments.constBegin(); it != link->arguments.constEnd(); ++it) {
+        const bool known = std::any_of(found->arguments.cbegin(), found->arguments.cend(),
+                                       [&](const RootSearch::Argument &argument) { return argument.name == it.key(); });
+        if (!known) {
+            const QString unknown = tr("%1 has no argument %2").arg(found->title, it.key());
+            m_backend->hud(unknown, true);
+            return unknown;
+        }
+    }
+    if (Backend::onlyOpens(*found))
+        return runFound(link->id, clientClock, link->arguments);
+    // Anything else could do what the page that opened the link wants.
+    show(clientClock);
+    popToRoot();
+    RootSearch::Confirmation question{tr("Run %1?").arg(found->title),
+                                      tr("A link asks Omago to run it. Run it only if you opened the link yourself."), tr("Run"),
+                                      false};
+    m_alert = Alert{question, link->id, QStringLiteral("open"), QString(), link->arguments};
+    m_alert->fromLink = true;
+    emit alertChanged();
+    updateCompact();
+    return QString();
+}
+
+QString Launcher::runFound(const QString &id, qint64 clientClock, const QHash<QString, QString> &arguments) {
     const Outcome outcome = m_backend->perform(id, "open", QString(), arguments);
     if (outcome.toast && outcome.toast->failure) {
         const QString message = outcome.toast->message.isEmpty() ? outcome.toast->title
@@ -1121,6 +1171,17 @@ void Launcher::confirmAlert() {
     if (alert.discard) {
         if (current().view.kind == "snippet-form")
             dropView(false);
+        return;
+    }
+    if (alert.fromLink) {
+        const Outcome outcome = m_backend->perform(alert.id, alert.action, alert.query, alert.arguments);
+        if (outcome.confirm) {
+            m_alert = Alert{*outcome.confirm, alert.id, alert.action, alert.query, alert.arguments};
+            emit alertChanged();
+            updateCompact();
+            return;
+        }
+        apply(outcome);
         return;
     }
     apply(m_backend->perform(alert.id, alert.action, alert.query, alert.arguments, true));

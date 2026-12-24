@@ -39,6 +39,9 @@ const char *usage = "Usage: omago [command]\n"
                     "  reminder <unit>       What a reminder Omago set runs when it goes off: the\n"
                     "                        running Omago shows its message as a notification\n"
                     "  quit                  Stop the running Omago\n"
+                    "  deeplink <url>        Open an omago:// link: omago://search?query=<text>,\n"
+                    "                        or omago://run/<id>?arguments=<json>, asked first\n"
+                    "                        unless it only opens an app, a view or a link\n"
                     "  run <id> [--arg <value>]...\n"
                     "                        Run a command without showing the launcher, or open its\n"
                     "                        view: builtin:window-management.leftHalf,\n"
@@ -67,7 +70,7 @@ const char *usage = "Usage: omago [command]\n"
                     "  -v, --version  Show the version\n";
 
 const QStringList commands{"toggle", "show", "hide", "selection", "daemon", "quit", "call", "run", "import", "export", "pick",
-                           "reminder"};
+                           "reminder", "deeplink"};
 
 const struct {
     const char *name;
@@ -320,6 +323,10 @@ int Client::main(int argc, char **argv, Options options) {
         std::fputs("omago: the demo sets no reminders, so it has none to show\n", stderr);
         return 1;
     }
+    if (command == "deeplink" && (words.size() != 2 || !words[1].startsWith(QLatin1String("omago:"), Qt::CaseInsensitive))) {
+        std::fputs("omago: deeplink takes one omago:// link, such as omago://search?query=hello\n", stderr);
+        return 2;
+    }
     if (command == "call" && words.size() < 2) {
         std::fputs("omago: call needs a method, such as: omago call ping\n", stderr);
         return 2;
@@ -373,7 +380,7 @@ int Client::main(int argc, char **argv, Options options) {
     }
     const bool takesView = command == "toggle" || command == "show";
     if (command != "call" && command != "run" && command != "import" && command != "export" && command != "pick"
-        && command != "reminder" && words.size() > (takesView ? 2 : 1)) {
+        && command != "reminder" && command != "deeplink" && words.size() > (takesView ? 2 : 1)) {
         std::fprintf(stderr, "omago: %s takes no arguments\n", qPrintable(command));
         return 2;
     }

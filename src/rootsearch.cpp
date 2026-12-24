@@ -855,6 +855,9 @@ QList<RootSearch::Action> RootSearch::actionsFor(const Candidate &candidate) {
 
     if (kind == "app")
         list << action("open-new", Text::tr("Open New Window"), "Shift ↵", "primary", QStringLiteral(u"\uf2d2"));
+    // A link that runs it, from a note, a web page or another app.
+    if (kind != "file" && kind != "folder")
+        list << action("copy-deeplink", Text::tr("Copy Deeplink"), "", "copy", QStringLiteral(u"\uf0c1"));
     if (kind == "app")
         list << action("copy-id", Text::tr("Copy Desktop ID"), "Ctrl Shift C", "copy", QStringLiteral(u"\uf0c5"));
     if (kind == "omarchy-action")

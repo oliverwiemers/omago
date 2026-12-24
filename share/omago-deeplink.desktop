@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Omago Links
+Comment=Opens omago:// links in Omago
+Comment[da]=Åbner omago://-links i Omago
+Comment[de]=Öffnet omago://-Links in Omago
+Exec=omago deeplink %u
+Icon=omago
+Terminal=false
+NoDisplay=true
+MimeType=x-scheme-handler/omago;
