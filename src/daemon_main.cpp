@@ -297,10 +297,11 @@ int main(int argc, char *argv[]) {
     // window is on, so it stays on the one the compositor picks.
     Surface surface(window, role.get(), demo ? nullptr : &hyprland, mode);
     launcher.setSurface(&surface);
-    // Super+J/K inside Omago's own submap, when the user's config has one.
+    // Super+J/K inside Omago's own submap while Super is held, when the
+    // user's config has one.
     Submap submap(demo ? nullptr : &hyprland);
-    QObject::connect(&launcher, &Launcher::shownChanged, &submap,
-                     [&launcher, &submap] { launcher.shown() ? submap.enter() : submap.leave(); });
+    submap.watch(window);
+    QObject::connect(&launcher, &Launcher::shownChanged, &submap, [&launcher, &submap] { submap.setShown(launcher.shown()); });
     // Switch Windows follows Hyprland's events only while it can be seen.
     QObject::connect(&launcher, &Launcher::shownChanged, &windows, [&launcher, &windows] { windows.setWatching(launcher.shown()); });
     // A window focused from the launcher keeps the keyboard only once

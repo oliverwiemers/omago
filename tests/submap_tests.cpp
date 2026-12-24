@@ -1,4 +1,5 @@
 #include <QDir>
+#include <QKeyEvent>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QtTest>
@@ -40,7 +41,7 @@ class SubmapTests : public QObject {
     Q_OBJECT
 
 private slots:
-    void entersOnShowAndResetsOnHide() {
+    void entersOnceAndResetsOnce() {
         Desk desk(withSubmap);
         Submap submap(desk.hyprland.get());
         QTRY_VERIFY(submap.available());
@@ -50,6 +51,48 @@ private slots:
         submap.leave();
         submap.leave();
         QTRY_COMPARE(desk.dispatches(), (QStringList{"hl.dsp.submap(\"omago\")", "hl.dsp.submap(\"reset\")"}));
+    }
+
+    void onlyWhileShownAndSuperIsHeld() {
+        // Anything else the submap would take from Hyprland: the Print key,
+        // the volume keys.
+        Desk desk(withSubmap);
+        Submap submap(desk.hyprland.get());
+        QObject window;
+        submap.watch(&window);
+        QTRY_VERIFY(submap.available());
+        auto key = [&window](QEvent::Type type, int code) {
+            QKeyEvent event(type, code, Qt::NoModifier);
+            QCoreApplication::sendEvent(&window, &event);
+        };
+        key(QEvent::KeyPress, Qt::Key_Super_L);
+        QVERIFY(!submap.entered());
+        key(QEvent::KeyRelease, Qt::Key_Super_L);
+        submap.setShown(true);
+        QVERIFY(!submap.entered());
+        key(QEvent::KeyPress, Qt::Key_Print);
+        key(QEvent::KeyRelease, Qt::Key_Print);
+        QVERIFY(!submap.entered());
+        key(QEvent::KeyPress, Qt::Key_Super_L);
+        QVERIFY(submap.entered());
+        key(QEvent::KeyPress, Qt::Key_J);
+        key(QEvent::KeyRelease, Qt::Key_J);
+        QVERIFY(submap.entered());
+        key(QEvent::KeyRelease, Qt::Key_Super_L);
+        QVERIFY(!submap.entered());
+        QTRY_COMPARE(desk.dispatches(), (QStringList{"hl.dsp.submap(\"omago\")", "hl.dsp.submap(\"reset\")"}));
+
+        // Super may come up where Omago doesn't see it.
+        key(QEvent::KeyPress, Qt::Key_Super_R);
+        QVERIFY(submap.entered());
+        QFocusEvent out(QEvent::FocusOut);
+        QCoreApplication::sendEvent(&window, &out);
+        QVERIFY(!submap.entered());
+        key(QEvent::KeyPress, Qt::Key_Meta);
+        QVERIFY(submap.entered());
+        submap.setShown(false);
+        QVERIFY(!submap.entered());
+        QTRY_COMPARE(desk.dispatches().size(), 6);
     }
 
     void neverEntersASubmapTheConfigLacks() {
@@ -116,5 +159,5 @@ private slots:
     }
 };
 
-QTEST_GUILESS_MAIN(SubmapTests)
+QTEST_MAIN(SubmapTests)
 #include "submap_tests.moc"

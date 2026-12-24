@@ -48,7 +48,7 @@ Phases 0 to 6 are done: the foundation, the root search over your apps and Omarc
 
 To use it, install it for your user, start the daemon at login and bind a key to the client, for example in Hyprland's Lua config `o.launch_on_start("omago daemon")` and `o.bind("ALT + SPACE", "Omago", "omago toggle")`.
 
-Hyprland handles Super binds before any window sees them, so Super+J/K reach Omago only inside a submap of its own. Omago enters it while it is shown, but only if your config defines it; mark the hotkey `submap_universal` so it still closes Omago from inside:
+Hyprland handles Super binds before any window sees them, so Super+J/K reach Omago only inside a submap of its own. Omago enters it only while it is shown and Super is held, so every other binding (the Print key, the volume keys) keeps working while it is open, and only if your config defines it; mark the hotkey `submap_universal` so it still closes Omago from inside:
 
 ```lua
 o.bind("ALT + SPACE", "Omago", "omago toggle", { submap_universal = true })

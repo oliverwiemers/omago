@@ -1,8 +1,10 @@
 #include "submap.h"
 
+#include <QEvent>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QKeyEvent>
 #include <QPointer>
 
 #include "hyprland.h"
@@ -45,6 +47,45 @@ void Submap::check() {
             self->leave();
         emit self->availableChanged();
     });
+}
+
+void Submap::watch(QObject *window) {
+    if (window)
+        window->installEventFilter(this);
+}
+
+void Submap::setShown(bool shown) {
+    m_shown = shown;
+    if (!shown)
+        leave();
+}
+
+bool Submap::isSuper(int key) {
+    return key == Qt::Key_Super_L || key == Qt::Key_Super_R || key == Qt::Key_Meta;
+}
+
+bool Submap::eventFilter(QObject *watched, QEvent *event) {
+    switch (event->type()) {
+    case QEvent::KeyPress:
+        // Before the J or K that follows: a hand takes far longer between
+        // the two keys than Hyprland takes to switch.
+        if (m_shown && isSuper(static_cast<QKeyEvent *>(event)->key()))
+            enter();
+        break;
+    case QEvent::KeyRelease:
+        if (isSuper(static_cast<QKeyEvent *>(event)->key()))
+            leave();
+        break;
+    // Super may come up somewhere else.
+    case QEvent::FocusOut:
+    case QEvent::WindowDeactivate:
+    case QEvent::Hide:
+        leave();
+        break;
+    default:
+        break;
+    }
+    return QObject::eventFilter(watched, event);
 }
 
 void Submap::enter() {
