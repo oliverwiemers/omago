@@ -460,6 +460,8 @@ QList<RootSearch::Section> Backend::sections(const View &view, const QString &qu
         sections.prepend(RootSearch::Section{QStringLiteral("volume"), tr("Volume"), {*volume}});
     if (const auto reminder = reminderCandidate(ReminderId, query))
         sections.prepend(RootSearch::Section{QStringLiteral("reminder"), tr("Reminder"), {*reminder}});
+    if (const auto note = noteCandidate(query))
+        sections.prepend(RootSearch::Section{QStringLiteral("note"), tr("Daily Note"), {*note}});
     for (RootSearch::Section &section : sections)
         for (RootSearch::Candidate &row : section.rows)
             decorateSystem(&row);
@@ -550,6 +552,8 @@ std::optional<RootSearch::Candidate> Backend::candidate(const QString &id, const
         return deviceCandidate(id);
     if (id == ReminderId || id.startsWith(ReminderPrefix))
         return reminderCandidate(id, query);
+    if (id == NoteId)
+        return noteCandidate(query);
     if (id.startsWith(Processes::Prefix))
         return processCandidate(id);
     if (id.startsWith(PackagePrefix) || id.startsWith(AurPrefix) || id == AurSearchId)
@@ -681,6 +685,12 @@ QList<RootSearch::Action> Backend::actions(const QString &id, const QString &que
     if (id == ReminderId || id.startsWith(ReminderPrefix)) {
         const auto c = reminderCandidate(id, query);
         return c ? reminderActions(*c) : QList<RootSearch::Action>();
+    }
+    if (id == NoteId) {
+        if (!noteCandidate(query))
+            return {};
+        return {RootSearch::Action{"open", tr("Add to Daily Note"), "↵", "primary", QStringLiteral(u"\uf249")},
+                RootSearch::Action{"open-note", tr("Add and Open Daily Note"), "Ctrl ↵", "primary", QStringLiteral(u"\uf02d")}};
     }
     if (id.startsWith(Processes::Prefix)) {
         const auto c = processCandidate(id);
@@ -850,6 +860,24 @@ Outcome Backend::perform(const QString &id, const QString &action, const QString
         return deviceAction(c, action, arguments);
     if (c.kind == "reminder" || c.kind == "pending-reminder")
         return reminderAction(c, action, query);
+    if (c.kind == "note") {
+        if (action != "open" && action != "open-note")
+            return failure(tr("Unknown action %1").arg(action));
+        Outcome added = addToNote(c.title);
+        return action == "open-note" && !added.toast ? openNote() : added;
+    }
+    if (id == "builtin:daily-note-add" && action == "open") {
+        if (!m_config.notes)
+            return failure(tr("The daily note is turned off"), tr("[notes] enabled is false in config.toml"));
+        visit();
+        Outcome next;
+        next.query = QStringLiteral("note ");
+        return next;
+    }
+    if (id == "builtin:daily-note-open" && action == "open") {
+        visit();
+        return openNote();
+    }
     if (c.kind == "process")
         return processAction(c, action, confirmed);
     if (c.kind == "package" || c.kind == "aur-package" || c.kind == "aur-search" || c.kind == "aur-status")

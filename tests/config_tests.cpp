@@ -31,6 +31,9 @@ private slots:
         QVERIFY(config.aiModel.isEmpty());
         QCOMPARE(config.aiEffort, QString("low"));
         QVERIFY(config.aiFallback);
+        QVERIFY(config.notes);
+        QCOMPARE(config.notesFolder, QString("~/Notes"));
+        QCOMPARE(config.notesFile, QString("yyyy-MM-dd"));
     }
 
     void everySettingIsRead() {
@@ -82,6 +85,11 @@ private slots:
                                             "name = \"Haiku\"\n"
                                             "prompt = \"Turn it into a haiku.\"\n"
                                             "\n"
+                                            "[notes]\n"
+                                            "enabled = false\n"
+                                            "folder = \"~/Documents/Journal\"\n"
+                                            "file = \"dd.MM.yyyy\"\n"
+                                            "\n"
                                             "[windows]\n"
                                             "screen_gap = 8\n"
                                             "window_gap = 4\n"
@@ -125,6 +133,9 @@ private slots:
         QCOMPARE(config.aiCommands[0].prompt, QString("Say it as a pirate would: {selection}"));
         QCOMPARE(config.aiCommands[0].output, QString("copy"));
         QCOMPARE(config.aiCommands[1].output, QString("preview"));
+        QVERIFY(!config.notes);
+        QCOMPARE(config.notesFolder, QString("~/Documents/Journal"));
+        QCOMPARE(config.notesFile, QString("dd.MM.yyyy"));
         QCOMPARE(config.screenGap, 8);
         QCOMPARE(config.windowGap, 4);
         // An alias is matched as typed, in any case.

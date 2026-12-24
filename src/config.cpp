@@ -250,6 +250,17 @@ Config Config::parse(const QByteArray &toml, QStringList *problems, bool *readab
         }
         ai.done();
     }
+    if (const toml::table *table = top.table("notes")) {
+        Section notes(*table, "notes", problems);
+        notes.boolean("enabled", &config.notes);
+        notes.string("folder", &config.notesFolder);
+        notes.string("file", &config.notesFile);
+        notes.done();
+        if (config.notesFolder.trimmed().isEmpty())
+            config.notesFolder = Config().notesFolder;
+        if (config.notesFile.trimmed().isEmpty())
+            config.notesFile = Config().notesFile;
+    }
     if (const toml::table *table = top.table("windows")) {
         Section windows(*table, "windows", problems);
         windows.whole("screen_gap", &config.screenGap, 0, 500);

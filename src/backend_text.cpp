@@ -289,6 +289,12 @@ QList<RootSearch::Candidate> Backend::textRows() const {
     rows += aiTextRows();
     if (m_subject->kind == "text") {
         rows << row("save-snippet", tr("Save as Snippet"), QStringLiteral(u"\uf036"), {"snippet", "save", "keep"});
+        if (m_config.notes) {
+            RootSearch::Candidate note = row("daily-note", tr("Add to Daily Note"), QStringLiteral(u"\uf249"),
+                                             {"note", "notes", "daily", "journal", "capture"});
+            note.subtitle = Files::shortPath(notePath(), fileHome());
+            rows << note;
+        }
         if (text.size() <= SearchableLength) {
             const QString query = text.simplified();
             QList<RootSearch::Candidate> searches = fallbackRows(query);
@@ -330,7 +336,7 @@ QList<RootSearch::Section> Backend::textSections(const QString &query, const Roo
             ai.rows << c;
         else if (fitting.contains(what))
             suggestions.rows << c;
-        else if (what.startsWith(SearchPrefix) || what == "save-snippet")
+        else if (what.startsWith(SearchPrefix) || what == "save-snippet" || what == "daily-note")
             searches.rows << c;
         else
             transforms.rows << c;
@@ -427,6 +433,8 @@ Outcome Backend::textAction(const RootSearch::Candidate &c, const QString &actio
         next.push = translateView(text, QString(), m_subject->fromSelection);
         return next;
     }
+    if (what == "daily-note")
+        return addToNote(text);
     if (what == "save-snippet") {
         View form = snippetForm(tr("Create Snippet"), QStringLiteral("builtin:create-snippet"), QString());
         form.fields.insert(QStringLiteral("text"), text);

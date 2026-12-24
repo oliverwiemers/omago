@@ -689,7 +689,8 @@ private slots:
         QVERIFY(!transforms.contains("text:base64-decode"));
         QCOMPARE(sections[2].rows.value(0).id, QString("text:ai:fix-spelling"));
         QCOMPARE(sections[3].rows.value(0).id, QString("text:save-snippet"));
-        QVERIFY(sections[3].rows.value(1).id.startsWith("text:search:"));
+        QCOMPARE(sections[3].rows.value(1).id, QString("text:daily-note"));
+        QVERIFY(sections[3].rows.value(2).id.startsWith("text:search:"));
 
         // A query narrows the rows to one ranked list.
         sections = desk.backend->sections(view, "minify", "all");
@@ -1187,6 +1188,107 @@ private slots:
         const Outcome switched = desk.backend->perform(rows[1].id, "open", QString());
         QCOMPARE(switched.hud, QString("German (no dead keys)"));
         QTRY_VERIFY(desk.fake->received.join('\n').contains("switchxkblayout all 1"));
+    }
+
+    void noteInTheSearchAddsALineToTodaysNote() {
+        Desk desk;
+        qint64 now = QDateTime(QDate(2026, 12, 24), QTime(14, 5)).toMSecsSinceEpoch();
+        desk.backend->setClock([&now] { return now; });
+        const QString query = "note buy milk";
+        const auto sections = desk.backend->sections(View(), query, "all");
+        QCOMPARE(sections.value(0).id, QString("note"));
+        const RootSearch::Candidate row = sections[0].rows.value(0);
+        QCOMPARE(row.id, Backend::NoteId);
+        QCOMPARE(row.title, QString("buy milk"));
+        QCOMPARE(row.subtitle, QString("Add to ~/Notes/2026-12-24.md"));
+        const auto actions = desk.backend->actions(row.id, query);
+        QCOMPARE(actions.value(0).title, QString("Add to Daily Note"));
+        QCOMPARE(actions.value(1).id, QString("open-note"));
+
+        const Outcome added = desk.backend->perform(row.id, "open", query);
+        QVERIFY(added.close);
+        QCOMPARE(added.hud, QString("Added to Daily Note"));
+        const QString note = desk.dir.path() + "/home/Notes/2026-12-24.md";
+        const QString heading = "# " + QLocale().toString(QDate(2026, 12, 24), QLocale::LongFormat) + "\n\n";
+        const auto at = [](int hour, int minute) { return QLocale().toString(QTime(hour, minute), QLocale::ShortFormat); };
+        QCOMPARE(Support::read(note), (heading + "- " + at(14, 5) + " buy milk\n").toUtf8());
+        // Made private, as nothing else of the user's says it should be.
+        const auto others = QFile::ReadGroup | QFile::WriteGroup | QFile::ExeGroup | QFile::ReadOther | QFile::WriteOther
+                            | QFile::ExeOther;
+        QCOMPARE(QFileInfo(note).permissions() & others, QFileDevice::Permissions());
+        QCOMPARE(QFileInfo(desk.dir.path() + "/home/Notes").permissions() & others, QFileDevice::Permissions());
+        // Nothing went to another program.
+        QVERIFY(desk.platform.started.isEmpty());
+
+        // A later one goes below it; Ctrl+↵ opens the note after.
+        now += 25 * 60 * 1000;
+        const Outcome opened = desk.backend->perform(row.id, "open-note", "note call Ann back");
+        QVERIFY(opened.close);
+        QCOMPARE(Support::read(note),
+                 (heading + "- " + at(14, 5) + " buy milk\n- " + at(14, 30) + " call Ann back\n").toUtf8());
+        QCOMPARE(desk.platform.lastStarted().program, QString("omarchy-launch-editor"));
+        QCOMPARE(desk.platform.lastStarted().arguments, QStringList{note});
+
+        // The next day has a note of its own.
+        now += 24 * 60 * 60 * 1000;
+        desk.backend->perform(row.id, "open", "note new day");
+        QVERIFY(QFileInfo::exists(desk.dir.path() + "/home/Notes/2026-12-25.md"));
+    }
+
+    void openDailyNoteMakesTodaysNoteFirst() {
+        Desk desk;
+        const qint64 now = QDateTime(QDate(2026, 12, 24), QTime(9, 0)).toMSecsSinceEpoch();
+        desk.backend->setClock([now] { return now; });
+        const Outcome opened = desk.backend->perform("builtin:daily-note-open", "open", QString());
+        QVERIFY(opened.close);
+        const QString note = desk.dir.path() + "/home/Notes/2026-12-24.md";
+        QCOMPARE(Support::read(note), ("# " + QLocale().toString(QDate(2026, 12, 24), QLocale::LongFormat) + "\n\n").toUtf8());
+        QCOMPARE(desk.platform.lastStarted().program, QString("omarchy-launch-editor"));
+        QCOMPARE(desk.platform.lastStarted().arguments, QStringList{note});
+        // One the user has already is left as it is.
+        Support::write(note, "# Mine\n");
+        desk.backend->perform("builtin:daily-note-open", "open", QString());
+        QCOMPARE(Support::read(note), QByteArray("# Mine\n"));
+
+        // Add to Daily Note starts the query.
+        QCOMPARE(desk.backend->perform("builtin:daily-note-add", "open", QString()).query, QString("note "));
+    }
+
+    void theNotesFolderAndNameComeFromTheConfig() {
+        Desk desk;
+        const qint64 now = QDateTime(QDate(2026, 12, 24), QTime(9, 0)).toMSecsSinceEpoch();
+        desk.backend->setClock([now] { return now; });
+        Config config;
+        config.notesFolder = "~/Documents/Journal";
+        config.notesFile = "dd.MM.yyyy";
+        desk.backend->setConfig(config);
+        const auto sections = desk.backend->sections(View(), "note one", "all");
+        QCOMPARE(sections.value(0).rows.value(0).subtitle, QString("Add to ~/Documents/Journal/24.12.2026.md"));
+        desk.backend->perform(Backend::NoteId, "open", "note one");
+        QVERIFY(QFileInfo::exists(desk.dir.path() + "/home/Documents/Journal/24.12.2026.md"));
+
+        // Turned off, a query that starts with note is only searched.
+        config.notes = false;
+        desk.backend->setConfig(config);
+        QVERIFY(desk.backend->sections(View(), "note one", "all").value(0).id != "note");
+        QVERIFY(desk.backend->perform("builtin:daily-note-open", "open", QString()).toast->failure);
+    }
+
+    void theSelectionCanBeAddedToTheDailyNote() {
+        Desk desk;
+        const qint64 now = QDateTime(QDate(2026, 12, 24), QTime(16, 45)).toMSecsSinceEpoch();
+        desk.backend->setClock([now] { return now; });
+        const View view = Backend::textView("Ship the release\non Friday", true);
+        desk.backend->setSubject(view);
+        const auto sections = desk.backend->sections(view, QString(), "all");
+        const RootSearch::Section search = sections.value(sectionIds(sections).indexOf("search"));
+        QCOMPARE(search.rows.value(1).id, QString("text:daily-note"));
+        QCOMPARE(search.rows.value(1).subtitle, QString("~/Notes/2026-12-24.md"));
+        const Outcome added = desk.backend->perform("text:daily-note", "open", QString());
+        QCOMPARE(added.hud, QString("Added to Daily Note"));
+        QVERIFY(Support::read(desk.dir.path() + "/home/Notes/2026-12-24.md")
+                    .endsWith(("- " + QLocale().toString(QTime(16, 45), QLocale::ShortFormat) + " Ship the release\n  on Friday\n")
+                                  .toUtf8()));
     }
 
     void aQuerySetsAReminderWhoseMessageStaysInAPrivateFile() {

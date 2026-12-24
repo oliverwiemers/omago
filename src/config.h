@@ -85,6 +85,13 @@ struct Config {
     bool aiFallback = true; // Ask AI among the root's fallbacks
     QList<AiCommand> aiCommands; // [[ai.commands]]
 
+    // [notes]
+    // The daily note: a Markdown file a day in `notesFolder`, named by the
+    // `notesFile` date pattern, that "note …" adds a line to.
+    bool notes = true;
+    QString notesFolder = QStringLiteral("~/Notes");
+    QString notesFile = QStringLiteral("yyyy-MM-dd");
+
     // [windows]
     int screenGap = 0; // pixels between a placed window and the screen's edge
     int windowGap = 0; // pixels between two placed windows

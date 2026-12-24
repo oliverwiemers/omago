@@ -385,6 +385,11 @@ QList<RootSearch::Candidate> RootSearch::builtins() {
             {"ai", "openai", "gpt", "openrouter", "key", "api", "token", "setup"});
     command("ai-forget-keys", Text::tr("Forget AI API Keys"), "Forget AI API Keys", Text::tr("AI"), QStringLiteral(u"\uf084"),
             {"ai", "key", "keys", "api", "forget", "remove", "delete", "keyring"});
+    // The daily note: "note …" in the search adds to it.
+    command("daily-note-add", Text::tr("Add to Daily Note"), "Add to Daily Note", Text::tr("Notes"), QStringLiteral(u"\uf249"),
+            {"note", "notes", "daily", "journal", "capture", "jot", "write", "log", "today"});
+    command("daily-note-open", Text::tr("Open Daily Note"), "Open Daily Note", Text::tr("Notes"), QStringLiteral(u"\uf02d"),
+            {"note", "notes", "daily", "journal", "today", "diary", "editor"});
     return out;
 }
 

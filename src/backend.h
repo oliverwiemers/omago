@@ -324,6 +324,8 @@ public:
         m_layoutNames.reset();
     }
 
+    // The daily note a query adds to ("note buy milk"), in backend_notes.cpp.
+    static const QString NoteId;
     // A reminder a query asks for ("timer 10 tea"), the reminders view's
     // rows (reminder:<unit>) and the processes view's (process:<pid>:<start>),
     // in backend_reminders.cpp.
@@ -692,6 +694,12 @@ private:
     // The message a reminder's file holds, or empty.
     QString reminderMessage(const QString &unit) const;
     std::optional<RootSearch::Candidate> reminderCandidate(const QString &id, const QString &query) const;
+    // Today's daily note, as [notes] places it.
+    QString notePath() const;
+    std::optional<RootSearch::Candidate> noteCandidate(const QString &query) const;
+    // Adds a line to today's note, or opens it in the editor.
+    Outcome addToNote(const QString &text);
+    Outcome openNote();
     QList<RootSearch::Section> reminderSections(const QString &query, const RootSearch::Context &ctx) const;
     QList<RootSearch::Action> reminderActions(const RootSearch::Candidate &c) const;
     Outcome reminderAction(const RootSearch::Candidate &c, const QString &action, const QString &query);
