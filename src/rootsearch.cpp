@@ -314,6 +314,13 @@ QList<RootSearch::Candidate> RootSearch::builtins() {
     command("save-selection-as-snippet", Text::tr("Save Selection as Snippet"), "Save Selection as Snippet",
             Text::tr("Snippets"), QStringLiteral(u"\uf0c7"), {"snippet", "selection", "save", "new", "text"})
         .arguments = naming;
+    // What can be done with the text selected in the window behind (also
+    // `omago selection`), or with the clipboard's text.
+    command("selection-actions", Text::tr("Text Actions on Selection"), "Text Actions on Selection", Text::tr("Text"),
+            QStringLiteral(u""),
+            {"selection", "selected", "text", "transform", "case", "uppercase", "lowercase", "encode", "decode", "actions"});
+    command("clipboard-text-actions", Text::tr("Text Actions on Clipboard"), "Text Actions on Clipboard", Text::tr("Text"),
+            QStringLiteral(u""), {"clipboard", "text", "transform", "case", "encode", "decode", "actions"});
     return out;
 }
 
@@ -1099,6 +1106,8 @@ QList<RootSearch::Action> RootSearch::clipboardActions(const ClipboardHistory::E
     list << action("paste-sequence", Text::tr("Paste Sequentially from Here"), "", "paste", QStringLiteral(u"\uf0cb"));
     if (entry.type == "text" && !files)
         list << action("save-as-snippet", Text::tr("Save as Snippet"), "", "paste", QStringLiteral(u"\uf036"));
+    if (entry.type == "text")
+        list << action("text-actions", Text::tr("Text Actions"), "Tab", "paste", QStringLiteral(u"\uf246"));
     if (category == "image") {
         list << action("copy-image-text", Text::tr("Copy Text from Image"), "", "image", QStringLiteral(u"\uf031"));
         list << action("copy-qr-code", Text::tr("Copy Text from QR Code"), "", "image", QStringLiteral(u"\uf029"));

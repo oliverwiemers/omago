@@ -32,9 +32,21 @@
     "one": "%1 tager %n argument",
     "other": "%1 tager %n argumenter"
   },
+  "%Ln characters": {
+    "one": "%Ln tegn",
+    "other": "%Ln tegn"
+  },
   "%Ln days ago": {
     "one": "For %Ln dag siden",
     "other": "For %Ln dage siden"
+  },
+  "%Ln lines": {
+    "one": "%Ln linje",
+    "other": "%Ln linjer"
+  },
+  "%Ln words": {
+    "one": "%Ln ord",
+    "other": "%Ln ord"
   },
   "%n Files": {
     "one": "%n fil",
@@ -154,6 +166,7 @@
     "one": "Byte",
     "other": "Byte"
   },
+  "CONSTANT_CASE": "CONSTANT_CASE",
   "Cairo": "Kairo",
   "Calculator": "Lommeregner",
   "Calculator History": "Lommeregnerhistorik",
@@ -230,6 +243,7 @@
   "Copy Name": "Kopiér navn",
   "Copy Output": "Kopiér output",
   "Copy Path": "Kopiér sti",
+  "Copy Paths": "Kopiér stier",
   "Copy Question and Answer": "Kopiér spørgsmål og svar",
   "Copy Text from Image": "Kopiér tekst fra billede",
   "Copy Text from QR Code": "Kopiér tekst fra QR-kode",
@@ -239,9 +253,11 @@
   "Copy the entry": "Kopiér posten",
   "Copy the name": "Kopiér navnet",
   "Copy the path": "Kopiér stien",
+  "Copy the result": "Kopiér resultatet",
   "Copy to Clipboard": "Kopiér til udklipsholder",
   "Copying failed: %1": "Kopiering mislykkedes: %1",
   "Could not be started": "Kunne ikke startes",
+  "Count Words": "Tæl ord",
   "Create Quicklink": "Opret quicklink",
   "Create Snippet": "Opret snippet",
   "Cubic Centimeters": {
@@ -288,6 +304,8 @@
     "one": "Decimeter",
     "other": "Decimeter"
   },
+  "Decode Base64": "Afkod Base64",
+  "Decode URL": "Afkod URL",
   "Default": "Standard",
   "Degrees": {
     "one": "Grad",
@@ -329,6 +347,8 @@
     "one": "Em",
     "other": "Em"
   },
+  "Encode as Base64": "Kod som Base64",
+  "Encode for a URL": "Kod til en URL",
   "Entry deleted": "Post slettet",
   "Euro": "Euro",
   "Expression": "Udtryk",
@@ -372,6 +392,7 @@
   "Folders": "Mapper",
   "Food & Drink": "Mad og drikke",
   "Forint": "Forint",
+  "Format JSON": "Formatér JSON",
   "Frecency": "Frecency",
   "Full Output": "Fuldt output",
   "Gallons": {
@@ -466,6 +487,7 @@
   "Inline": "I rækken",
   "Items": "Elementer",
   "Japanese Yen": "Japansk yen",
+  "Join Lines": "Saml linjer",
   "Joules": {
     "one": "Joule",
     "other": "Joule"
@@ -473,7 +495,9 @@
   "Jump between sections": "Spring mellem afsnit",
   "Just now": "Lige nu",
   "Keep Calculating": "Regn videre",
+  "Keep Transforming": "Fortsæt med at omdanne",
   "Keep calculating with the answer": "Regn videre med svaret",
+  "Keep transforming the result": "Bliv ved med at omdanne resultatet",
   "Kelvins": {
     "one": "Kelvin",
     "other": "Kelvin"
@@ -559,6 +583,7 @@
     "one": "Lysår",
     "other": "Lysår"
   },
+  "Lines": "Linjer",
   "Link": "Link",
   "Links": "Links",
   "Lisbon": "Lissabon",
@@ -571,6 +596,7 @@
   "Local Time": "Lokal tid",
   "Location": "Placering",
   "Log Out": "Log ud",
+  "Make a Slug": "Lav en slug",
   "Mark": "Markér",
   "Mark the line and go to the next": "Markér linjen og gå til den næste",
   "Mark the line and go to the one before": "Markér linjen og gå til den forrige",
@@ -685,6 +711,7 @@
     "one": "Milliwatt",
     "other": "Milliwatt"
   },
+  "Minify JSON": "Komprimér JSON",
   "Minimize": "Minimer",
   "Minimized": "Minimeret",
   "Minutes": {
@@ -765,10 +792,15 @@
   "Only a window on a workspace can be minimized": "Kun et vindue på et arbejdsområde kan minimeres",
   "Only text can be saved as a snippet": "Kun tekst kan gemmes som snippet",
   "Open": "Åbn",
+  "Open %n Files": {
+    "one": "Åbn %n fil",
+    "other": "Åbn %n filer"
+  },
   "Open Application": "Åbn program",
   "Open Calculator History": "Åbn lommeregnerhistorik",
   "Open Command": "Åbn kommando",
   "Open File": "Åbn fil",
+  "Open Link": "Åbn link",
   "Open Menu": "Åbn menu",
   "Open New Window": "Åbn nyt vindue",
   "Open Terminal Here": "Åbn terminal her",
@@ -796,6 +828,7 @@
   },
   "PDFs": "PDF'er",
   "Pacific Time": "Vestamerikansk tid",
+  "PascalCase": "PascalCase",
   "Pascals": {
     "one": "Pascal",
     "other": "Pascal"
@@ -898,6 +931,8 @@
   "Recommended": "Anbefalet",
   "Recording is off: history = false under [clipboard] in config.toml.": "Optagelse er slået fra: history = false under [clipboard] i config.toml.",
   "Remove Alias": "Fjern alias",
+  "Remove Blank Lines": "Fjern tomme linjer",
+  "Remove Duplicate Lines": "Fjern dubletlinjer",
   "Remove from Fallbacks": "Fjern fra reservesøgninger",
   "Remove from Favorites": "Fjern fra favoritter",
   "Remove from Recently Used": "Fjern fra senest brugte",
@@ -908,10 +943,13 @@
     "one": "Rem",
     "other": "Rem"
   },
+  "Replace Selection": "Erstat markeringen",
+  "Replace the selection, or paste": "Erstat markeringen, eller indsæt",
   "Reset Ranking": "Nulstil rangering",
   "Restart": "Genstart",
   "Restore": "Gendan",
   "Results": "Resultater",
+  "Reverse Lines": "Vend linjerne om",
   "Right Half": "Højre halvdel",
   "Ringgit": "Ringgit",
   "Romanian Leu": "Rumænsk leu",
@@ -932,6 +970,7 @@
   "Run the third action": "Kør den tredje handling",
   "Running %1…": "Kører %1…",
   "Running…": "Kører…",
+  "SHA-256 Hash": "SHA-256-hash",
   "Save Alias": "Gem alias",
   "Save Selection as Snippet": "Gem markering som snippet",
   "Save Snippet": "Gem snippet",
@@ -943,6 +982,7 @@
   "Script Command": "Scriptkommando",
   "Script Commands": "Scriptkommandoer",
   "Script Filter": "Scriptfilter",
+  "Search": "Søg",
   "Search %1…": "Søg i %1…",
   "Search Bookmarks": "Søg i bogmærker",
   "Search DuckDuckGo": "Søg med DuckDuckGo",
@@ -957,6 +997,7 @@
   "Search calculations…": "Søg i beregninger…",
   "Search files, or type a path…": "Søg i filer, eller skriv en sti…",
   "Search for apps and commands…": "Søg efter apps og kommandoer…",
+  "Search text actions…": "Søg i teksthandlinger…",
   "Search themes…": "Søg i temaer…",
   "Search windows…": "Søg i vinduer…",
   "Second Fourth": "Anden fjerdedel",
@@ -964,6 +1005,8 @@
     "one": "Sekund",
     "other": "Sekunder"
   },
+  "Selection": "Markering",
+  "Sentence case": "Stort begyndelsesbogstav",
   "Set Alias": "Angiv alias",
   "Share with LocalSend": "Del med LocalSend",
   "Shekel": "Shekel",
@@ -988,6 +1031,7 @@
   "Snippet saved": "Snippet gemt",
   "Snippets": "Snippets",
   "Snippets can't be saved": "Snippets kan ikke gemmes",
+  "Sort Lines": "Sortér linjer",
   "Source": "Kilde",
   "South African Rand": "Sydafrikansk rand",
   "Square Centimeters": {
@@ -1063,10 +1107,16 @@
     "other": "Terabyte"
   },
   "Text": "Tekst",
+  "Text Actions": "Teksthandlinger",
+  "Text Actions on Clipboard": "Teksthandlinger på udklipsholderen",
+  "Text Actions on Selection": "Teksthandlinger på markeringen",
+  "Text actions on the entry": "Teksthandlinger for posten",
   "Thai Baht": "Thailandsk baht",
   "The alias can't be saved": "Aliasset kan ikke gemmes",
   "The answer held no rates": "Svaret indeholdt ingen kurser",
   "The browser could not be opened": "Browseren kunne ikke åbnes",
+  "The clipboard can't be read": "Udklipsholderen kan ikke læses",
+  "The clipboard holds no text": "Udklipsholderen indeholder ingen tekst",
   "The entry's file is missing": "Postens fil mangler",
   "The exchange rates could not be fetched: %1": "Valutakurserne kunne ikke hentes: %1",
   "The exchange rates could not be kept: %1": "Valutakurserne kunne ikke gemmes: %1",
@@ -1085,6 +1135,7 @@
   "The snippet %1 is gone": "Snippetten %1 findes ikke længere",
   "The snippet could not be deleted": "Snippetten kunne ikke slettes",
   "The snippet could not be saved": "Snippetten kunne ikke gemmes",
+  "The text is gone": "Teksten er væk",
   "The text to paste": "Teksten, der skal indsættes",
   "The themes could not be listed: %1": "Temaerne kunne ikke vises: %1",
   "The toast's actions": "Meddelelsens handlinger",
@@ -1106,6 +1157,7 @@
   "This removes the quicklink from quicklinks.json.": "Det fjerner quicklinket fra quicklinks.json.",
   "Times copied": "Antal kopieringer",
   "Title": "Titel",
+  "Title Case": "Hvert Ord Med Stort",
   "Today": "I dag",
   "Toggle Fullscreen": "Slå fuld skærm til/fra",
   "Tomorrow": "I morgen",
@@ -1135,7 +1187,9 @@
     "one": "Torr",
     "other": "Torr"
   },
+  "Transform": "Omdan",
   "Travel & Places": "Rejser og steder",
+  "Trim Spaces": "Fjern mellemrum i kanterne",
   "Turkish Lira": "Tyrkisk lira",
   "Turns": {
     "one": "Omdrejning",
@@ -1147,6 +1201,7 @@
   "Type something first": "Skriv noget først",
   "Type to filter entries…": "Skriv for at filtrere poster…",
   "Type to filter…": "Skriv for at filtrere…",
+  "UPPERCASE": "STORE BOGSTAVER",
   "URL": "URL",
   "US Dollar": "Amerikansk dollar",
   "Undo": "Fortryd",
@@ -1212,10 +1267,12 @@
   "Yuan": "Yuan",
   "Zoom": "Zoom",
   "Zurich": "Zürich",
+  "aLtErNaTiNg cAsE": "sKiFtEvIs",
   "argument%1 dropdown has no data": "argument%1: rullelisten har intet data",
   "argument%1 has unknown type %2": "argument%1 har den ukendte type %2",
   "argument%1 is not JSON": "argument%1 er ikke JSON",
   "bash could not be started": "bash kunne ikke startes",
+  "camelCase": "camelCase",
   "centuries": {
     "one": "århundrede",
     "other": "århundreder"
@@ -1239,6 +1296,8 @@
     "one": "time",
     "other": "timer"
   },
+  "kebab-case": "kebab-case",
+  "lowercase": "små bogstaver",
   "minutes": {
     "one": "minut",
     "other": "minutter"
@@ -1262,6 +1321,7 @@
     "one": "sekund",
     "other": "sekunder"
   },
+  "snake_case": "snake_case",
   "tons": {
     "one": "short ton",
     "other": "short tons"

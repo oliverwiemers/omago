@@ -32,9 +32,21 @@
     "one": "%1 braucht %n Argument",
     "other": "%1 braucht %n Argumente"
   },
+  "%Ln characters": {
+    "one": "%Ln Zeichen",
+    "other": "%Ln Zeichen"
+  },
   "%Ln days ago": {
     "one": "Vor %Ln Tag",
     "other": "Vor %Ln Tagen"
+  },
+  "%Ln lines": {
+    "one": "%Ln Zeile",
+    "other": "%Ln Zeilen"
+  },
+  "%Ln words": {
+    "one": "%Ln Wort",
+    "other": "%Ln Wörter"
   },
   "%n Files": {
     "one": "%n Datei",
@@ -155,6 +167,7 @@
     "one": "Byte",
     "other": "Byte"
   },
+  "CONSTANT_CASE": "CONSTANT_CASE",
   "Cairo": "Kairo",
   "Calculator": "Rechner",
   "Calculator History": "Rechnerverlauf",
@@ -230,6 +243,7 @@
   "Copy Name": "Namen kopieren",
   "Copy Output": "Ausgabe kopieren",
   "Copy Path": "Pfad kopieren",
+  "Copy Paths": "Pfade kopieren",
   "Copy Question and Answer": "Frage und Antwort kopieren",
   "Copy Text from Image": "Text aus Bild kopieren",
   "Copy Text from QR Code": "Text aus QR-Code kopieren",
@@ -239,9 +253,11 @@
   "Copy the entry": "Den Eintrag kopieren",
   "Copy the name": "Den Namen kopieren",
   "Copy the path": "Den Pfad kopieren",
+  "Copy the result": "Ergebnis kopieren",
   "Copy to Clipboard": "In Zwischenablage kopieren",
   "Copying failed: %1": "Kopieren fehlgeschlagen: %1",
   "Could not be started": "Konnte nicht gestartet werden",
+  "Count Words": "Wörter zählen",
   "Create Quicklink": "Quicklink erstellen",
   "Create Snippet": "Snippet erstellen",
   "Cubic Centimeters": {
@@ -288,6 +304,8 @@
     "one": "Dezimeter",
     "other": "Dezimeter"
   },
+  "Decode Base64": "Base64 dekodieren",
+  "Decode URL": "URL dekodieren",
   "Default": "Standard",
   "Degrees": {
     "one": "Grad",
@@ -329,6 +347,8 @@
     "one": "Em",
     "other": "Em"
   },
+  "Encode as Base64": "Als Base64 kodieren",
+  "Encode for a URL": "Für eine URL kodieren",
   "Entry deleted": "Eintrag gelöscht",
   "Euro": "Euro",
   "Expression": "Ausdruck",
@@ -372,6 +392,7 @@
   "Folders": "Ordner",
   "Food & Drink": "Essen & Trinken",
   "Forint": "Forint",
+  "Format JSON": "JSON formatieren",
   "Frecency": "Frecency",
   "Full Output": "Ganze Ausgabe",
   "Gallons": {
@@ -466,6 +487,7 @@
   "Inline": "In der Zeile",
   "Items": "Einträge",
   "Japanese Yen": "Japanischer Yen",
+  "Join Lines": "Zeilen zusammenfügen",
   "Joules": {
     "one": "Joule",
     "other": "Joule"
@@ -473,7 +495,9 @@
   "Jump between sections": "Zwischen Abschnitten springen",
   "Just now": "Gerade eben",
   "Keep Calculating": "Weiterrechnen",
+  "Keep Transforming": "Weiter umwandeln",
   "Keep calculating with the answer": "Mit der Antwort weiterrechnen",
+  "Keep transforming the result": "Ergebnis weiter umwandeln",
   "Kelvins": {
     "one": "Kelvin",
     "other": "Kelvin"
@@ -560,6 +584,7 @@
     "one": "Lichtjahr",
     "other": "Lichtjahre"
   },
+  "Lines": "Zeilen",
   "Link": "Link",
   "Links": "Links",
   "Lisbon": "Lissabon",
@@ -572,6 +597,7 @@
   "Local Time": "Ortszeit",
   "Location": "Ort",
   "Log Out": "Abmelden",
+  "Make a Slug": "Slug erzeugen",
   "Mark": "Markieren",
   "Mark the line and go to the next": "Zeile markieren und zur nächsten",
   "Mark the line and go to the one before": "Zeile markieren und zur vorigen",
@@ -687,6 +713,7 @@
     "one": "Milliwatt",
     "other": "Milliwatt"
   },
+  "Minify JSON": "JSON verdichten",
   "Minimize": "Minimieren",
   "Minimized": "Minimiert",
   "Minutes": {
@@ -769,10 +796,15 @@
   "Only a window on a workspace can be minimized": "Nur ein Fenster auf einem Arbeitsbereich lässt sich minimieren",
   "Only text can be saved as a snippet": "Nur Text kann als Snippet gespeichert werden",
   "Open": "Öffnen",
+  "Open %n Files": {
+    "one": "%n Datei öffnen",
+    "other": "%n Dateien öffnen"
+  },
   "Open Application": "Anwendung öffnen",
   "Open Calculator History": "Rechnerverlauf öffnen",
   "Open Command": "Befehl öffnen",
   "Open File": "Datei öffnen",
+  "Open Link": "Link öffnen",
   "Open Menu": "Menü öffnen",
   "Open New Window": "Neues Fenster öffnen",
   "Open Terminal Here": "Terminal hier öffnen",
@@ -800,6 +832,7 @@
   },
   "PDFs": "PDFs",
   "Pacific Time": "US-Westküstenzeit",
+  "PascalCase": "PascalCase",
   "Pascals": {
     "one": "Pascal",
     "other": "Pascal"
@@ -902,6 +935,8 @@
   "Recommended": "Empfohlen",
   "Recording is off: history = false under [clipboard] in config.toml.": "Die Aufzeichnung ist aus: history = false unter [clipboard] in config.toml.",
   "Remove Alias": "Alias entfernen",
+  "Remove Blank Lines": "Leerzeilen entfernen",
+  "Remove Duplicate Lines": "Doppelte Zeilen entfernen",
   "Remove from Fallbacks": "Aus der Ausweichsuche entfernen",
   "Remove from Favorites": "Aus Favoriten entfernen",
   "Remove from Recently Used": "Aus „Zuletzt verwendet“ entfernen",
@@ -912,10 +947,13 @@
     "one": "Rem",
     "other": "Rem"
   },
+  "Replace Selection": "Auswahl ersetzen",
+  "Replace the selection, or paste": "Auswahl ersetzen oder einfügen",
   "Reset Ranking": "Rangfolge zurücksetzen",
   "Restart": "Neu starten",
   "Restore": "Wiederherstellen",
   "Results": "Ergebnisse",
+  "Reverse Lines": "Zeilen umkehren",
   "Right Half": "Rechte Hälfte",
   "Ringgit": "Ringgit",
   "Riyadh": "Riad",
@@ -937,6 +975,7 @@
   "Run the third action": "Dritte Aktion ausführen",
   "Running %1…": "%1 läuft…",
   "Running…": "Läuft…",
+  "SHA-256 Hash": "SHA-256-Hash",
   "Save Alias": "Alias speichern",
   "Save Selection as Snippet": "Markierung als Snippet speichern",
   "Save Snippet": "Snippet speichern",
@@ -948,6 +987,7 @@
   "Script Command": "Skriptbefehl",
   "Script Commands": "Skriptbefehle",
   "Script Filter": "Skriptfilter",
+  "Search": "Suchen",
   "Search %1…": "%1 durchsuchen…",
   "Search Bookmarks": "Lesezeichen durchsuchen",
   "Search DuckDuckGo": "Mit DuckDuckGo suchen",
@@ -962,6 +1002,7 @@
   "Search calculations…": "Rechnungen durchsuchen…",
   "Search files, or type a path…": "Dateien durchsuchen, oder einen Pfad tippen…",
   "Search for apps and commands…": "Apps und Befehle suchen…",
+  "Search text actions…": "Textaktionen durchsuchen…",
   "Search themes…": "Designs durchsuchen…",
   "Search windows…": "Fenster durchsuchen…",
   "Second Fourth": "Zweites Viertel",
@@ -969,6 +1010,8 @@
     "one": "Sekunde",
     "other": "Sekunden"
   },
+  "Selection": "Auswahl",
+  "Sentence case": "Satzanfang groß",
   "Set Alias": "Alias festlegen",
   "Share with LocalSend": "Mit LocalSend teilen",
   "Shekel": "Schekel",
@@ -994,6 +1037,7 @@
   "Snippet saved": "Snippet gespeichert",
   "Snippets": "Snippets",
   "Snippets can't be saved": "Snippets können nicht gespeichert werden",
+  "Sort Lines": "Zeilen sortieren",
   "Source": "Quelle",
   "South African Rand": "Südafrikanischer Rand",
   "Square Centimeters": {
@@ -1070,10 +1114,16 @@
     "other": "Terabyte"
   },
   "Text": "Text",
+  "Text Actions": "Textaktionen",
+  "Text Actions on Clipboard": "Textaktionen für die Zwischenablage",
+  "Text Actions on Selection": "Textaktionen für die Auswahl",
+  "Text actions on the entry": "Textaktionen für den Eintrag",
   "Thai Baht": "Thailändischer Baht",
   "The alias can't be saved": "Der Alias kann nicht gespeichert werden",
   "The answer held no rates": "Die Antwort enthielt keine Kurse",
   "The browser could not be opened": "Der Browser konnte nicht geöffnet werden",
+  "The clipboard can't be read": "Die Zwischenablage kann nicht gelesen werden",
+  "The clipboard holds no text": "In der Zwischenablage ist kein Text",
   "The entry's file is missing": "Die Datei des Eintrags fehlt",
   "The exchange rates could not be fetched: %1": "Die Wechselkurse konnten nicht abgerufen werden: %1",
   "The exchange rates could not be kept: %1": "Die Wechselkurse konnten nicht gespeichert werden: %1",
@@ -1092,6 +1142,7 @@
   "The snippet %1 is gone": "Das Snippet %1 gibt es nicht mehr",
   "The snippet could not be deleted": "Das Snippet konnte nicht gelöscht werden",
   "The snippet could not be saved": "Das Snippet konnte nicht gespeichert werden",
+  "The text is gone": "Der Text ist nicht mehr da",
   "The text to paste": "Der Text zum Einfügen",
   "The themes could not be listed: %1": "Die Designs konnten nicht aufgelistet werden: %1",
   "The toast's actions": "Aktionen der Meldung",
@@ -1113,6 +1164,7 @@
   "This removes the quicklink from quicklinks.json.": "Damit wird der Quicklink aus quicklinks.json entfernt.",
   "Times copied": "Wie oft kopiert",
   "Title": "Titel",
+  "Title Case": "Jedes Wort Groß",
   "Today": "Heute",
   "Toggle Fullscreen": "Vollbild umschalten",
   "Tokyo": "Tokio",
@@ -1143,7 +1195,9 @@
     "one": "Torr",
     "other": "Torr"
   },
+  "Transform": "Umwandeln",
   "Travel & Places": "Reisen & Orte",
+  "Trim Spaces": "Leerraum am Rand entfernen",
   "Turkish Lira": "Türkische Lira",
   "Turns": {
     "one": "Umdrehung",
@@ -1155,6 +1209,7 @@
   "Type something first": "Erst etwas eingeben",
   "Type to filter entries…": "Tippen, um Einträge zu filtern…",
   "Type to filter…": "Zum Filtern tippen…",
+  "UPPERCASE": "GROSSBUCHSTABEN",
   "URL": "URL",
   "US Dollar": "US-Dollar",
   "Undo": "Rückgängig",
@@ -1220,10 +1275,12 @@
   "Yuan": "Yuan",
   "Zoom": "Zoom",
   "Zurich": "Zürich",
+  "aLtErNaTiNg cAsE": "aBwEcHsElNd",
   "argument%1 dropdown has no data": "argument%1: Die Auswahlliste hat kein data",
   "argument%1 has unknown type %2": "argument%1 hat den unbekannten Typ %2",
   "argument%1 is not JSON": "argument%1 ist kein JSON",
   "bash could not be started": "bash konnte nicht gestartet werden",
+  "camelCase": "camelCase",
   "centuries": {
     "one": "Jahrhundert",
     "other": "Jahrhunderte"
@@ -1247,6 +1304,8 @@
     "one": "Stunde",
     "other": "Stunden"
   },
+  "kebab-case": "kebab-case",
+  "lowercase": "kleinbuchstaben",
   "minutes": {
     "one": "Minute",
     "other": "Minuten"
@@ -1270,6 +1329,7 @@
     "one": "Sekunde",
     "other": "Sekunden"
   },
+  "snake_case": "snake_case",
   "tons": {
     "one": "Short Ton",
     "other": "Short Tons"

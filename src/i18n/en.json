@@ -32,9 +32,21 @@
     "one": "%1 takes %n argument",
     "other": "%1 takes %n arguments"
   },
+  "%Ln characters": {
+    "one": "%Ln character",
+    "other": "%Ln characters"
+  },
   "%Ln days ago": {
     "one": "%Ln day ago",
     "other": "%Ln days ago"
+  },
+  "%Ln lines": {
+    "one": "%Ln line",
+    "other": "%Ln lines"
+  },
+  "%Ln words": {
+    "one": "%Ln word",
+    "other": "%Ln words"
   },
   "%n Files": {
     "one": "%n File",
@@ -171,6 +183,7 @@
     "one": "Byte",
     "other": "Bytes"
   },
+  "CONSTANT_CASE": "CONSTANT_CASE",
   "Cairo": "Cairo",
   "Calculator": "Calculator",
   "Calculator History": "Calculator History",
@@ -249,6 +262,7 @@
   "Copy Name": "Copy Name",
   "Copy Output": "Copy Output",
   "Copy Path": "Copy Path",
+  "Copy Paths": "Copy Paths",
   "Copy Question and Answer": "Copy Question and Answer",
   "Copy Text from Image": "Copy Text from Image",
   "Copy Text from QR Code": "Copy Text from QR Code",
@@ -258,9 +272,11 @@
   "Copy the entry": "Copy the entry",
   "Copy the name": "Copy the name",
   "Copy the path": "Copy the path",
+  "Copy the result": "Copy the result",
   "Copy to Clipboard": "Copy to Clipboard",
   "Copying failed: %1": "Copying failed: %1",
   "Could not be started": "Could not be started",
+  "Count Words": "Count Words",
   "Create Quicklink": "Create Quicklink",
   "Create Snippet": "Create Snippet",
   "Cubic Centimeters": {
@@ -308,6 +324,8 @@
     "one": "Decimeter",
     "other": "Decimeters"
   },
+  "Decode Base64": "Decode Base64",
+  "Decode URL": "Decode URL",
   "Default": "Default",
   "Degrees": {
     "one": "Degree",
@@ -354,6 +372,8 @@
     "one": "Em",
     "other": "Ems"
   },
+  "Encode as Base64": "Encode as Base64",
+  "Encode for a URL": "Encode for a URL",
   "Entry deleted": "Entry deleted",
   "Euro": "Euro",
   "Expression": "Expression",
@@ -397,6 +417,7 @@
   "Folders": "Folders",
   "Food & Drink": "Food & Drink",
   "Forint": "Forint",
+  "Format JSON": "Format JSON",
   "Frecency": "Frecency",
   "Full Output": "Full Output",
   "GMT": "GMT",
@@ -502,6 +523,7 @@
   "Japanese Yen": "Japanese Yen",
   "Jerusalem": "Jerusalem",
   "Johannesburg": "Johannesburg",
+  "Join Lines": "Join Lines",
   "Joules": {
     "one": "Joule",
     "other": "Joules"
@@ -511,7 +533,9 @@
   "Karachi": "Karachi",
   "Kathmandu": "Kathmandu",
   "Keep Calculating": "Keep Calculating",
+  "Keep Transforming": "Keep Transforming",
   "Keep calculating with the answer": "Keep calculating with the answer",
+  "Keep transforming the result": "Keep transforming the result",
   "Kelvins": {
     "one": "Kelvin",
     "other": "Kelvins"
@@ -601,6 +625,7 @@
     "other": "Light Years"
   },
   "Lima": "Lima",
+  "Lines": "Lines",
   "Link": "Link",
   "Links": "Links",
   "Lisbon": "Lisbon",
@@ -616,6 +641,7 @@
   "London": "London",
   "Los Angeles": "Los Angeles",
   "Madrid": "Madrid",
+  "Make a Slug": "Make a Slug",
   "Manila": "Manila",
   "Mark": "Mark",
   "Mark the line and go to the next": "Mark the line and go to the next",
@@ -734,6 +760,7 @@
     "one": "Milliwatt",
     "other": "Milliwatts"
   },
+  "Minify JSON": "Minify JSON",
   "Minimize": "Minimize",
   "Minimized": "Minimized",
   "Minutes": {
@@ -820,10 +847,15 @@
   "Only a window on a workspace can be minimized": "Only a window on a workspace can be minimized",
   "Only text can be saved as a snippet": "Only text can be saved as a snippet",
   "Open": "Open",
+  "Open %n Files": {
+    "one": "Open %n File",
+    "other": "Open %n Files"
+  },
   "Open Application": "Open Application",
   "Open Calculator History": "Open Calculator History",
   "Open Command": "Open Command",
   "Open File": "Open File",
+  "Open Link": "Open Link",
   "Open Menu": "Open Menu",
   "Open New Window": "Open New Window",
   "Open Terminal Here": "Open Terminal Here",
@@ -854,6 +886,7 @@
   "PDFs": "PDFs",
   "Pacific Time": "Pacific Time",
   "Paris": "Paris",
+  "PascalCase": "PascalCase",
   "Pascals": {
     "one": "Pascal",
     "other": "Pascals"
@@ -959,6 +992,8 @@
   "Recommended": "Recommended",
   "Recording is off: history = false under [clipboard] in config.toml.": "Recording is off: history = false under [clipboard] in config.toml.",
   "Remove Alias": "Remove Alias",
+  "Remove Blank Lines": "Remove Blank Lines",
+  "Remove Duplicate Lines": "Remove Duplicate Lines",
   "Remove from Fallbacks": "Remove from Fallbacks",
   "Remove from Favorites": "Remove from Favorites",
   "Remove from Recently Used": "Remove from Recently Used",
@@ -969,10 +1004,13 @@
     "one": "Rem",
     "other": "Rems"
   },
+  "Replace Selection": "Replace Selection",
+  "Replace the selection, or paste": "Replace the selection, or paste",
   "Reset Ranking": "Reset Ranking",
   "Restart": "Restart",
   "Restore": "Restore",
   "Results": "Results",
+  "Reverse Lines": "Reverse Lines",
   "Reykjavík": "Reykjavík",
   "Right Half": "Right Half",
   "Ringgit": "Ringgit",
@@ -996,6 +1034,7 @@
   "Run the third action": "Run the third action",
   "Running %1…": "Running %1…",
   "Running…": "Running…",
+  "SHA-256 Hash": "SHA-256 Hash",
   "San Francisco": "San Francisco",
   "Santiago": "Santiago",
   "Save Alias": "Save Alias",
@@ -1009,6 +1048,7 @@
   "Script Command": "Script Command",
   "Script Commands": "Script Commands",
   "Script Filter": "Script Filter",
+  "Search": "Search",
   "Search %1…": "Search %1…",
   "Search Bookmarks": "Search Bookmarks",
   "Search DuckDuckGo": "Search DuckDuckGo",
@@ -1023,6 +1063,7 @@
   "Search calculations…": "Search calculations…",
   "Search files, or type a path…": "Search files, or type a path…",
   "Search for apps and commands…": "Search for apps and commands…",
+  "Search text actions…": "Search text actions…",
   "Search themes…": "Search themes…",
   "Search windows…": "Search windows…",
   "Seattle": "Seattle",
@@ -1031,6 +1072,8 @@
     "one": "Second",
     "other": "Seconds"
   },
+  "Selection": "Selection",
+  "Sentence case": "Sentence case",
   "Seoul": "Seoul",
   "Set Alias": "Set Alias",
   "Shanghai": "Shanghai",
@@ -1058,6 +1101,7 @@
   "Snippet saved": "Snippet saved",
   "Snippets": "Snippets",
   "Snippets can't be saved": "Snippets can't be saved",
+  "Sort Lines": "Sort Lines",
   "Source": "Source",
   "South African Rand": "South African Rand",
   "Square Centimeters": {
@@ -1138,10 +1182,16 @@
     "other": "Terabytes"
   },
   "Text": "Text",
+  "Text Actions": "Text Actions",
+  "Text Actions on Clipboard": "Text Actions on Clipboard",
+  "Text Actions on Selection": "Text Actions on Selection",
+  "Text actions on the entry": "Text actions on the entry",
   "Thai Baht": "Thai Baht",
   "The alias can't be saved": "The alias can't be saved",
   "The answer held no rates": "The answer held no rates",
   "The browser could not be opened": "The browser could not be opened",
+  "The clipboard can't be read": "The clipboard can't be read",
+  "The clipboard holds no text": "The clipboard holds no text",
   "The entry's file is missing": "The entry's file is missing",
   "The exchange rates could not be fetched: %1": "The exchange rates could not be fetched: %1",
   "The exchange rates could not be kept: %1": "The exchange rates could not be kept: %1",
@@ -1160,6 +1210,7 @@
   "The snippet %1 is gone": "The snippet %1 is gone",
   "The snippet could not be deleted": "The snippet could not be deleted",
   "The snippet could not be saved": "The snippet could not be saved",
+  "The text is gone": "The text is gone",
   "The text to paste": "The text to paste",
   "The themes could not be listed: %1": "The themes could not be listed: %1",
   "The toast's actions": "The toast's actions",
@@ -1181,6 +1232,7 @@
   "This removes the quicklink from quicklinks.json.": "This removes the quicklink from quicklinks.json.",
   "Times copied": "Times copied",
   "Title": "Title",
+  "Title Case": "Title Case",
   "Today": "Today",
   "Toggle Fullscreen": "Toggle Fullscreen",
   "Tokyo": "Tokyo",
@@ -1212,7 +1264,9 @@
     "one": "Torr",
     "other": "Torr"
   },
+  "Transform": "Transform",
   "Travel & Places": "Travel & Places",
+  "Trim Spaces": "Trim Spaces",
   "Turkish Lira": "Turkish Lira",
   "Turns": {
     "one": "Turn",
@@ -1224,6 +1278,7 @@
   "Type something first": "Type something first",
   "Type to filter entries…": "Type to filter entries…",
   "Type to filter…": "Type to filter…",
+  "UPPERCASE": "UPPERCASE",
   "URL": "URL",
   "US Dollar": "US Dollar",
   "UTC": "UTC",
@@ -1292,10 +1347,12 @@
   "Yuan": "Yuan",
   "Zoom": "Zoom",
   "Zurich": "Zurich",
+  "aLtErNaTiNg cAsE": "aLtErNaTiNg cAsE",
   "argument%1 dropdown has no data": "argument%1 dropdown has no data",
   "argument%1 has unknown type %2": "argument%1 has unknown type %2",
   "argument%1 is not JSON": "argument%1 is not JSON",
   "bash could not be started": "bash could not be started",
+  "camelCase": "camelCase",
   "centuries": {
     "one": "century",
     "other": "centuries"
@@ -1319,6 +1376,8 @@
     "one": "hour",
     "other": "hours"
   },
+  "kebab-case": "kebab-case",
+  "lowercase": "lowercase",
   "minutes": {
     "one": "minute",
     "other": "minutes"
@@ -1342,6 +1401,7 @@
     "one": "second",
     "other": "seconds"
   },
+  "snake_case": "snake_case",
   "tons": {
     "one": "ton",
     "other": "tons"

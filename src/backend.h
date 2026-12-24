@@ -2,6 +2,7 @@
 
 #include <QHash>
 #include <QList>
+#include <QMetaType>
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -45,8 +46,9 @@ struct View {
     // emoji, script-output (a script's output as it comes), script-filter,
     // pick (`omago pick`'s lines), snippets, bookmarks, snippet-form (a
     // snippet written in the window: its name in the search field, its
-    // keyword and text in `fields`), files (Search Files) or open-with
-    // (the apps for the file `commandId`)
+    // keyword and text in `fields`), files (Search Files), open-with
+    // (the apps for the file `commandId`) or text (what can be done with
+    // the text `subject`: the selection, a copy, what was typed)
     QString kind = QStringLiteral("root");
     QString title;
     QString menuId;
@@ -66,7 +68,13 @@ struct View {
     // the keyboard first when it isn't the search field.
     QHash<QString, QString> fields = {};
     QString focus = {};
+    // A text view's text, what it is (text, link or files) and whether it
+    // is what's selected in the window behind, which it can replace.
+    QString subject = {};
+    QString subjectKind = {};
+    bool fromSelection = false;
 };
+Q_DECLARE_METATYPE(View)
 
 // A message at the bottom of the card. Its actions are reached with Ctrl+T.
 struct Toast {
@@ -246,6 +254,28 @@ public:
     // Open With's rows: open-with:<desktop id>.
     static const QString OpenWithPrefix;
 
+    // `omago selection`: what's selected in the window in front, from the
+    // primary selection. With `copyFallback`, a window that offers none is
+    // sent its copy shortcut and the copy taken from the clipboard, which
+    // is then put back; never a terminal, where Ctrl+C stops a program.
+    struct Subject {
+        QString text;
+        QString kind; // text, link or files; empty when nothing is selected
+    };
+    void readSelection(bool copyFallback, std::function<void(const Subject &subject)> done);
+    static constexpr int CopyFallbackMs = 1000;
+    // The text view for a text, from the selection or not.
+    static View textView(const QString &text, bool fromSelection);
+    // The text view in front, whose rows act on its subject; none.
+    void setSubject(const View &view);
+    // A text view's rows: text:<transform> and text:<what>.
+    static const QString TextPrefix;
+    // The root's fallback that opens the text view on what was typed.
+    static const QString TypedTextId;
+    // Whether a window class may be a terminal's, where the copy shortcut
+    // Ctrl+C would stop a program: a wider net than the paste's.
+    static bool isTerminalClass(const QString &windowClass);
+
     // Where the redirect pages for web searches are written.
     QString runtimeDirectory() const { return m_runtime; }
     static constexpr int redirectLifetimeMs = 60000;
@@ -264,6 +294,8 @@ signals:
     void outputChanged();
     // ↵ in a pick's view: what was picked, before the view closes.
     void picked(const QStringList &values);
+    // A text view to open once its text is known (the selection).
+    void subjectReady(const View &view);
 
 private:
     RootSearch::Context context() const;
@@ -431,4 +463,35 @@ private:
     std::optional<RootSearch::Candidate> itemCandidate(const QString &id) const;
     QList<RootSearch::Action> itemActions(const RootSearch::Candidate &c) const;
     Outcome itemAction(const RootSearch::Candidate &c, const QString &action);
+    // The text view in front: its rows, what each makes of the text, and
+    // what they do (backend_text.cpp).
+    struct TextSubject {
+        QString text;
+        QString kind;
+        bool fromSelection = false;
+    };
+    std::optional<TextSubject> m_subject;
+    QList<RootSearch::Candidate> textRows() const;
+    QList<RootSearch::Section> textSections(const QString &query, const RootSearch::Context &ctx) const;
+    std::optional<RootSearch::Candidate> textCandidate(const QString &id) const;
+    QList<RootSearch::Action> textActions(const RootSearch::Candidate &c) const;
+    Outcome textAction(const RootSearch::Candidate &c, const QString &action);
+    std::optional<ClipboardHistory::Detail> textDetail(const QString &id) const;
+    // What a text row stands for: a transform's result, the paths, the
+    // text itself.
+    QString textResult(const QString &id) const;
+    // Opens the text view on the selection, once it is read (Text Actions
+    // on Selection), or on the clipboard's text.
+    Outcome openSelection();
+    Outcome openClipboardText();
+    // The copy shortcut's copy, waited for from the clipboard watcher.
+    struct AwaitedCopy {
+        int number = 0;
+        std::function<void(const QString &text)> done;
+    };
+    std::optional<AwaitedCopy> m_awaitedCopy;
+    int m_copyNumber = 0;
+    void copyFallback(std::function<void(const Subject &subject)> done);
+    // A copy that came for the copy shortcut: delivered, never recorded.
+    bool takeAwaitedCopy(const ClipboardHistory::Observation &observation);
 };

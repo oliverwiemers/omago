@@ -353,6 +353,8 @@ QList<RootSearch::Section> Backend::sections(const View &view, const QString &qu
         return fileSections(query, filter, ctx);
     if (view.kind == "open-with")
         return view.commandId == m_openWith ? openWithSections(query) : QList<RootSearch::Section>();
+    if (view.kind == "text")
+        return textSections(query, ctx);
     if (view.kind == "script-filter") {
         const Scripts::Command *command = m_sources.scripts ? m_sources.scripts->command(m_filter.path) : nullptr;
         if (!command || view.commandId != m_filter.path)
@@ -441,6 +443,11 @@ QList<RootSearch::Section> Backend::sections(const View &view, const QString &qu
             sections.insert(at, files);
         }
     }
+    // Last of the fallbacks: what can be done with the text itself.
+    for (RootSearch::Section &section : sections)
+        if (section.id == "fallback-commands")
+            if (const auto typed = candidate(TypedTextId, query))
+                section.rows << *typed;
     return sections;
 }
 
@@ -473,6 +480,22 @@ std::optional<RootSearch::Candidate> Backend::candidate(const QString &id, const
     }
     if (id.startsWith(OutputPrefix))
         return id == outputId() ? outputCandidate() : std::nullopt;
+    if (id.startsWith(TextPrefix))
+        return textCandidate(id);
+    if (id == TypedTextId) {
+        if (query.trimmed().isEmpty())
+            return std::nullopt;
+        RootSearch::Candidate c;
+        c.id = TypedTextId;
+        c.type = QStringLiteral("command");
+        c.kind = QStringLiteral("typed-text");
+        c.title = tr("Text Actions");
+        c.subtitle = query.trimmed();
+        c.typeLabel = tr("Fallback");
+        c.glyph = QStringLiteral(u"\uf246");
+        c.when = RootSearch::When::Searching;
+        return c;
+    }
     if (id == Shell::RunId) {
         const auto shell = Shell::command(query);
         if (!shell)
@@ -561,6 +584,12 @@ QList<RootSearch::Action> Backend::actions(const QString &id, const QString &que
     }
     if (id.startsWith(Pick::Prefix))
         return m_pick ? m_pick->actions(id) : QList<RootSearch::Action>();
+    if (id.startsWith(TextPrefix)) {
+        const auto c = textCandidate(id);
+        return c ? textActions(*c) : QList<RootSearch::Action>();
+    }
+    if (id == TypedTextId)
+        return {RootSearch::Action{"open", tr("Text Actions"), "↵", "primary", QStringLiteral(u"\uf246")}};
     const auto c = candidate(id, query);
     if (!c)
         return {};
@@ -600,6 +629,8 @@ std::optional<ClipboardHistory::Detail> Backend::clipboardDetail(const QString &
             thumbnail = m_sources.thumbnails->thumbnail(path);
         return Files::detail(path, thumbnail, fileHome());
     }
+    if (id.startsWith(TextPrefix))
+        return textDetail(id);
     if (id.startsWith(Snippets::Prefix)) {
         const Snippets::Snippet *snippet = m_sources.snippets ? m_sources.snippets->snippet(id.mid(Snippets::Prefix.size())) : nullptr;
         return snippet ? std::optional(Snippets::detail(*snippet)) : std::nullopt;
@@ -658,6 +689,21 @@ Outcome Backend::perform(const QString &id, const QString &action, const QString
                         || action == "reset-ranking" || action == "disable";
     if (c.kind == "snippet" && !shared)
         return snippetAction(c, action, q, arguments);
+    if (c.kind == "text")
+        return textAction(c, action);
+    if (c.kind == "typed-text") {
+        Outcome next;
+        next.push = textView(query, false);
+        return next;
+    }
+    if (id == "builtin:selection-actions" && action == "open") {
+        visit();
+        return openSelection();
+    }
+    if (id == "builtin:clipboard-text-actions" && action == "open") {
+        visit();
+        return openClipboardText();
+    }
     if ((c.kind == "file" || c.kind == "folder" || c.kind == "project") && !shared)
         return fileAction(c, action, q);
     if (c.kind == "open-with")
@@ -1235,6 +1281,9 @@ void Backend::pressPaste(int left) {
 }
 
 void Backend::recordClipboard(const ClipboardHistory::Observation &observation) {
+    // The copy shortcut's copy of the selection is no copy of the user's.
+    if (takeAwaitedCopy(observation))
+        return;
     if (!m_sources.clipboard || !m_config.clipboardHistory)
         return;
     QPointer<Backend> self(this);
@@ -1349,6 +1398,18 @@ Outcome Backend::clipboardAction(const RootSearch::Candidate &c, const QString &
         if (action == "copy")
             done.hud = tr("Copied to Clipboard");
         return done;
+    }
+    if (action == "text-actions") {
+        QString text = entry->text;
+        // A long copy's whole text is in its file.
+        if (!entry->path.isEmpty() && store->owns(entry->path)) {
+            QFile file(entry->path);
+            if (file.open(QIODevice::ReadOnly))
+                text = QString::fromUtf8(file.readAll());
+        }
+        Outcome next;
+        next.push = textView(text, false);
+        return next;
     }
     if (action == "open-link") {
         QString error;

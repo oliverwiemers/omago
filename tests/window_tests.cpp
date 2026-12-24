@@ -963,6 +963,47 @@ private slots:
         QVERIFY(f.launcher.shown());
     }
 
+    void theSelectionOpensWhatCanBeDoneWithIt() {
+        Fixture f;
+        QVERIFY(f.window);
+        // The made-up desktop's selection and clipboard.
+        const auto previous = f.platform.respond;
+        f.platform.respond = [previous](const Support::FakePlatform::Call &call) -> std::optional<Support::FakePlatform::Answer> {
+            if (call.program == "wl-paste")
+                return Support::FakePlatform::Answer{0, Demo::output(call.program, call.arguments, call.input), {}};
+            return previous(call);
+        };
+        f.surface->prepare();
+        f.launcher.openSelection(0, false);
+        QTRY_VERIFY(f.launcher.shown());
+        QTRY_COMPARE(f.launcher.viewKind(), QString("text"));
+        QVERIFY(QTest::qWaitForWindowActive(f.window));
+        QCOMPARE(f.row(0, RowsModel::KindRole), QString("section"));
+        QCOMPARE(f.row(1), QString("text:upper"));
+        QTRY_VERIFY(f.find("detail")->isVisible());
+        QCOMPARE(f.launcher.detail().value("text").toString(), QString("SHIP THE NEW RELEASE ON FRIDAY"));
+        QCOMPARE(f.launcher.primaryAction(), QString("Replace Selection"));
+
+        // Typed, the rows narrow; Tab goes on with the result.
+        type(f.window, "snake");
+        QTRY_COMPARE(f.row(0), QString("text:snake"));
+        QTest::keyClick(f.window, Qt::Key_Tab);
+        QTRY_COMPARE(f.launcher.depth(), 2);
+        QCOMPARE(f.search(), QString());
+        QTRY_COMPARE(f.launcher.detail().value("text").toString(), QString("SHIP_THE_NEW_RELEASE_ON_FRIDAY"));
+
+        // ↵ puts the result in the selection's place.
+        QTest::keyClick(f.window, Qt::Key_Return);
+        QTRY_VERIFY(!f.launcher.shown());
+        Support::FakePlatform::Call copied;
+        for (const auto &call : f.platform.ran)
+            if (call.program == "wl-copy")
+                copied = call;
+        QCOMPARE(copied.input, QByteArray("SHIP_THE_NEW_RELEASE_ON_FRIDAY"));
+        QTRY_COMPARE(f.platform.lastStarted().program, QString("wtype"));
+        QVERIFY(f.warnings.isEmpty());
+    }
+
     void filesAreFoundOpenedAndBrowsedInTheWindow() {
         Fixture f;
         QVERIFY(f.open());

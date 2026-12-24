@@ -346,11 +346,13 @@ private slots:
         QCOMPARE(desk.backend->perform("quicklink:hey", "copy", QString()).hud, QString("Copied to Clipboard"));
         QCOMPARE(runsOf(desk.platform, "wl-copy").value(0), QString("|https://app.hey.com"));
 
-        // Google and DuckDuckGo are the fallbacks until another is chosen.
+        // Google and DuckDuckGo are the fallbacks until another is chosen,
+        // with Text Actions on what was typed last.
         View root;
-        QCOMPARE(desk.backend->sections(root, "tide", "all").constLast().rows.size(), 2);
+        QCOMPARE(desk.backend->sections(root, "tide", "all").constLast().rows.size(), 3);
+        QCOMPARE(desk.backend->sections(root, "tide", "all").constLast().rows.constLast().id, Backend::TypedTextId);
         QVERIFY(desk.backend->perform("quicklink:hey", "use-as-fallback", QString()).toast);
-        QTRY_COMPARE(desk.backend->sections(root, "tide", "all").constLast().rows.size(), 3);
+        QTRY_COMPARE(desk.backend->sections(root, "tide", "all").constLast().rows.size(), 4);
         QVERIFY(desk.backend->perform("quicklink:google", "remove-fallback", QString()).toast);
         QTRY_COMPARE(desk.backend->sections(root, "tide", "all").constLast().rows.value(0).id, QString("fallback:duckduckgo"));
 
@@ -645,6 +647,222 @@ private slots:
         desk.windows->refreshClients();
         QCOMPARE(desk.backend->sections(view, QString(), "all").value(0).rows.value(0).typeLabel, QString("Workspace 3"));
         QCOMPARE(desk.backend->sections(view, QString(), "all").value(0).rows.value(1).typeLabel, QString("Workspace 1"));
+    }
+
+    void aTextViewOffersWhatFitsItsText() {
+        Desk desk;
+        View view = Backend::textView("{\"b\": 1, \"a\": [2, 3]}", true);
+        QCOMPARE(view.kind, QString("text"));
+        QCOMPARE(view.subjectKind, QString("text"));
+        desk.backend->setSubject(view);
+        auto sections = desk.backend->sections(view, QString(), "all");
+        // JSON is formatted first; the cases and codings follow, then the
+        // searches.
+        QCOMPARE(sectionIds(sections), (QStringList{"suggestions", "transform", "search"}));
+        QCOMPARE(sections[0].rows.value(0).id, QString("text:json"));
+        QCOMPARE(sections[0].rows.value(0).subtitle, QString("{ \"a\": [ 2, 3 ], \"b\": 1 }"));
+        QStringList transforms;
+        for (const RootSearch::Candidate &c : sections[1].rows)
+            transforms << c.id;
+        QVERIFY(transforms.contains("text:json-minify"));
+        QVERIFY(transforms.contains("text:sha256"));
+        QVERIFY(!transforms.contains("text:base64-decode"));
+        QCOMPARE(sections[2].rows.value(0).id, QString("text:save-snippet"));
+        QVERIFY(sections[2].rows.value(1).id.startsWith("text:search:"));
+
+        // A query narrows the rows to one ranked list.
+        sections = desk.backend->sections(view, "minify", "all");
+        QCOMPARE(sectionIds(sections), QStringList{"results"});
+        QCOMPARE(sections[0].rows.value(0).id, QString("text:json-minify"));
+
+        // The pane shows what the row makes of the text.
+        const auto detail = desk.backend->clipboardDetail("text:json-minify");
+        QVERIFY(detail);
+        QCOMPARE(detail->text, QString("{\"a\":[2,3],\"b\":1}"));
+        QCOMPARE(detail->info.value(0).second, QString("17"));
+
+        // A link opens, and files open or show.
+        View link = Backend::textView("https://omarchy.org/manual", true);
+        desk.backend->setSubject(link);
+        QCOMPARE(desk.backend->sections(link, QString(), "all").value(0).rows.value(0).id, QString("text:open-link"));
+        View files = Backend::textView("file:///home/ada/notes.md\nfile:///home/ada/todo.md", true);
+        QCOMPARE(files.subjectKind, QString("files"));
+        desk.backend->setSubject(files);
+        sections = desk.backend->sections(files, QString(), "all");
+        QCOMPARE(sectionIds(sections), QStringList{"suggestions"});
+        QCOMPARE(sections[0].rows.value(0).title, QString("Open 2 Files"));
+        QCOMPARE(desk.backend->clipboardDetail("text:copy-paths")->text, QString("/home/ada/notes.md\n/home/ada/todo.md"));
+
+        // Another view lists none of it.
+        desk.backend->setSubject(View());
+        QVERIFY(!desk.backend->candidate("text:upper"));
+    }
+
+    void aTransformReplacesTheSelectionOrIsCopied() {
+        Desk desk;
+        desk.fake->answers["activewindow"] = "{\"class\":\"chromium\"}";
+        const View view = Backend::textView("hello world", true);
+        desk.backend->setSubject(view);
+        const QList<RootSearch::Action> actions = desk.backend->actions("text:upper");
+        QCOMPARE(actions.value(0).id, QString("paste"));
+        QCOMPARE(actions.value(0).title, QString("Replace Selection"));
+        QCOMPARE(actions.value(0).shortcut, QString("↵"));
+        QCOMPARE(actions.value(1).id, QString("copy"));
+        QCOMPARE(actions.value(2).shortcut, QString("Tab"));
+
+        Outcome done = desk.backend->perform("text:upper", "paste", QString());
+        QVERIFY(done.close);
+        QCOMPARE(runsOf(desk.platform, "wl-copy").value(0), QString("|HELLO WORLD"));
+        QTRY_COMPARE(desk.platform.lastStarted().program, QString("wtype"));
+        QCOMPARE(desk.platform.lastStarted().arguments, (QStringList{"-M", "shift", "-k", "Insert", "-m", "shift"}));
+
+        done = desk.backend->perform("text:snake", "copy", QString());
+        QCOMPARE(done.hud, QString("Copied to Clipboard"));
+        QCOMPARE(runsOf(desk.platform, "wl-copy").value(1), QString("|hello_world"));
+
+        // Tab goes on with the result, still for the selection.
+        const Outcome next = desk.backend->perform("text:title", "text-actions", QString());
+        QVERIFY(next.push);
+        QCOMPARE(next.push->subject, QString("Hello World"));
+        QVERIFY(next.push->fromSelection);
+
+        // Text that isn't the selection pastes where the keyboard goes.
+        desk.backend->setSubject(Backend::textView("hello world", false));
+        QCOMPARE(desk.backend->actions("text:upper").value(0).title, QString("Paste to Active App"));
+        QCOMPARE(desk.backend->actions("text:count").value(0).id, QString("copy"));
+
+        // A web search searches for the text.
+        QVERIFY(desk.backend->perform("text:search:fallback:google", "open", QString()).close);
+        QCOMPARE(desk.platform.lastStarted().program, QString("omarchy-launch-browser"));
+        QFile page(QUrl(desk.platform.lastStarted().arguments.value(0)).toLocalFile());
+        QVERIFY(page.open(QIODevice::ReadOnly));
+        QVERIFY(page.readAll().contains("q=hello%20world"));
+
+        // Save as Snippet opens the form with the text in it.
+        const Outcome form = desk.backend->perform("text:save-snippet", "open", QString());
+        QVERIFY(form.push);
+        QCOMPARE(form.push->kind, QString("snippet-form"));
+        QCOMPARE(form.push->fields.value("text"), QString("hello world"));
+    }
+
+    void anyTextOpensTheTextView() {
+        Desk desk;
+        // What was typed, as the last fallback.
+        const auto root = desk.backend->sections(View(), "some typed text", "all");
+        QCOMPARE(root.constLast().id, QString("fallback-commands"));
+        QCOMPARE(root.constLast().rows.constLast().id, Backend::TypedTextId);
+        Outcome opened = desk.backend->perform(Backend::TypedTextId, "open", "some typed text");
+        QVERIFY(opened.push);
+        QCOMPARE(opened.push->subject, QString("some typed text"));
+        QVERIFY(!opened.push->fromSelection);
+
+        // A copy in Clipboard History, on Tab.
+        desk.backend->recordClipboard(copied("copied text"));
+        QTRY_COMPARE(desk.clipboard->entries().size(), 1);
+        const QString entry = RootSearch::ClipboardPrefix + desk.clipboard->entries()[0].id;
+        bool offered = false;
+        for (const RootSearch::Action &action : desk.backend->actions(entry))
+            offered = offered || (action.id == "text-actions" && action.shortcut == "Tab");
+        QVERIFY(offered);
+        opened = desk.backend->perform(entry, "text-actions", QString());
+        QCOMPARE(opened.push->subject, QString("copied text"));
+
+        // The selection and the clipboard, from the root, once read.
+        QSignalSpy ready(desk.backend.get(), &Backend::subjectReady);
+        desk.platform.respond = [](const Support::FakePlatform::Call &call) -> std::optional<Support::FakePlatform::Answer> {
+            if (call.program != "wl-paste")
+                return std::nullopt;
+            if (call.arguments.contains("--list-types"))
+                return Support::FakePlatform::Answer{0, "text/plain;charset=utf-8\n", {}};
+            return Support::FakePlatform::Answer{0, call.arguments.contains("--primary") ? "selected" : "on the clipboard", {}};
+        };
+        desk.backend->perform("builtin:selection-actions", "open", QString());
+        QTRY_COMPARE(ready.size(), 1);
+        QCOMPARE(ready[0][0].value<View>().subject, QString("selected"));
+        QVERIFY(ready[0][0].value<View>().fromSelection);
+        desk.backend->perform("builtin:clipboard-text-actions", "open", QString());
+        QTRY_COMPARE(ready.size(), 2);
+        QCOMPARE(ready[1][0].value<View>().subject, QString("on the clipboard"));
+        QVERIFY(!ready[1][0].value<View>().fromSelection);
+    }
+
+    void theSelectionIsReadFromThePrimarySelection() {
+        Desk desk;
+        desk.platform.respond = [](const Support::FakePlatform::Call &call) -> std::optional<Support::FakePlatform::Answer> {
+            if (call.program == "wl-paste" && call.arguments.contains("--list-types"))
+                return Support::FakePlatform::Answer{0, "text/uri-list\ntext/plain\n", {}};
+            if (call.program == "wl-paste")
+                return Support::FakePlatform::Answer{0, "file:///home/ada/notes.md\n", {}};
+            return std::nullopt;
+        };
+        Backend::Subject read;
+        bool done = false;
+        desk.backend->readSelection(true, [&](const Backend::Subject &subject) {
+            read = subject;
+            done = true;
+        });
+        QTRY_VERIFY(done);
+        QCOMPARE(read.kind, QString("files"));
+        QCOMPARE(runsOf(desk.platform, "wl-paste").value(1), QString("--primary --no-newline --type text/uri-list|"));
+        // No copy shortcut for what was there.
+        QVERIFY(desk.platform.started.isEmpty());
+    }
+
+    void withNothingSelectedTheCopyShortcutIsTriedButNeverOnATerminal() {
+        Desk desk;
+        // Primary holds nothing.
+        desk.platform.respond = [](const Support::FakePlatform::Call &call) -> std::optional<Support::FakePlatform::Answer> {
+            if (call.program == "wl-paste" && call.arguments.contains("--primary"))
+                return Support::FakePlatform::Answer{1, {}, "No selection"};
+            if (call.program == "wl-paste" && call.arguments.contains("--list-types"))
+                return Support::FakePlatform::Answer{0, "text/plain\n", {}};
+            if (call.program == "wl-paste")
+                return Support::FakePlatform::Answer{0, "what was copied before", {}};
+            return std::nullopt;
+        };
+        desk.fake->answers["activewindow"] = "{\"class\":\"foot\"}";
+        bool done = false;
+        Backend::Subject read{"x", "text"};
+        desk.backend->readSelection(true, [&](const Backend::Subject &subject) {
+            read = subject;
+            done = true;
+        });
+        QTRY_VERIFY(done);
+        QVERIFY(read.text.isEmpty());
+        QVERIFY(desk.platform.started.isEmpty());
+
+        // Another app is sent Ctrl+C; its copy is the selection, kept out of
+        // Clipboard History, and the clipboard is put back.
+        desk.fake->answers["activewindow"] = "{\"class\":\"chromium\"}";
+        done = false;
+        desk.backend->readSelection(true, [&](const Backend::Subject &subject) {
+            read = subject;
+            done = true;
+        });
+        QTRY_COMPARE(desk.platform.lastStarted().program, QString("wtype"));
+        QCOMPARE(desk.platform.lastStarted().arguments, (QStringList{"-M", "ctrl", "-k", "c", "-m", "ctrl"}));
+        QVERIFY(!done);
+        desk.backend->recordClipboard(copied("the selected words"));
+        QTRY_VERIFY(done);
+        QCOMPARE(read.text, QString("the selected words"));
+        QCOMPARE(runsOf(desk.platform, "wl-copy").value(0), QString("--type text/plain|what was copied before"));
+        QTest::qWait(50);
+        QVERIFY(desk.clipboard->entries().isEmpty());
+        // The pause after it runs out without asking again.
+        desk.platform.flush();
+
+        // Nothing copied: after the pause the clipboard is as it was.
+        done = false;
+        read = {"x", "text"};
+        desk.backend->readSelection(true, [&](const Backend::Subject &subject) {
+            read = subject;
+            done = true;
+        });
+        QTRY_COMPARE(desk.platform.waiting.size(), 1);
+        desk.platform.flush();
+        QTRY_VERIFY(done);
+        QVERIFY(read.text.isEmpty());
+        QCOMPARE(runsOf(desk.platform, "wl-copy").size(), 1);
     }
 
     void aCopyIsRecordedWithTheAppInFrontUnlessItIsIgnored() {

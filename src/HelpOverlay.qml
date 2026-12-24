@@ -69,7 +69,16 @@ Rectangle {
                 ["Ctrl ↵", qsTr("Copy the entry")],
                 ["Ctrl P", qsTr("Show one type of entry")],
                 ["Ctrl O", qsTr("Open the link or file")],
-                ["Ctrl Shift P", qsTr("Pin or unpin the entry")]
+                ["Ctrl Shift P", qsTr("Pin or unpin the entry")],
+                ["Tab", qsTr("Text actions on the entry")]
+            ]
+        },
+        {
+            title: qsTr("Text Actions"),
+            keys: [
+                ["↵", qsTr("Replace the selection, or paste")],
+                ["Ctrl ↵", qsTr("Copy the result")],
+                ["Tab", qsTr("Keep transforming the result")]
             ]
         },
         {

@@ -31,6 +31,9 @@ const char *usage = "Usage: omago [command]\n"
                     "                        bookmarks, clipboard, emoji, files, snippets,\n"
                     "                        themes or windows\n"
                     "  show [view], hide     Show it, or hide it\n"
+                    "  selection             Open it on what's selected in the window in front, with\n"
+                    "                        what can be done with it: open a link, change its case,\n"
+                    "                        decode it, translate it, replace it\n"
                     "  daemon                Start without showing it; the key binding finds it running\n"
                     "  quit                  Stop the running Omago\n"
                     "  run <id> [--arg <value>]...\n"
@@ -60,7 +63,7 @@ const char *usage = "Usage: omago [command]\n"
                     "  -h, --help     Show this\n"
                     "  -v, --version  Show the version\n";
 
-const QStringList commands{"toggle", "show", "hide", "daemon", "quit", "call", "run", "import", "export", "pick"};
+const QStringList commands{"toggle", "show", "hide", "selection", "daemon", "quit", "call", "run", "import", "export", "pick"};
 
 const struct {
     const char *name;

@@ -54,6 +54,11 @@ struct Config {
     QStringList filesIgnore = Files::defaultIgnore(); // folder names left out wherever they are
     bool filesInRoot = true;  // up to five files and the projects in the root search
 
+    // [selection]
+    // `omago selection` sends a window without a primary selection its copy
+    // shortcut (never a terminal's), and puts the clipboard back after.
+    bool selectionCopyFallback = true;
+
     // [windows]
     int screenGap = 0; // pixels between a placed window and the screen's edge
     int windowGap = 0; // pixels between two placed windows

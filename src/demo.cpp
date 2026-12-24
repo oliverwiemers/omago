@@ -874,6 +874,14 @@ QByteArray Demo::output(const QString &program, const QStringList &arguments, co
     }
     if (program == "curl")
         return rates();
+    // What is selected and copied on the made-up desktop: a line of text,
+    // and some JSON on the clipboard.
+    if (program == "wl-paste") {
+        if (arguments.contains("--list-types"))
+            return "text/plain;charset=utf-8\nUTF8_STRING\n";
+        return arguments.contains("--primary") ? QByteArray("Ship the new release on Friday")
+                                               : QByteArray("{\"name\": \"Ada\", \"languages\": [\"en\", \"da\"], \"tide\": 1.4}");
+    }
     if (program == "omarchy-theme-switcher")
         return themeRows;
     QByteArray output;

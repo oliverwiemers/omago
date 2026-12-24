@@ -213,6 +213,11 @@ Config Config::parse(const QByteArray &toml, QStringList *problems, bool *readab
             *problems << QStringLiteral("line %1: files.folders belongs to the earlier Omago and is ignored").arg(lineOf(*node));
         files.done();
     }
+    if (const toml::table *table = top.table("selection")) {
+        Section selection(*table, "selection", problems);
+        selection.boolean("copy_fallback", &config.selectionCopyFallback);
+        selection.done();
+    }
     if (const toml::table *table = top.table("windows")) {
         Section windows(*table, "windows", problems);
         windows.whole("screen_gap", &config.screenGap, 0, 500);

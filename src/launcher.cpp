@@ -182,6 +182,14 @@ void Launcher::setBackend(Backend *backend) {
         });
         connect(m_backend, &Backend::outputChanged, this, &Launcher::outputChanged);
         connect(m_backend, &Backend::picked, this, [this](const QStringList &values) { finishPick(true, values); });
+        // A text read in the background (the selection): its view on top
+        // of what's open, or on its own.
+        connect(m_backend, &Backend::subjectReady, this, [this](const View &view) {
+            if (m_shown)
+                push(view);
+            else
+                openSubject(view);
+        });
         m_backend->setConfig(m_config);
     }
     refresh();
@@ -294,6 +302,8 @@ QString Launcher::placeholder() const {
         return tr("Search files, or type a path…");
     if (view.kind == "open-with")
         return tr("Search apps…");
+    if (view.kind == "text")
+        return tr("Search text actions…");
     return tr("Search for apps and commands…");
 }
 
@@ -479,6 +489,7 @@ void Launcher::refresh() {
         m_backend->filter(view.commandId, m_query);
     // The files come in the background; the list is made again then.
     m_backend->searchFiles(view, m_query, filter());
+    m_backend->setSubject(view);
     QList<Row> rows;
     if (view.kind == "snippet-form") {
         // A form has fields, not rows.
@@ -589,6 +600,28 @@ void Launcher::hide() {
 }
 
 void Launcher::toggle(qint64 clientClock) { m_shown ? hide() : show(clientClock); }
+
+void Launcher::openSubject(const View &view, qint64 clientClock) {
+    show(clientClock);
+    popToRoot();
+    push(view);
+}
+
+void Launcher::openSelection(qint64 clientClock, bool copyFallback) {
+    if (!m_backend)
+        return;
+    // The copy shortcut goes to the window in front, which Omago isn't.
+    QPointer<Launcher> self(this);
+    m_backend->readSelection(copyFallback && !m_shown, [self, clientClock](const Backend::Subject &subject) {
+        if (!self)
+            return;
+        if (subject.text.isEmpty()) {
+            self->m_backend->hud(tr("Nothing is selected"), true);
+            return;
+        }
+        self->openSubject(Backend::textView(subject.text, true), clientClock);
+    });
+}
 
 QString Launcher::run(const QString &id, qint64 clientClock, const QStringList &values) {
     if (!m_backend)
@@ -1500,7 +1533,7 @@ void Launcher::tab(bool back) {
     if (m_argumentList.isEmpty() || selectedId() != m_argumentsFor) {
         // Keep calculating with an answer, list a folder, or complete a
         // program's name.
-        if (!back && !runShortcut("keep-calculating") && !runShortcut("browse"))
+        if (!back && !runShortcut("keep-calculating") && !runShortcut("browse") && !runShortcut("text-actions"))
             runShortcut("complete");
         return;
     }

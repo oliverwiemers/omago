@@ -240,6 +240,11 @@ public:
     // it needs the window (a view, a question). `values` fill its arguments
     // in order. The error, or empty.
     QString run(const QString &id, qint64 clientClock = 0, const QStringList &values = {});
+    // `omago selection`: shows the window on a text view of its own, over
+    // the root.
+    void openSubject(const View &view, qint64 clientClock = 0);
+    // Reads the selection first; nothing selected says so in the OSD.
+    void openSelection(qint64 clientClock = 0, bool copyFallback = true);
     // `omago pick`: shows the lines to choose from, in place of whatever was
     // open. `done` gets what is picked, or nothing once the view closes
     // without; a pick that comes while one is open ends that one. Returns

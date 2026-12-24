@@ -380,6 +380,12 @@ int main(int argc, char *argv[]) {
             const QString error = launcher.run(id, request.clock);
             return {error.isEmpty(), error};
         }
+        if (what == "selection") {
+            // The made-up desktop's selection is made up too; its windows
+            // aren't there to be sent a copy shortcut.
+            launcher.openSelection(request.clock, !demo && config.config().selectionCopyFallback);
+            return {};
+        }
         if (what == "toggle")
             launcher.toggle(request.clock);
         else if (what == "show")
