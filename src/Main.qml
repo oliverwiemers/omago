@@ -547,7 +547,7 @@ ApplicationWindow {
                 readonly property bool shown: !launcher.compact
                                               && (launcher.viewKind === "themes" || launcher.viewKind === "clipboard"
                                                   || launcher.viewKind === "snippets" || launcher.viewKind === "files"
-                                                  || launcher.viewKind === "text")
+                                                  || launcher.viewKind === "text" || launcher.viewKind === "translate")
                 visible: shown
                 anchors.right: parent.right
                 anchors.top: cardHeader.bottom
@@ -566,7 +566,8 @@ ApplicationWindow {
                 ClipboardDetail {
                     anchors.fill: parent
                     visible: (launcher.viewKind === "clipboard" || launcher.viewKind === "snippets"
-                              || launcher.viewKind === "files" || launcher.viewKind === "text") && list.count > 0
+                              || launcher.viewKind === "files" || launcher.viewKind === "text"
+                              || launcher.viewKind === "translate") && list.count > 0
                     detail: launcher.detail
                     unit: win.unit
                 }

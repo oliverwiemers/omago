@@ -21,6 +21,7 @@
 #include <QSqlQuery>
 #include <QTimer>
 #include <QUrl>
+#include <QUrlQuery>
 
 #include "calculator.h"
 #include "clipboardstore.h"
@@ -32,6 +33,28 @@ namespace {
 
 // Made-up euro rates in the ECB's format, dated today, so conversions work
 // in the demo without the network.
+// Google Translate's answer for a few made-up texts, in its own shape;
+// anything else comes back as it went.
+QByteArray translated(const QStringList &arguments, const QByteArray &input) {
+    const QString target = QUrlQuery(QUrl(arguments.value(arguments.size() - 1))).queryItemValue("tl");
+    const QString text = QUrl::fromPercentEncoding(input.mid(2));
+    static const QHash<QString, QHash<QString, QString>> known{
+        {"Ship the new release on Friday",
+         {{"de", "Das neue Release am Freitag ausliefern"},
+          {"da", "Send den nye udgivelse ud på fredag"},
+          {"fr", "Livrer la nouvelle version vendredi"},
+          {"es", "Publicar la nueva versión el viernes"}}},
+        {"hello", {{"de", "Hallo"}, {"da", "Hej"}, {"fr", "Bonjour"}, {"es", "Hola"}, {"it", "Ciao"}, {"ja", "こんにちは"}}},
+        {"good morning", {{"de", "Guten Morgen"}, {"da", "Godmorgen"}, {"fr", "Bonjour"}, {"es", "Buenos días"}}},
+        {"where is the harbour",
+         {{"de", "Wo ist der Hafen"}, {"da", "Hvor er havnen"}, {"fr", "Où est le port"}, {"es", "¿Dónde está el puerto?"}}},
+    };
+    const QString answer = known.value(text).value(target, text);
+    const QJsonArray piece{answer, text};
+    const QJsonArray root{QJsonArray{piece}, QJsonValue(), QStringLiteral("en")};
+    return QJsonDocument(root).toJson(QJsonDocument::Compact);
+}
+
 QByteArray rates() {
     QByteArray xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<gesmes:Envelope "
                      "xmlns:gesmes=\"http://www.gesmes.org/xml/2002-08-01\" "
@@ -872,6 +895,8 @@ QByteArray Demo::output(const QString &program, const QStringList &arguments, co
                    "\x1b[1;34mPictures\x1b[0m  \x1b[1;34mProjects\x1b[0m  notes.md  tide-tables.csv\n";
         return (command + ": made-up output\n").toUtf8();
     }
+    if (program == "curl" && arguments.join(' ').contains("translate.googleapis.com"))
+        return translated(arguments, input);
     if (program == "curl")
         return rates();
     // What is selected and copied on the made-up desktop: a line of text,

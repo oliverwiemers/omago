@@ -304,6 +304,8 @@ QString Launcher::placeholder() const {
         return tr("Search apps…");
     if (view.kind == "text")
         return tr("Search text actions…");
+    if (view.kind == "translate")
+        return tr("Translate to another language…");
     return tr("Search for apps and commands…");
 }
 
@@ -468,7 +470,8 @@ Row Launcher::rowFor(const RootSearch::Candidate &c) const {
     row.accessory = c.alias;
     row.checked = c.checked;
     row.disabled = c.disabled;
-    if (c.kind == "calculator") {
+    // A translation in the root search is shown as the calculator's answer is.
+    if (c.kind == "calculator" || c.kind == "translation") {
         row.calculator = true;
         row.subtitle = c.subtitle;
         row.questionCaption = c.questionCaption;
@@ -490,6 +493,7 @@ void Launcher::refresh() {
     // The files come in the background; the list is made again then.
     m_backend->searchFiles(view, m_query, filter());
     m_backend->setSubject(view);
+    m_backend->prepareTranslation(view, m_query);
     QList<Row> rows;
     if (view.kind == "snippet-form") {
         // A form has fields, not rows.

@@ -32,6 +32,7 @@
     "one": "%1 takes %n argument",
     "other": "%1 takes %n arguments"
   },
+  "%1 → %2": "%1 → %2",
   "%Ln characters": {
     "one": "%Ln character",
     "other": "%Ln characters"
@@ -84,7 +85,9 @@
   "Added to Favorites": "Added to Favorites",
   "Address": "Address",
   "Adelaide": "Adelaide",
+  "Afrikaans": "Afrikaans",
   "Alaska": "Alaska",
+  "Albanian": "Albanian",
   "Alias": "Alias",
   "Alias for %1": "Alias for %1",
   "Alias removed": "Alias removed",
@@ -96,6 +99,7 @@
   "All actions": "All actions",
   "Almost Maximize": "Almost Maximize",
   "Always on Top": "Always on Top",
+  "Amharic": "Amharic",
   "Amperes": {
     "one": "Ampere",
     "other": "Amperes"
@@ -107,6 +111,7 @@
   "Application": "Application",
   "Applications": "Applications",
   "Apply Theme": "Apply Theme",
+  "Arabic": "Arabic",
   "Arcminutes": {
     "one": "Arcminute",
     "other": "Arcminutes"
@@ -121,6 +126,7 @@
   "Are you sure you want to shut down?": "Are you sure you want to shut down?",
   "Argument %1": "Argument %1",
   "Arguments": "Arguments",
+  "Armenian": "Armenian",
   "Astronomical Units": {
     "one": "Astronomical Unit",
     "other": "Astronomical Units"
@@ -135,6 +141,7 @@
   "Audio & Video": "Audio & Video",
   "Austin": "Austin",
   "Australian Dollar": "Australian Dollar",
+  "Azerbaijani": "Azerbaijani",
   "Back one step": "Back one step",
   "Back one view": "Back one view",
   "Back to the previous argument": "Back to the previous argument",
@@ -146,7 +153,10 @@
     "one": "Bar",
     "other": "Bars"
   },
+  "Basque": "Basque",
   "Beijing": "Beijing",
+  "Belarusian": "Belarusian",
+  "Bengali": "Bengali",
   "Bengaluru": "Bengaluru",
   "Berlin": "Berlin",
   "Binary": "Binary",
@@ -156,6 +166,7 @@
   },
   "Bogotá": "Bogotá",
   "Bookmarks": "Bookmarks",
+  "Bosnian": "Bosnian",
   "Boston": "Boston",
   "Bottom Center Sixth": "Bottom Center Sixth",
   "Bottom Center Two Thirds": "Bottom Center Two Thirds",
@@ -179,6 +190,7 @@
   "Browser": "Browser",
   "Brussels": "Brussels",
   "Buenos Aires": "Buenos Aires",
+  "Bulgarian": "Bulgarian",
   "Bytes": {
     "one": "Byte",
     "other": "Bytes"
@@ -200,6 +212,7 @@
     "one": "Carat",
     "other": "Carats"
   },
+  "Catalan": "Catalan",
   "Category": "Category",
   "Celsius": {
     "one": "Celsius",
@@ -228,6 +241,7 @@
   "Characters": "Characters",
   "Chicago": "Chicago",
   "China": "China",
+  "Chinese": "Chinese",
   "Class": "Class",
   "Clear": "Clear",
   "Clear Recently Used": "Clear Recently Used",
@@ -266,6 +280,7 @@
   "Copy Question and Answer": "Copy Question and Answer",
   "Copy Text from Image": "Copy Text from Image",
   "Copy Text from QR Code": "Copy Text from QR Code",
+  "Copy Translation": "Copy Translation",
   "Copy something and it shows up here.": "Copy something and it shows up here.",
   "Copy the answer": "Copy the answer",
   "Copy the desktop ID or command": "Copy the desktop ID or command",
@@ -279,6 +294,7 @@
   "Count Words": "Count Words",
   "Create Quicklink": "Create Quicklink",
   "Create Snippet": "Create Snippet",
+  "Croatian": "Croatian",
   "Cubic Centimeters": {
     "one": "Cubic Centimeter",
     "other": "Cubic Centimeters"
@@ -302,8 +318,10 @@
   "Current": "Current",
   "Current Time": "Current Time",
   "Current theme": "Current theme",
+  "Czech": "Czech",
   "Czech Koruna": "Czech Koruna",
   "Dallas": "Dallas",
+  "Danish": "Danish",
   "Danish Krone": "Danish Krone",
   "Dark": "Dark",
   "Date": "Date",
@@ -354,6 +372,7 @@
   "Documents": "Documents",
   "Dubai": "Dubai",
   "Dublin": "Dublin",
+  "Dutch": "Dutch",
   "Earlier": "Earlier",
   "Earlier searches, in an empty search": "Earlier searches, in an empty search",
   "Eastern Time": "Eastern Time",
@@ -374,7 +393,10 @@
   },
   "Encode as Base64": "Encode as Base64",
   "Encode for a URL": "Encode for a URL",
+  "English": "English",
   "Entry deleted": "Entry deleted",
+  "Esperanto": "Esperanto",
+  "Estonian": "Estonian",
   "Euro": "Euro",
   "Expression": "Expression",
   "Fahrenheit": {
@@ -398,11 +420,13 @@
   "File search is off: index = false under [files] in config.toml.": "File search is off: index = false under [files] in config.toml.",
   "Files": "Files",
   "Files you open show up here. Type to search your home folder, or a path such as ~/Downloads/ to list a folder.": "Files you open show up here. Type to search your home folder, or a path such as ~/Downloads/ to list a folder.",
+  "Filipino": "Filipino",
   "Fill in the command's arguments": "Fill in the command's arguments",
   "Fill in “%1” first": "Fill in “%1” first",
   "Filled in when pasted: %1": "Filled in when pasted: %1",
   "Filter": "Filter",
   "Finished": "Finished",
+  "Finnish": "Finnish",
   "First Fourth": "First Fourth",
   "First Third": "First Third",
   "First Three Fourths": "First Three Fourths",
@@ -419,12 +443,17 @@
   "Forint": "Forint",
   "Format JSON": "Format JSON",
   "Frecency": "Frecency",
+  "French": "French",
+  "From": "From",
   "Full Output": "Full Output",
   "GMT": "GMT",
+  "Galician": "Galician",
   "Gallons": {
     "one": "Gallon",
     "other": "Gallons"
   },
+  "Georgian": "Georgian",
+  "German": "German",
   "Gibibytes": {
     "one": "Gibibyte",
     "other": "Gibibytes"
@@ -453,6 +482,11 @@
     "one": "Gigawatt",
     "other": "Gigawatts"
   },
+  "Google Translate can't be reached": "Google Translate can't be reached",
+  "Google Translate doesn't know the language “%1”": "Google Translate doesn't know the language “%1”",
+  "Google Translate takes up to %L1 characters": "Google Translate takes up to %L1 characters",
+  "Google Translate turned the request down": "Google Translate turned the request down",
+  "Google Translate's answer could not be read": "Google Translate's answer could not be read",
   "Gradians": {
     "one": "Gradian",
     "other": "Gradians"
@@ -461,8 +495,12 @@
     "one": "Gram",
     "other": "Grams"
   },
+  "Greek": "Greek",
+  "Gujarati": "Gujarati",
+  "Haitian Creole": "Haitian Creole",
   "Hanoi": "Hanoi",
   "Hawaii": "Hawaii",
+  "Hebrew": "Hebrew",
   "Hectares": {
     "one": "Hectare",
     "other": "Hectares"
@@ -478,6 +516,7 @@
   },
   "Hexadecimal": "Hexadecimal",
   "Hide Project": "Hide Project",
+  "Hindi": "Hindi",
   "History cleared": "History cleared",
   "Hong Kong": "Hong Kong",
   "Hong Kong Dollar": "Hong Kong Dollar",
@@ -491,9 +530,11 @@
     "other": "Hours"
   },
   "Houston": "Houston",
+  "Hungarian": "Hungarian",
   "Hyprland can't be reached": "Hyprland can't be reached",
   "Hyprland refused %1": "Hyprland refused %1",
   "ID": "ID",
+  "Icelandic": "Icelandic",
   "Icelandic Krona": "Icelandic Krona",
   "Image": "Image",
   "Image size": "Image size",
@@ -513,13 +554,17 @@
   "Indexing your home folder…": "Indexing your home folder…",
   "India": "India",
   "Indian Rupee": "Indian Rupee",
+  "Indonesian": "Indonesian",
   "Indonesian Rupiah": "Indonesian Rupiah",
   "Information": "Information",
   "Inline": "Inline",
+  "Irish": "Irish",
   "Istanbul": "Istanbul",
+  "Italian": "Italian",
   "Items": "Items",
   "Jakarta": "Jakarta",
   "Japan": "Japan",
+  "Japanese": "Japanese",
   "Japanese Yen": "Japanese Yen",
   "Jerusalem": "Jerusalem",
   "Johannesburg": "Johannesburg",
@@ -530,8 +575,10 @@
   },
   "Jump between sections": "Jump between sections",
   "Just now": "Just now",
+  "Kannada": "Kannada",
   "Karachi": "Karachi",
   "Kathmandu": "Kathmandu",
+  "Kazakh": "Kazakh",
   "Keep Calculating": "Keep Calculating",
   "Keep Transforming": "Keep Transforming",
   "Keep calculating with the answer": "Keep calculating with the answer",
@@ -543,6 +590,7 @@
   "Keyboard Shortcuts": "Keyboard Shortcuts",
   "Keyword": "Keyword",
   "Keywords": "Keywords",
+  "Khmer": "Khmer",
   "Kibibytes": {
     "one": "Kibibyte",
     "other": "Kibibytes"
@@ -608,16 +656,22 @@
     "one": "Knot",
     "other": "Knots"
   },
+  "Korean": "Korean",
   "Korean Won": "Korean Won",
   "Kuala Lumpur": "Kuala Lumpur",
+  "Kurdish": "Kurdish",
   "Kyiv": "Kyiv",
+  "Kyrgyz": "Kyrgyz",
   "Lagos": "Lagos",
+  "Lao": "Lao",
   "Last Fourth": "Last Fourth",
   "Last Opened": "Last Opened",
   "Last Third": "Last Third",
   "Last Three Fourths": "Last Three Fourths",
   "Last Two Thirds": "Last Two Thirds",
   "Last copied": "Last copied",
+  "Latin": "Latin",
+  "Latvian": "Latvian",
   "Left Half": "Left Half",
   "Light": "Light",
   "Light Years": {
@@ -634,15 +688,22 @@
     "one": "Liter",
     "other": "Liters"
   },
+  "Lithuanian": "Lithuanian",
   "Loading themes…": "Loading themes…",
   "Local Time": "Local Time",
   "Location": "Location",
   "Log Out": "Log Out",
   "London": "London",
   "Los Angeles": "Los Angeles",
+  "Luxembourgish": "Luxembourgish",
+  "Macedonian": "Macedonian",
   "Madrid": "Madrid",
   "Make a Slug": "Make a Slug",
+  "Malay": "Malay",
+  "Malayalam": "Malayalam",
+  "Maltese": "Maltese",
   "Manila": "Manila",
+  "Marathi": "Marathi",
   "Mark": "Mark",
   "Mark the line and go to the next": "Mark the line and go to the next",
   "Mark the line and go to the one before": "Mark the line and go to the one before",
@@ -769,6 +830,7 @@
   },
   "Mode": "Mode",
   "Modified": "Modified",
+  "Mongolian": "Mongolian",
   "Months": {
     "one": "Month",
     "other": "Months"
@@ -811,6 +873,7 @@
     "one": "Nautical Mile",
     "other": "Nautical Miles"
   },
+  "Nepali": "Nepali",
   "New Delhi": "New Delhi",
   "New York": "New York",
   "New Zealand": "New Zealand",
@@ -832,7 +895,9 @@
   "No results": "No results",
   "No room on the monitor": "No room on the monitor",
   "No text found in the image": "No text found in the image",
+  "Norwegian": "Norwegian",
   "Norwegian Krone": "Norwegian Krone",
+  "Not translated": "Not translated",
   "Nothing is selected": "Nothing is selected",
   "Nothing to paste next": "Nothing to paste next",
   "Nothing to restore": "Nothing to restore",
@@ -907,6 +972,7 @@
   "People & Body": "People & Body",
   "Percent": "Percent",
   "Percentage": "Percentage",
+  "Persian": "Persian",
   "Personalizing": "Personalizing",
   "Perth": "Perth",
   "Petabits": {
@@ -948,8 +1014,10 @@
     "one": "Point",
     "other": "Points"
   },
+  "Polish": "Polish",
   "Polish Zloty": "Polish Zloty",
   "Portland": "Portland",
+  "Portuguese": "Portuguese",
   "Pounds": {
     "one": "Pound",
     "other": "Pounds"
@@ -968,6 +1036,7 @@
     "one": "Psi",
     "other": "Psi"
   },
+  "Punjabi": "Punjabi",
   "Put Back": "Put Back",
   "Quarts": {
     "one": "Quart",
@@ -1016,6 +1085,7 @@
   "Ringgit": "Ringgit",
   "Rio de Janeiro": "Rio de Janeiro",
   "Riyadh": "Riyadh",
+  "Romanian": "Romanian",
   "Romanian Leu": "Romanian Leu",
   "Rome": "Rome",
   "Run": "Run",
@@ -1034,6 +1104,7 @@
   "Run the third action": "Run the third action",
   "Running %1…": "Running %1…",
   "Running…": "Running…",
+  "Russian": "Russian",
   "SHA-256 Hash": "SHA-256 Hash",
   "San Francisco": "San Francisco",
   "Santiago": "Santiago",
@@ -1075,6 +1146,8 @@
   "Selection": "Selection",
   "Sentence case": "Sentence case",
   "Seoul": "Seoul",
+  "Serbian": "Serbian",
+  "Service": "Service",
   "Set Alias": "Set Alias",
   "Shanghai": "Shanghai",
   "Share with LocalSend": "Share with LocalSend",
@@ -1094,6 +1167,8 @@
   "Size": "Size",
   "Skin Tone: %1": "Skin Tone: %1",
   "Skin tone set": "Skin tone set",
+  "Slovak": "Slovak",
+  "Slovenian": "Slovenian",
   "Smileys & Emotion": "Smileys & Emotion",
   "Snippet": "Snippet",
   "Snippet deleted": "Snippet deleted",
@@ -1101,9 +1176,11 @@
   "Snippet saved": "Snippet saved",
   "Snippets": "Snippets",
   "Snippets can't be saved": "Snippets can't be saved",
+  "Somali": "Somali",
   "Sort Lines": "Sort Lines",
   "Source": "Source",
   "South African Rand": "South African Rand",
+  "Spanish": "Spanish",
   "Square Centimeters": {
     "one": "Square Centimeter",
     "other": "Square Centimeters"
@@ -1146,6 +1223,8 @@
   "Stop Script": "Stop Script",
   "Stop the script": "Stop the script",
   "Suggestions": "Suggestions",
+  "Swahili": "Swahili",
+  "Swedish": "Swedish",
   "Swedish Krona": "Swedish Krona",
   "Swiss Franc": "Swiss Franc",
   "Switch Theme": "Switch Theme",
@@ -1159,6 +1238,7 @@
     "other": "Tablespoons"
   },
   "Taipei": "Taipei",
+  "Tamil": "Tamil",
   "Teaspoons": {
     "one": "Teaspoon",
     "other": "Teaspoons"
@@ -1169,6 +1249,7 @@
   },
   "Tehran": "Tehran",
   "Tel Aviv": "Tel Aviv",
+  "Telugu": "Telugu",
   "Terabits": {
     "one": "Terabit",
     "other": "Terabits"
@@ -1186,6 +1267,7 @@
   "Text Actions on Clipboard": "Text Actions on Clipboard",
   "Text Actions on Selection": "Text Actions on Selection",
   "Text actions on the entry": "Text actions on the entry",
+  "Thai": "Thai",
   "Thai Baht": "Thai Baht",
   "The alias can't be saved": "The alias can't be saved",
   "The answer held no rates": "The answer held no rates",
@@ -1214,6 +1296,7 @@
   "The text to paste": "The text to paste",
   "The themes could not be listed: %1": "The themes could not be listed: %1",
   "The toast's actions": "The toast's actions",
+  "The translation isn't there yet": "The translation isn't there yet",
   "The window has closed": "The window has closed",
   "Theme": "Theme",
   "There is no command %1": "There is no command %1",
@@ -1233,6 +1316,8 @@
   "Times copied": "Times copied",
   "Title": "Title",
   "Title Case": "Title Case",
+  "To": "To",
+  "To %1": "To %1",
   "Today": "Today",
   "Toggle Fullscreen": "Toggle Fullscreen",
   "Tokyo": "Tokyo",
@@ -1264,9 +1349,18 @@
     "one": "Torr",
     "other": "Torr"
   },
+  "Traditional Chinese": "Traditional Chinese",
   "Transform": "Transform",
+  "Translate": "Translate",
+  "Translate To": "Translate To",
+  "Translate to %1": "Translate to %1",
+  "Translate to another language…": "Translate to another language…",
+  "Translating…": "Translating…",
+  "Translation": "Translation",
+  "Translation is turned off": "Translation is turned off",
   "Travel & Places": "Travel & Places",
   "Trim Spaces": "Trim Spaces",
+  "Turkish": "Turkish",
   "Turkish Lira": "Turkish Lira",
   "Turns": {
     "one": "Turn",
@@ -1282,6 +1376,7 @@
   "URL": "URL",
   "US Dollar": "US Dollar",
   "UTC": "UTC",
+  "Ukrainian": "Ukrainian",
   "Undo": "Undo",
   "United Kingdom": "United Kingdom",
   "Unix Timestamp": "Unix Timestamp",
@@ -1293,11 +1388,14 @@
   "Unpin Emoji": "Unpin Emoji",
   "Unpin Entry": "Unpin Entry",
   "Unpinned": "Unpinned",
+  "Urdu": "Urdu",
   "Use as Fallback": "Use as Fallback",
   "Use “%1” with…": "Use “%1” with…",
   "Used as Fallback": "Used as Fallback",
+  "Uzbek": "Uzbek",
   "Vancouver": "Vancouver",
   "Vienna": "Vienna",
+  "Vietnamese": "Vietnamese",
   "Volts": {
     "one": "Volt",
     "other": "Volts"
@@ -1319,6 +1417,7 @@
     "one": "Week",
     "other": "Weeks"
   },
+  "Welsh": "Welsh",
   "What you wrote here isn't saved yet.": "What you wrote here isn't saved yet.",
   "Where": "Where",
   "Window": "Window",
@@ -1344,9 +1443,12 @@
     "other": "Years"
   },
   "Yesterday": "Yesterday",
+  "Yiddish": "Yiddish",
   "Yuan": "Yuan",
   "Zoom": "Zoom",
+  "Zulu": "Zulu",
   "Zurich": "Zurich",
+  "[translate] enabled is false in config.toml": "[translate] enabled is false in config.toml",
   "aLtErNaTiNg cAsE": "aLtErNaTiNg cAsE",
   "argument%1 dropdown has no data": "argument%1 dropdown has no data",
   "argument%1 has unknown type %2": "argument%1 has unknown type %2",

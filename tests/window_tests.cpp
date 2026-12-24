@@ -979,7 +979,11 @@ private slots:
         QTRY_COMPARE(f.launcher.viewKind(), QString("text"));
         QVERIFY(QTest::qWaitForWindowActive(f.window));
         QCOMPARE(f.row(0, RowsModel::KindRole), QString("section"));
-        QCOMPARE(f.row(1), QString("text:upper"));
+        // A sentence is offered for translation first, then its transforms.
+        QCOMPARE(f.row(1), QString("text:translate"));
+        QCOMPARE(f.row(3), QString("text:upper"));
+        QTest::keyClick(f.window, Qt::Key_Down);
+        QTRY_COMPARE(f.launcher.selectedId(), QString("text:upper"));
         QTRY_VERIFY(f.find("detail")->isVisible());
         QCOMPARE(f.launcher.detail().value("text").toString(), QString("SHIP THE NEW RELEASE ON FRIDAY"));
         QCOMPARE(f.launcher.primaryAction(), QString("Replace Selection"));
@@ -1001,6 +1005,76 @@ private slots:
                 copied = call;
         QCOMPARE(copied.input, QByteArray("SHIP_THE_NEW_RELEASE_ON_FRIDAY"));
         QTRY_COMPARE(f.platform.lastStarted().program, QString("wtype"));
+        QVERIFY(f.warnings.isEmpty());
+    }
+
+    void theSelectionIsTranslatedAndReplaced() {
+        Fixture f;
+        QVERIFY(f.window);
+        // The made-up desktop's selection, and Google's made-up answers.
+        const auto previous = f.platform.respond;
+        f.platform.respond = [previous](const Support::FakePlatform::Call &call) -> std::optional<Support::FakePlatform::Answer> {
+            if (call.program == "wl-paste" || call.program == "curl")
+                return Support::FakePlatform::Answer{0, Demo::output(call.program, call.arguments, call.input), {}};
+            return previous(call);
+        };
+        f.surface->prepare();
+        f.launcher.openSelection(0, false);
+        QTRY_COMPARE(f.launcher.viewKind(), QString("text"));
+        QVERIFY(QTest::qWaitForWindowActive(f.window));
+        QCOMPARE(f.row(1), QString("text:translate"));
+        QTest::keyClick(f.window, Qt::Key_Return);
+        QTRY_COMPARE(f.launcher.viewKind(), QString("translate"));
+        QTRY_COMPARE(f.row(1), QString("translate:result"));
+        // The text went on curl's input, never in its arguments.
+        Support::FakePlatform::Call asked;
+        for (const auto &call : f.platform.ran)
+            if (call.program == "curl")
+                asked = call;
+        QCOMPARE(asked.input, QByteArray("q=Ship%20the%20new%20release%20on%20Friday"));
+        QVERIFY(!asked.arguments.join(' ').contains("Ship"));
+
+        // Another language is picked by its name, in this view's place.
+        type(f.window, "german");
+        QTRY_COMPARE(f.row(1), QString("translate:to:de"));
+        QTest::keyClick(f.window, Qt::Key_Return);
+        QTRY_COMPARE(f.launcher.depth(), 2);
+        QTRY_COMPARE(f.row(1), QString("translate:result"));
+        QCOMPARE(f.search(), QString());
+        QTRY_VERIFY(f.find("detail")->isVisible());
+        QTRY_COMPARE(f.launcher.detail().value("text").toString(), QString("Das neue Release am Freitag ausliefern"));
+        QCOMPARE(f.launcher.primaryAction(), QString("Replace Selection"));
+        QTest::keyClick(f.window, Qt::Key_Return);
+        QTRY_VERIFY(!f.launcher.shown());
+        Support::FakePlatform::Call copied;
+        for (const auto &call : f.platform.ran)
+            if (call.program == "wl-copy")
+                copied = call;
+        QCOMPARE(copied.input, QByteArray("Das neue Release am Freitag ausliefern"));
+        QVERIFY(f.warnings.isEmpty());
+    }
+
+    void aQueryNamingALanguageShowsItsTranslation() {
+        Fixture f;
+        const auto previous = f.platform.respond;
+        f.platform.respond = [previous](const Support::FakePlatform::Call &call) -> std::optional<Support::FakePlatform::Answer> {
+            if (call.program == "curl")
+                return Support::FakePlatform::Answer{0, Demo::output(call.program, call.arguments, call.input), {}};
+            return previous(call);
+        };
+        QVERIFY(f.open());
+        type(f.window, "hello in german");
+        QTRY_COMPARE(f.row(1), Backend::TranslationId);
+        QTRY_COMPARE(f.row(1, RowsModel::TitleRole), QString("Hallo"));
+        QTRY_VERIFY(f.find("calculatorCard") && f.find("calculatorCard")->isVisible());
+        QCOMPARE(f.find("answer")->property("text").toString(), QString("Hallo"));
+        QCOMPARE(f.find("question")->property("text").toString(), QString("hello"));
+        // Asked for once, after the last key.
+        int asked = 0;
+        for (const auto &call : f.platform.ran)
+            asked += call.program == "curl";
+        QCOMPARE(asked, 1);
+        QCOMPARE(f.launcher.primaryAction(), QString("Copy Translation"));
         QVERIFY(f.warnings.isEmpty());
     }
 

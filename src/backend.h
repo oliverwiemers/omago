@@ -19,6 +19,7 @@
 #include "scripts.h"
 #include "shell.h"
 #include "terminal.h"
+#include "translation.h"
 
 class AppSource;
 class BookmarkSource;
@@ -47,8 +48,9 @@ struct View {
     // pick (`omago pick`'s lines), snippets, bookmarks, snippet-form (a
     // snippet written in the window: its name in the search field, its
     // keyword and text in `fields`), files (Search Files), open-with
-    // (the apps for the file `commandId`) or text (what can be done with
-    // the text `subject`: the selection, a copy, what was typed)
+    // (the apps for the file `commandId`), text (what can be done with
+    // the text `subject`: the selection, a copy, what was typed) or
+    // translate (`subject` translated into `language`)
     QString kind = QStringLiteral("root");
     QString title;
     QString menuId;
@@ -73,6 +75,8 @@ struct View {
     QString subject = {};
     QString subjectKind = {};
     bool fromSelection = false;
+    // A translate view's language, Google's code; empty: the user's.
+    QString language = {};
 };
 Q_DECLARE_METATYPE(View)
 
@@ -276,6 +280,23 @@ public:
     // Ctrl+C would stop a program: a wider net than the paste's.
     static bool isTerminalClass(const QString &windowClass);
 
+    // Translations by Google Translate: the root's card for a query that
+    // names a language ("hello in german"), and the translate view for a
+    // text. Asked for here before `sections`, a pause after the last key in
+    // the root; the answer comes in the background, and `changed` follows.
+    // What was translated is kept in memory only.
+    void prepareTranslation(const View &view, const QString &query);
+    static constexpr int TranslateDebounceMs = 350;
+    static constexpr int KeptTranslations = 32;
+    // The root's card, and the translate view's rows: translate:result
+    // and translate:to:<code>.
+    static const QString TranslationId;
+    static const QString TranslatePrefix;
+    static View translateView(const QString &text, const QString &language, bool fromSelection);
+    // Where a translation goes when no language is named: [translate]
+    // language, else the language Omago is shown in.
+    QString translationTarget() const;
+
     // Where the redirect pages for web searches are written.
     QString runtimeDirectory() const { return m_runtime; }
     static constexpr int redirectLifetimeMs = 60000;
@@ -469,6 +490,8 @@ private:
         QString text;
         QString kind;
         bool fromSelection = false;
+        QString language = {}; // a translate view's
+        bool translating = false; // the translate view's, not the text view's
     };
     std::optional<TextSubject> m_subject;
     QList<RootSearch::Candidate> textRows() const;
@@ -494,4 +517,36 @@ private:
     void copyFallback(std::function<void(const Subject &subject)> done);
     // A copy that came for the copy shortcut: delivered, never recorded.
     bool takeAwaitedCopy(const ClipboardHistory::Observation &observation);
+
+    // Translations asked for, newest last (backend_translate.cpp). A
+    // request without a language goes to translationTarget(), or to
+    // [translate] second_language when the text is in that already.
+    struct TranslationEntry {
+        QString key;
+        QString text;
+        QString target;
+        bool automatic = false;
+        bool done = false;
+        bool failed = false;
+        QString result = {};
+        QString source = {};
+        QString error = {};
+    };
+    QList<TranslationEntry> m_translations;
+    std::optional<Translation::Request> m_translationAsk;
+    QTimer m_translationTimer;
+    QString translationKey(const Translation::Request &request) const;
+    const TranslationEntry *translation(const Translation::Request &request) const;
+    TranslationEntry *translationByKey(const QString &key);
+    void fetchTranslation(const Translation::Request &request);
+    void runTranslation(const QString &key, const QString &target);
+    // What the root's query asks to translate, when it does and may.
+    std::optional<Translation::Request> rootTranslation(const QString &query) const;
+    std::optional<Translation::Request> viewTranslation() const;
+    RootSearch::Candidate translationCard(const Translation::Request &request) const;
+    QList<RootSearch::Section> translateSections(const QString &query) const;
+    std::optional<RootSearch::Candidate> translateCandidate(const QString &id) const;
+    QList<RootSearch::Action> translationActions(const RootSearch::Candidate &c) const;
+    Outcome translationAction(const RootSearch::Candidate &c, const QString &action, const QString &query);
+    std::optional<ClipboardHistory::Detail> translateDetail(const QString &id) const;
 };

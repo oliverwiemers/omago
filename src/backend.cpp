@@ -135,6 +135,13 @@ Backend::Backend(const Sources &sources, Platform *platform, Hyprland *hyprland,
     // Inline scripts are asked again while the window is up, never behind it.
     m_inlineTimer.setInterval(inlineCheckMs);
     connect(&m_inlineTimer, &QTimer::timeout, this, &Backend::refreshInline);
+    m_translationTimer.setSingleShot(true);
+    connect(&m_translationTimer, &QTimer::timeout, this, [this] {
+        if (const auto ask = m_translationAsk) {
+            m_translationAsk.reset();
+            fetchTranslation(*ask);
+        }
+    });
     m_sequenceTimer.setSingleShot(true);
     m_sequenceTimer.setInterval(PasteSequenceMs);
     connect(&m_sequenceTimer, &QTimer::timeout, this, [this] {
@@ -355,6 +362,8 @@ QList<RootSearch::Section> Backend::sections(const View &view, const QString &qu
         return view.commandId == m_openWith ? openWithSections(query) : QList<RootSearch::Section>();
     if (view.kind == "text")
         return textSections(query, ctx);
+    if (view.kind == "translate")
+        return translateSections(query);
     if (view.kind == "script-filter") {
         const Scripts::Command *command = m_sources.scripts ? m_sources.scripts->command(m_filter.path) : nullptr;
         if (!command || view.commandId != m_filter.path)
@@ -419,6 +428,10 @@ QList<RootSearch::Section> Backend::sections(const View &view, const QString &qu
     if (link)
         ctx.link = &*link;
     QList<RootSearch::Section> sections = RootSearch::rootSections(m_candidates, query, ctx);
+    // A query that names a language: its translation first, as the
+    // calculator's answer would be.
+    if (const auto request = rootTranslation(query))
+        sections.prepend(RootSearch::Section{QStringLiteral("translation"), tr("Translation"), {translationCard(*request)}});
     // Up to five files below the results, from the index; a project is
     // listed among the results already.
     if (m_fileAsk && m_fileAsk->limit > RootFiles && !query.trimmed().isEmpty()) {
@@ -482,6 +495,12 @@ std::optional<RootSearch::Candidate> Backend::candidate(const QString &id, const
         return id == outputId() ? outputCandidate() : std::nullopt;
     if (id.startsWith(TextPrefix))
         return textCandidate(id);
+    if (id == TranslationId) {
+        const auto request = rootTranslation(query);
+        return request ? std::optional(translationCard(*request)) : std::nullopt;
+    }
+    if (id.startsWith(TranslatePrefix))
+        return translateCandidate(id);
     if (id == TypedTextId) {
         if (query.trimmed().isEmpty())
             return std::nullopt;
@@ -590,6 +609,10 @@ QList<RootSearch::Action> Backend::actions(const QString &id, const QString &que
     }
     if (id == TypedTextId)
         return {RootSearch::Action{"open", tr("Text Actions"), "↵", "primary", QStringLiteral(u"\uf246")}};
+    if (id == TranslationId || id.startsWith(TranslatePrefix)) {
+        const auto c = candidate(id, query);
+        return c ? translationActions(*c) : QList<RootSearch::Action>();
+    }
     const auto c = candidate(id, query);
     if (!c)
         return {};
@@ -631,6 +654,8 @@ std::optional<ClipboardHistory::Detail> Backend::clipboardDetail(const QString &
     }
     if (id.startsWith(TextPrefix))
         return textDetail(id);
+    if (id.startsWith(TranslatePrefix))
+        return translateDetail(id);
     if (id.startsWith(Snippets::Prefix)) {
         const Snippets::Snippet *snippet = m_sources.snippets ? m_sources.snippets->snippet(id.mid(Snippets::Prefix.size())) : nullptr;
         return snippet ? std::optional(Snippets::detail(*snippet)) : std::nullopt;
@@ -691,6 +716,16 @@ Outcome Backend::perform(const QString &id, const QString &action, const QString
         return snippetAction(c, action, q, arguments);
     if (c.kind == "text")
         return textAction(c, action);
+    if (c.kind == "translation" || c.kind == "translation-result" || c.kind == "translate-language")
+        return translationAction(c, action, query);
+    if (id == "builtin:translate" && action == "open") {
+        if (!m_config.translate)
+            return failure(tr("Translation is turned off"), tr("[translate] enabled is false in config.toml"));
+        visit();
+        Outcome next;
+        next.query = QStringLiteral("translate ");
+        return next;
+    }
     if (c.kind == "typed-text") {
         Outcome next;
         next.push = textView(query, false);

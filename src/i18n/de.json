@@ -32,6 +32,7 @@
     "one": "%1 braucht %n Argument",
     "other": "%1 braucht %n Argumente"
   },
+  "%1 → %2": "%1 → %2",
   "%Ln characters": {
     "one": "%Ln Zeichen",
     "other": "%Ln Zeichen"
@@ -83,6 +84,8 @@
   "Add to or remove from Favorites": "Favorit hinzufügen oder entfernen",
   "Added to Favorites": "Zu Favoriten hinzugefügt",
   "Address": "Adresse",
+  "Afrikaans": "Afrikaans",
+  "Albanian": "Albanisch",
   "Alias": "Alias",
   "Alias for %1": "Alias für %1",
   "Alias removed": "Alias entfernt",
@@ -94,6 +97,7 @@
   "All actions": "Alle Aktionen",
   "Almost Maximize": "Fast maximieren",
   "Always on Top": "Immer im Vordergrund",
+  "Amharic": "Amharisch",
   "Amperes": {
     "one": "Ampere",
     "other": "Ampere"
@@ -103,6 +107,7 @@
   "Application": "Anwendung",
   "Applications": "Anwendungen",
   "Apply Theme": "Design anwenden",
+  "Arabic": "Arabisch",
   "Arcminutes": {
     "one": "Bogenminute",
     "other": "Bogenminuten"
@@ -117,6 +122,7 @@
   "Are you sure you want to shut down?": "Möchtest du wirklich herunterfahren?",
   "Argument %1": "Argument %1",
   "Arguments": "Argumente",
+  "Armenian": "Armenisch",
   "Astronomical Units": {
     "one": "Astronomische Einheit",
     "other": "Astronomische Einheiten"
@@ -128,6 +134,7 @@
   },
   "Audio & Video": "Audio & Video",
   "Australian Dollar": "Australischer Dollar",
+  "Azerbaijani": "Aserbaidschanisch",
   "Back one step": "Einen Schritt zurück",
   "Back one view": "Eine Ansicht zurück",
   "Back to the previous argument": "Zurück zum vorigen Argument",
@@ -136,13 +143,17 @@
     "one": "Bar",
     "other": "Bar"
   },
+  "Basque": "Baskisch",
   "Beijing": "Peking",
+  "Belarusian": "Belarussisch",
+  "Bengali": "Bengalisch",
   "Binary": "Binär",
   "Bits": {
     "one": "Bit",
     "other": "Bit"
   },
   "Bookmarks": "Lesezeichen",
+  "Bosnian": "Bosnisch",
   "Bottom Center Sixth": "Unteres mittleres Sechstel",
   "Bottom Center Two Thirds": "Untere mittlere zwei Drittel",
   "Bottom Half": "Untere Hälfte",
@@ -163,6 +174,7 @@
   "Browse Folder": "Ordner durchsuchen",
   "Browser": "Browser",
   "Brussels": "Brüssel",
+  "Bulgarian": "Bulgarisch",
   "Bytes": {
     "one": "Byte",
     "other": "Byte"
@@ -183,6 +195,7 @@
     "one": "Karat",
     "other": "Karat"
   },
+  "Catalan": "Katalanisch",
   "Category": "Kategorie",
   "Celsius": {
     "one": "Grad Celsius",
@@ -209,6 +222,7 @@
   },
   "Change Alias": "Alias ändern",
   "Characters": "Zeichen",
+  "Chinese": "Chinesisch",
   "Class": "Klasse",
   "Clear": "Leeren",
   "Clear Recently Used": "Zuletzt verwendet leeren",
@@ -247,6 +261,7 @@
   "Copy Question and Answer": "Frage und Antwort kopieren",
   "Copy Text from Image": "Text aus Bild kopieren",
   "Copy Text from QR Code": "Text aus QR-Code kopieren",
+  "Copy Translation": "Übersetzung kopieren",
   "Copy something and it shows up here.": "Kopiere etwas, und es erscheint hier.",
   "Copy the answer": "Die Antwort kopieren",
   "Copy the desktop ID or command": "Desktop-ID oder Befehl kopieren",
@@ -260,6 +275,7 @@
   "Count Words": "Wörter zählen",
   "Create Quicklink": "Quicklink erstellen",
   "Create Snippet": "Snippet erstellen",
+  "Croatian": "Kroatisch",
   "Cubic Centimeters": {
     "one": "Kubikzentimeter",
     "other": "Kubikzentimeter"
@@ -283,7 +299,9 @@
   "Current": "Aktuell",
   "Current Time": "Aktuelle Uhrzeit",
   "Current theme": "Aktuelles Design",
+  "Czech": "Tschechisch",
   "Czech Koruna": "Tschechische Krone",
+  "Danish": "Dänisch",
   "Danish Krone": "Dänische Krone",
   "Dark": "Dunkel",
   "Date": "Datum",
@@ -329,6 +347,7 @@
   "Discard": "Verwerfen",
   "Discard Changes?": "Änderungen verwerfen?",
   "Documents": "Dokumente",
+  "Dutch": "Niederländisch",
   "Earlier": "Früher",
   "Earlier searches, in an empty search": "Frühere Suchen, bei leerer Suche",
   "Eastern Time": "US-Ostküstenzeit",
@@ -349,7 +368,10 @@
   },
   "Encode as Base64": "Als Base64 kodieren",
   "Encode for a URL": "Für eine URL kodieren",
+  "English": "Englisch",
   "Entry deleted": "Eintrag gelöscht",
+  "Esperanto": "Esperanto",
+  "Estonian": "Estnisch",
   "Euro": "Euro",
   "Expression": "Ausdruck",
   "Fahrenheit": {
@@ -373,11 +395,13 @@
   "File search is off: index = false under [files] in config.toml.": "Die Dateisuche ist aus: index = false unter [files] in config.toml.",
   "Files": "Dateien",
   "Files you open show up here. Type to search your home folder, or a path such as ~/Downloads/ to list a folder.": "Dateien, die du öffnest, erscheinen hier. Tippe, um deinen Home-Ordner zu durchsuchen, oder einen Pfad wie ~/Downloads/, um einen Ordner aufzulisten.",
+  "Filipino": "Filipino",
   "Fill in the command's arguments": "Die Argumente des Befehls ausfüllen",
   "Fill in “%1” first": "Erst „%1“ ausfüllen",
   "Filled in when pasted: %1": "Beim Einfügen ausgefüllt: %1",
   "Filter": "Filter",
   "Finished": "Fertig",
+  "Finnish": "Finnisch",
   "First Fourth": "Erstes Viertel",
   "First Third": "Erstes Drittel",
   "First Three Fourths": "Erste drei Viertel",
@@ -394,11 +418,16 @@
   "Forint": "Forint",
   "Format JSON": "JSON formatieren",
   "Frecency": "Frecency",
+  "French": "Französisch",
+  "From": "Von",
   "Full Output": "Ganze Ausgabe",
+  "Galician": "Galicisch",
   "Gallons": {
     "one": "Gallone",
     "other": "Gallonen"
   },
+  "Georgian": "Georgisch",
+  "German": "Deutsch",
   "Gibibytes": {
     "one": "Gibibyte",
     "other": "Gibibyte"
@@ -427,6 +456,11 @@
     "one": "Gigawatt",
     "other": "Gigawatt"
   },
+  "Google Translate can't be reached": "Google Translate ist nicht erreichbar",
+  "Google Translate doesn't know the language “%1”": "Google Translate kennt die Sprache „%1“ nicht",
+  "Google Translate takes up to %L1 characters": "Google Translate nimmt höchstens %L1 Zeichen",
+  "Google Translate turned the request down": "Google Translate hat die Anfrage abgelehnt",
+  "Google Translate's answer could not be read": "Die Antwort von Google Translate war nicht lesbar",
   "Gradians": {
     "one": "Gon",
     "other": "Gon"
@@ -435,6 +469,10 @@
     "one": "Gramm",
     "other": "Gramm"
   },
+  "Greek": "Griechisch",
+  "Gujarati": "Gujarati",
+  "Haitian Creole": "Haitianisch",
+  "Hebrew": "Hebräisch",
   "Hectares": {
     "one": "Hektar",
     "other": "Hektar"
@@ -449,6 +487,7 @@
   },
   "Hexadecimal": "Hexadezimal",
   "Hide Project": "Projekt ausblenden",
+  "Hindi": "Hindi",
   "History cleared": "Verlauf geleert",
   "Hong Kong": "Hongkong",
   "Hong Kong Dollar": "Hongkong-Dollar",
@@ -460,9 +499,11 @@
     "one": "Stunde",
     "other": "Stunden"
   },
+  "Hungarian": "Ungarisch",
   "Hyprland can't be reached": "Hyprland ist nicht erreichbar",
   "Hyprland refused %1": "Hyprland hat %1 abgelehnt",
   "ID": "ID",
+  "Icelandic": "Isländisch",
   "Icelandic Krona": "Isländische Krone",
   "Image": "Bild",
   "Image size": "Bildgröße",
@@ -482,10 +523,14 @@
   "Indexing your home folder…": "Dein Home-Ordner wird indiziert…",
   "India": "Indien",
   "Indian Rupee": "Indische Rupie",
+  "Indonesian": "Indonesisch",
   "Indonesian Rupiah": "Indonesische Rupiah",
   "Information": "Informationen",
   "Inline": "In der Zeile",
+  "Irish": "Irisch",
+  "Italian": "Italienisch",
   "Items": "Einträge",
+  "Japanese": "Japanisch",
   "Japanese Yen": "Japanischer Yen",
   "Join Lines": "Zeilen zusammenfügen",
   "Joules": {
@@ -494,6 +539,8 @@
   },
   "Jump between sections": "Zwischen Abschnitten springen",
   "Just now": "Gerade eben",
+  "Kannada": "Kannada",
+  "Kazakh": "Kasachisch",
   "Keep Calculating": "Weiterrechnen",
   "Keep Transforming": "Weiter umwandeln",
   "Keep calculating with the answer": "Mit der Antwort weiterrechnen",
@@ -505,6 +552,7 @@
   "Keyboard Shortcuts": "Tastenkürzel",
   "Keyword": "Stichwort",
   "Keywords": "Stichwörter",
+  "Khmer": "Khmer",
   "Kibibytes": {
     "one": "Kibibyte",
     "other": "Kibibyte"
@@ -570,14 +618,20 @@
     "one": "Knoten",
     "other": "Knoten"
   },
+  "Korean": "Koreanisch",
   "Korean Won": "Südkoreanischer Won",
+  "Kurdish": "Kurdisch",
   "Kyiv": "Kiew",
+  "Kyrgyz": "Kirgisisch",
+  "Lao": "Laotisch",
   "Last Fourth": "Letztes Viertel",
   "Last Opened": "Zuletzt geöffnet",
   "Last Third": "Letztes Drittel",
   "Last Three Fourths": "Letzte drei Viertel",
   "Last Two Thirds": "Letzte zwei Drittel",
   "Last copied": "Zuletzt kopiert",
+  "Latin": "Latein",
+  "Latvian": "Lettisch",
   "Left Half": "Linke Hälfte",
   "Light": "Hell",
   "Light Years": {
@@ -593,11 +647,18 @@
     "one": "Liter",
     "other": "Liter"
   },
+  "Lithuanian": "Litauisch",
   "Loading themes…": "Designs werden geladen…",
   "Local Time": "Ortszeit",
   "Location": "Ort",
   "Log Out": "Abmelden",
+  "Luxembourgish": "Luxemburgisch",
+  "Macedonian": "Mazedonisch",
   "Make a Slug": "Slug erzeugen",
+  "Malay": "Malaiisch",
+  "Malayalam": "Malayalam",
+  "Maltese": "Maltesisch",
+  "Marathi": "Marathi",
   "Mark": "Markieren",
   "Mark the line and go to the next": "Zeile markieren und zur nächsten",
   "Mark the line and go to the one before": "Zeile markieren und zur vorigen",
@@ -722,6 +783,7 @@
   },
   "Mode": "Modus",
   "Modified": "Geändert",
+  "Mongolian": "Mongolisch",
   "Months": {
     "one": "Monat",
     "other": "Monate"
@@ -761,6 +823,7 @@
     "one": "Seemeile",
     "other": "Seemeilen"
   },
+  "Nepali": "Nepalesisch",
   "New Delhi": "Neu-Delhi",
   "New Zealand": "Neuseeland",
   "New Zealand Dollar": "Neuseeland-Dollar",
@@ -781,7 +844,9 @@
   "No results": "Keine Treffer",
   "No room on the monitor": "Kein Platz auf dem Monitor",
   "No text found in the image": "Kein Text im Bild gefunden",
+  "Norwegian": "Norwegisch",
   "Norwegian Krone": "Norwegische Krone",
+  "Not translated": "Nicht übersetzt",
   "Nothing is selected": "Nichts ist markiert",
   "Nothing to paste next": "Nichts mehr einzufügen",
   "Nothing to restore": "Nichts wiederherzustellen",
@@ -853,6 +918,7 @@
   "People & Body": "Menschen & Körper",
   "Percent": "Prozent",
   "Percentage": "Prozentsatz",
+  "Persian": "Persisch",
   "Personalizing": "Anpassen",
   "Petabits": {
     "one": "Petabit",
@@ -892,7 +958,9 @@
     "one": "Punkt",
     "other": "Punkte"
   },
+  "Polish": "Polnisch",
   "Polish Zloty": "Polnischer Złoty",
+  "Portuguese": "Portugiesisch",
   "Pounds": {
     "one": "Pfund",
     "other": "Pfund"
@@ -911,6 +979,7 @@
     "one": "Psi",
     "other": "Psi"
   },
+  "Punjabi": "Panjabi",
   "Put Back": "Zurückgelegt",
   "Quarts": {
     "one": "Quart",
@@ -957,6 +1026,7 @@
   "Right Half": "Rechte Hälfte",
   "Ringgit": "Ringgit",
   "Riyadh": "Riad",
+  "Romanian": "Rumänisch",
   "Romanian Leu": "Rumänischer Leu",
   "Rome": "Rom",
   "Run": "Ausführen",
@@ -975,6 +1045,7 @@
   "Run the third action": "Dritte Aktion ausführen",
   "Running %1…": "%1 läuft…",
   "Running…": "Läuft…",
+  "Russian": "Russisch",
   "SHA-256 Hash": "SHA-256-Hash",
   "Save Alias": "Alias speichern",
   "Save Selection as Snippet": "Markierung als Snippet speichern",
@@ -1012,6 +1083,8 @@
   },
   "Selection": "Auswahl",
   "Sentence case": "Satzanfang groß",
+  "Serbian": "Serbisch",
+  "Service": "Dienst",
   "Set Alias": "Alias festlegen",
   "Share with LocalSend": "Mit LocalSend teilen",
   "Shekel": "Schekel",
@@ -1030,6 +1103,8 @@
   "Size": "Größe",
   "Skin Tone: %1": "Hautton: %1",
   "Skin tone set": "Hautton gesetzt",
+  "Slovak": "Slowakisch",
+  "Slovenian": "Slowenisch",
   "Smileys & Emotion": "Smileys & Emotionen",
   "Snippet": "Snippet",
   "Snippet deleted": "Snippet gelöscht",
@@ -1037,9 +1112,11 @@
   "Snippet saved": "Snippet gespeichert",
   "Snippets": "Snippets",
   "Snippets can't be saved": "Snippets können nicht gespeichert werden",
+  "Somali": "Somali",
   "Sort Lines": "Zeilen sortieren",
   "Source": "Quelle",
   "South African Rand": "Südafrikanischer Rand",
+  "Spanish": "Spanisch",
   "Square Centimeters": {
     "one": "Quadratzentimeter",
     "other": "Quadratzentimeter"
@@ -1081,6 +1158,8 @@
   "Stop Script": "Skript anhalten",
   "Stop the script": "Das Skript anhalten",
   "Suggestions": "Vorschläge",
+  "Swahili": "Suaheli",
+  "Swedish": "Schwedisch",
   "Swedish Krona": "Schwedische Krone",
   "Swiss Franc": "Schweizer Franken",
   "Switch Theme": "Design wechseln",
@@ -1092,6 +1171,7 @@
     "other": "Esslöffel"
   },
   "Taipei": "Taipeh",
+  "Tamil": "Tamil",
   "Teaspoons": {
     "one": "Teelöffel",
     "other": "Teelöffel"
@@ -1101,6 +1181,7 @@
     "other": "Tebibyte"
   },
   "Tehran": "Teheran",
+  "Telugu": "Telugu",
   "Terabits": {
     "one": "Terabit",
     "other": "Terabit"
@@ -1118,6 +1199,7 @@
   "Text Actions on Clipboard": "Textaktionen für die Zwischenablage",
   "Text Actions on Selection": "Textaktionen für die Auswahl",
   "Text actions on the entry": "Textaktionen für den Eintrag",
+  "Thai": "Thailändisch",
   "Thai Baht": "Thailändischer Baht",
   "The alias can't be saved": "Der Alias kann nicht gespeichert werden",
   "The answer held no rates": "Die Antwort enthielt keine Kurse",
@@ -1146,6 +1228,7 @@
   "The text to paste": "Der Text zum Einfügen",
   "The themes could not be listed: %1": "Die Designs konnten nicht aufgelistet werden: %1",
   "The toast's actions": "Aktionen der Meldung",
+  "The translation isn't there yet": "Die Übersetzung ist noch nicht da",
   "The window has closed": "Das Fenster wurde geschlossen",
   "Theme": "Design",
   "There is no command %1": "Es gibt keinen Befehl %1",
@@ -1165,6 +1248,8 @@
   "Times copied": "Wie oft kopiert",
   "Title": "Titel",
   "Title Case": "Jedes Wort Groß",
+  "To": "Nach",
+  "To %1": "Nach %1",
   "Today": "Heute",
   "Toggle Fullscreen": "Vollbild umschalten",
   "Tokyo": "Tokio",
@@ -1195,9 +1280,18 @@
     "one": "Torr",
     "other": "Torr"
   },
+  "Traditional Chinese": "Traditionelles Chinesisch",
   "Transform": "Umwandeln",
+  "Translate": "Übersetzen",
+  "Translate To": "Übersetzen nach",
+  "Translate to %1": "Nach %1 übersetzen",
+  "Translate to another language…": "In eine andere Sprache übersetzen…",
+  "Translating…": "Wird übersetzt…",
+  "Translation": "Übersetzung",
+  "Translation is turned off": "Übersetzen ist ausgeschaltet",
   "Travel & Places": "Reisen & Orte",
   "Trim Spaces": "Leerraum am Rand entfernen",
+  "Turkish": "Türkisch",
   "Turkish Lira": "Türkische Lira",
   "Turns": {
     "one": "Umdrehung",
@@ -1212,6 +1306,7 @@
   "UPPERCASE": "GROSSBUCHSTABEN",
   "URL": "URL",
   "US Dollar": "US-Dollar",
+  "Ukrainian": "Ukrainisch",
   "Undo": "Rückgängig",
   "United Kingdom": "Vereinigtes Königreich",
   "Unix Timestamp": "Unix-Zeitstempel",
@@ -1223,10 +1318,13 @@
   "Unpin Emoji": "Emoji lösen",
   "Unpin Entry": "Eintrag lösen",
   "Unpinned": "Gelöst",
+  "Urdu": "Urdu",
   "Use as Fallback": "Als Ausweichsuche verwenden",
   "Use “%1” with…": "„%1“ verwenden mit…",
   "Used as Fallback": "Wird als Ausweichsuche verwendet",
+  "Uzbek": "Usbekisch",
   "Vienna": "Wien",
+  "Vietnamese": "Vietnamesisch",
   "Volts": {
     "one": "Volt",
     "other": "Volt"
@@ -1247,6 +1345,7 @@
     "one": "Woche",
     "other": "Wochen"
   },
+  "Welsh": "Walisisch",
   "What you wrote here isn't saved yet.": "Was du hier geschrieben hast, ist noch nicht gespeichert.",
   "Where": "Ort",
   "Window": "Fenster",
@@ -1272,9 +1371,12 @@
     "other": "Jahre"
   },
   "Yesterday": "Gestern",
+  "Yiddish": "Jiddisch",
   "Yuan": "Yuan",
   "Zoom": "Zoom",
+  "Zulu": "Zulu",
   "Zurich": "Zürich",
+  "[translate] enabled is false in config.toml": "[translate] enabled ist in config.toml auf false gesetzt",
   "aLtErNaTiNg cAsE": "aBwEcHsElNd",
   "argument%1 dropdown has no data": "argument%1: Die Auswahlliste hat kein data",
   "argument%1 has unknown type %2": "argument%1 hat den unbekannten Typ %2",

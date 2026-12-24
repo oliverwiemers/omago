@@ -786,6 +786,165 @@ private slots:
         QVERIFY(!ready[1][0].value<View>().fromSelection);
     }
 
+    void aQueryNamingALanguageIsTranslatedAfterAPause() {
+        Desk desk;
+        // Google's answer, as the demo makes it up.
+        desk.platform.respond = [](const Support::FakePlatform::Call &call) -> std::optional<Support::FakePlatform::Answer> {
+            if (call.program == "curl")
+                return Support::FakePlatform::Answer{0, Demo::output(call.program, call.arguments, call.input), {}};
+            return std::nullopt;
+        };
+        View root;
+        auto curls = [&desk] {
+            QList<Support::FakePlatform::Call> calls;
+            for (const auto &call : desk.platform.ran)
+                if (call.program == "curl")
+                    calls << call;
+            return calls;
+        };
+        // The card is there at once, the request only after a pause.
+        desk.backend->prepareTranslation(root, "hello in german");
+        auto sections = desk.backend->sections(root, "hello in german", "all");
+        QCOMPARE(sections.value(0).id, QString("translation"));
+        QCOMPARE(sections[0].rows.value(0).id, Backend::TranslationId);
+        QCOMPARE(sections[0].rows.value(0).title, QString("…"));
+        QCOMPARE(sections[0].rows.value(0).answerCaption, QString("German"));
+        QVERIFY(curls().isEmpty());
+        QSignalSpy changed(desk.backend.get(), &Backend::changed);
+        QTRY_COMPARE(curls().size(), 1);
+        QVERIFY(!changed.isEmpty());
+        // The text goes in the body, never in the address or the arguments.
+        const auto asked = curls().value(0);
+        QCOMPARE(asked.input, QByteArray("q=hello"));
+        QCOMPARE(asked.arguments.constLast(),
+                 QString("https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=de&dt=t"));
+        for (const QString &argument : asked.arguments)
+            QVERIFY2(!argument.contains("hello"), qPrintable(argument));
+        const auto card = desk.backend->candidate(Backend::TranslationId, "hello in german");
+        QVERIFY(card);
+        QCOMPARE(card->kind, QString("translation"));
+        QCOMPARE(card->title, QString("Hallo"));
+        QCOMPARE(card->subtitle, QString("hello"));
+        QCOMPARE(card->questionCaption, QString("English"));
+        QCOMPARE(desk.backend->actions(Backend::TranslationId, "hello in german").value(0).id, QString("copy"));
+
+        // Known, it isn't asked again; ↵ copies it.
+        desk.backend->prepareTranslation(root, "hello in german");
+        QTest::qWait(Backend::TranslateDebounceMs + 50);
+        QCOMPARE(curls().size(), 1);
+        const Outcome copied = desk.backend->perform(Backend::TranslationId, "copy", "hello in german");
+        QVERIFY(copied.close);
+        QCOMPARE(desk.platform.ran.constLast().program, QString("wl-copy"));
+        QCOMPARE(desk.platform.ran.constLast().input, QByteArray("Hallo"));
+
+        // Typing on, only the last query is asked for.
+        desk.backend->prepareTranslation(root, "good morning in danish");
+        desk.backend->prepareTranslation(root, "good morning in french");
+        QTRY_COMPARE(curls().size(), 2);
+        QTest::qWait(Backend::TranslateDebounceMs + 50);
+        QCOMPARE(curls().size(), 2);
+        QVERIFY(curls().constLast().arguments.constLast().contains("tl=fr"));
+
+        // A query that names none, or turned off, has no card.
+        QVERIFY(desk.backend->sections(root, "hello", "all").value(0).id != "translation");
+        Config config;
+        config.translateInline = false;
+        desk.backend->setConfig(config);
+        QVERIFY(desk.backend->sections(root, "hello in german", "all").value(0).id != "translation");
+    }
+
+    void textIsTranslatedIntoTheUsersLanguageOrTheSecond() {
+        Desk desk;
+        Config config;
+        config.translateLanguage = QStringLiteral("Danish");
+        desk.backend->setConfig(config);
+        desk.platform.respond = [](const Support::FakePlatform::Call &call) -> std::optional<Support::FakePlatform::Answer> {
+            if (call.program != "curl")
+                return std::nullopt;
+            // Danish already: the second language is asked for.
+            const bool english = call.arguments.constLast().contains("tl=en");
+            const QByteArray text = english ? "hello world" : "hej verden";
+            return Support::FakePlatform::Answer{0, "[[[\"" + text + "\",\"hej verden\"]],null,\"da\"]", {}};
+        };
+        View text = Backend::textView("hej verden", true);
+        desk.backend->setSubject(text);
+        auto sections = desk.backend->sections(text, QString(), "all");
+        QCOMPARE(sections.value(0).rows.value(0).id, QString("text:translate"));
+        QCOMPARE(sections[0].rows.value(0).subtitle, QString("To Danish"));
+        const Outcome opened = desk.backend->perform("text:translate", "open", QString());
+        QVERIFY(opened.push);
+        QCOMPARE(opened.push->kind, QString("translate"));
+        QCOMPARE(opened.push->subject, QString("hej verden"));
+        QVERIFY(opened.push->fromSelection);
+
+        // The view asks at once.
+        const View view = *opened.push;
+        desk.backend->setSubject(view);
+        desk.backend->prepareTranslation(view, QString());
+        int asked = 0;
+        for (const auto &call : desk.platform.ran)
+            asked += call.program == "curl";
+        QCOMPARE(asked, 2);
+        sections = desk.backend->sections(view, QString(), "all");
+        QCOMPARE(sectionIds(sections), (QStringList{"translation", "languages"}));
+        const RootSearch::Candidate result = sections[0].rows.value(0);
+        QCOMPARE(result.id, QString("translate:result"));
+        QCOMPARE(result.title, QString("hello world"));
+        QCOMPARE(result.subtitle, QString("Danish → English"));
+        const auto detail = desk.backend->clipboardDetail("translate:result");
+        QVERIFY(detail);
+        QCOMPARE(detail->text, QString("hello world"));
+        QCOMPARE(detail->info.value(0), qMakePair(QString("From"), QString("Danish")));
+        QCOMPARE(detail->info.value(1), qMakePair(QString("To"), QString("English")));
+        // The selection is replaced with it.
+        QCOMPARE(desk.backend->actions("translate:result").value(0).title, QString("Replace Selection"));
+
+        // Typed, the languages narrow; one of them takes this view's place.
+        sections = desk.backend->sections(view, "germ", "all");
+        QCOMPARE(sectionIds(sections), QStringList{"languages"});
+        QCOMPARE(sections[0].rows.value(0).id, QString("translate:to:de"));
+        QCOMPARE(sections[0].rows.value(0).subtitle, QString("Deutsch"));
+        const Outcome german = desk.backend->perform("translate:to:de", "open", "germ");
+        QVERIFY(german.back);
+        QVERIFY(german.push);
+        QCOMPARE(german.push->language, QString("de"));
+        QCOMPARE(german.push->subject, QString("hej verden"));
+    }
+
+    void aTranslationThatFailsSaysWhy() {
+        Desk desk;
+        desk.platform.answers["curl"] = {6, {}, "curl: (6) Could not resolve host: translate.googleapis.com"};
+        View root;
+        desk.backend->prepareTranslation(root, "translate hello to da");
+        QTRY_VERIFY(!desk.platform.ran.isEmpty());
+        QTRY_COMPARE(desk.backend->candidate(Backend::TranslationId, "translate hello to da")->title, QString("Not translated"));
+        QCOMPARE(desk.backend->candidate(Backend::TranslationId, "translate hello to da")->answerCaption,
+                 QString("Google Translate can't be reached"));
+        const Outcome copied = desk.backend->perform(Backend::TranslationId, "copy", "translate hello to da");
+        QVERIFY(copied.toast);
+        QVERIFY(copied.toast->failure);
+
+        // Too long a text is never sent.
+        desk.platform.ran.clear();
+        View view = Backend::translateView(QString(Translation::MaxLength + 1, 'a'), "de", false);
+        desk.backend->setSubject(view);
+        desk.backend->prepareTranslation(view, QString());
+        QVERIFY(desk.platform.ran.isEmpty());
+        QCOMPARE(desk.backend->candidate("translate:result")->title, QString("Not translated"));
+
+        // Turned off: no rows, and Translate says so.
+        Config config;
+        config.translate = false;
+        desk.backend->setConfig(config);
+        View text = Backend::textView("hello", false);
+        desk.backend->setSubject(text);
+        for (const RootSearch::Section &section : desk.backend->sections(text, QString(), "all"))
+            for (const RootSearch::Candidate &row : section.rows)
+                QVERIFY(row.id != "text:translate");
+        QVERIFY(desk.backend->sections(root, "translate hello", "all").value(0).id != "translation");
+        QVERIFY(desk.backend->perform("builtin:translate", "open", QString()).toast);
+    }
+
     void theSelectionIsReadFromThePrimarySelection() {
         Desk desk;
         desk.platform.respond = [](const Support::FakePlatform::Call &call) -> std::optional<Support::FakePlatform::Answer> {

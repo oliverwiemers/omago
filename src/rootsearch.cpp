@@ -317,10 +317,13 @@ QList<RootSearch::Candidate> RootSearch::builtins() {
     // What can be done with the text selected in the window behind (also
     // `omago selection`), or with the clipboard's text.
     command("selection-actions", Text::tr("Text Actions on Selection"), "Text Actions on Selection", Text::tr("Text"),
-            QStringLiteral(u""),
+            QStringLiteral(u"\uf246"),
             {"selection", "selected", "text", "transform", "case", "uppercase", "lowercase", "encode", "decode", "actions"});
     command("clipboard-text-actions", Text::tr("Text Actions on Clipboard"), "Text Actions on Clipboard", Text::tr("Text"),
-            QStringLiteral(u""), {"clipboard", "text", "transform", "case", "encode", "decode", "actions"});
+            QStringLiteral(u"\uf0ea"), {"clipboard", "text", "transform", "case", "encode", "decode", "actions"});
+    // Puts "translate " in the search field, to type the text after.
+    command("translate", Text::tr("Translate"), "Translate", Text::tr("Text"), QStringLiteral(u"\uf1ab"),
+            {"translate", "translation", "language", "google"});
     return out;
 }
 

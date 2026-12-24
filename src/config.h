@@ -59,6 +59,14 @@ struct Config {
     // shortcut (never a terminal's), and puts the clipboard back after.
     bool selectionCopyFallback = true;
 
+    // [translate]
+    // Text is translated by Google Translate, without a key: only what is
+    // asked for (a query naming a language, Translate on a text) is sent.
+    bool translate = true;
+    bool translateInline = true;     // "hello in german" in the root search
+    QString translateLanguage = {};  // where to: empty is Omago's language
+    QString translateSecond = QStringLiteral("en"); // for a text already in it
+
     // [windows]
     int screenGap = 0; // pixels between a placed window and the screen's edge
     int windowGap = 0; // pixels between two placed windows

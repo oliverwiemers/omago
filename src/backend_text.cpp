@@ -9,6 +9,7 @@
 #include <QJsonObject>
 #include <QLocale>
 #include <QPointer>
+#include <QRegularExpression>
 
 #include "clipboardstore.h"
 #include "hyprland.h"
@@ -62,12 +63,12 @@ View Backend::textView(const QString &text, bool fromSelection) {
 }
 
 void Backend::setSubject(const View &view) {
-    if (view.kind != "text") {
+    if (view.kind != "text" && view.kind != "translate") {
         m_subject.reset();
         return;
     }
     m_subject = TextSubject{view.subject, view.subjectKind.isEmpty() ? TextActions::kindOf(view.subject) : view.subjectKind,
-                            view.fromSelection};
+                            view.fromSelection, view.language, view.kind == "translate"};
 }
 
 bool Backend::isTerminalClass(const QString &windowClass) {
@@ -276,6 +277,14 @@ QList<RootSearch::Candidate> Backend::textRows() const {
         c.subtitle = TextActions::preview(TextActions::apply(t.id, text), PreviewLength);
         rows << c;
     }
+    // Into the user's language, unless it is code to decode.
+    if (m_subject->kind == "text" && m_config.translate && text.size() <= Translation::MaxLength
+        && !TextActions::applies("json", text) && !TextActions::applies("base64-decode", text)) {
+        RootSearch::Candidate translate =
+            row("translate", tr("Translate"), QStringLiteral(u"\uf1ab"), {"translate", "translation", "language", "google"});
+        translate.subtitle = tr("To %1").arg(Translation::name(translationTarget()));
+        rows << translate;
+    }
     if (m_subject->kind == "text") {
         rows << row("save-snippet", tr("Save as Snippet"), QStringLiteral(u"\uf036"), {"snippet", "save", "keep"});
         if (text.size() <= SearchableLength) {
@@ -302,13 +311,19 @@ QList<RootSearch::Section> Backend::textSections(const QString &query, const Roo
         return RootSearch::kindSections(rows, QStringLiteral("text"), QStringLiteral("results"), query, ctx);
     // What fits this text first: its link or files, a decoding that means
     // something only here, then the rest.
-    static const QStringList fitting{"open-link", "open-files", "show-files", "copy-paths", "json", "base64-decode", "url-decode"};
+    static const QStringList fitting{"open-link", "open-files", "show-files", "copy-paths",
+                                     "json",      "base64-decode", "url-decode", "translate"};
     RootSearch::Section suggestions{QStringLiteral("suggestions"), tr("Suggestions"), {}};
     RootSearch::Section transforms{QStringLiteral("transform"), tr("Transform"), {}};
     RootSearch::Section searches{QStringLiteral("search"), tr("Search"), {}};
+    // A sentence is offered for translation first; a word or an identifier
+    // has it among the searches.
+    const bool words = m_subject && m_subject->text.trimmed().contains(QRegularExpression("\\s"));
     for (const RootSearch::Candidate &c : rows) {
         const QString what = c.id.mid(TextPrefix.size());
-        if (fitting.contains(what))
+        if (what == "translate" && !words)
+            searches.rows.prepend(c);
+        else if (fitting.contains(what))
             suggestions.rows << c;
         else if (what.startsWith(SearchPrefix) || what == "save-snippet")
             searches.rows << c;
@@ -385,6 +400,11 @@ Outcome Backend::textAction(const RootSearch::Candidate &c, const QString &actio
     done.close = true;
     if (what.startsWith(SearchPrefix))
         return perform(what.mid(SearchPrefix.size()), QStringLiteral("open"), text.simplified());
+    if (what == "translate") {
+        Outcome next;
+        next.push = translateView(text, QString(), m_subject->fromSelection);
+        return next;
+    }
     if (what == "save-snippet") {
         View form = snippetForm(tr("Create Snippet"), QStringLiteral("builtin:create-snippet"), QString());
         form.fields.insert(QStringLiteral("text"), text);

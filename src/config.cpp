@@ -218,6 +218,14 @@ Config Config::parse(const QByteArray &toml, QStringList *problems, bool *readab
         selection.boolean("copy_fallback", &config.selectionCopyFallback);
         selection.done();
     }
+    if (const toml::table *table = top.table("translate")) {
+        Section translate(*table, "translate", problems);
+        translate.boolean("enabled", &config.translate);
+        translate.boolean("inline", &config.translateInline);
+        translate.string("language", &config.translateLanguage);
+        translate.string("second_language", &config.translateSecond);
+        translate.done();
+    }
     if (const toml::table *table = top.table("windows")) {
         Section windows(*table, "windows", problems);
         windows.whole("screen_gap", &config.screenGap, 0, 500);
