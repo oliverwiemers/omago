@@ -306,8 +306,12 @@ QString Launcher::placeholder() const {
         return tr("Search text actions…");
     if (view.kind == "translate")
         return tr("Translate to another language…");
-    if (view.kind == "audio-outputs" || view.kind == "audio-inputs")
+    if (view.kind == "audio-outputs" || view.kind == "audio-inputs" || view.kind == "bluetooth")
         return tr("Search devices…");
+    if (view.kind == "wifi")
+        return tr("Search networks…");
+    if (view.kind == "keyboard-layouts")
+        return tr("Search layouts…");
     return tr("Search for apps and commands…");
 }
 
@@ -507,6 +511,11 @@ void Launcher::refresh() {
             row.subtitle = m_query.trimmed().isEmpty() ? tr("No alias") : m_query.trimmed().toLower();
             row.glyph = QStringLiteral(u"\uf02b");
             row.action = tr("Save Alias");
+        } else if (view.purpose == "password") {
+            // Never shown, not even here.
+            row.title = view.title;
+            row.glyph = QStringLiteral(u"\uf023");
+            row.action = tr("Connect");
         } else {
             row.title = view.title;
             row.subtitle = m_query.trimmed();
@@ -600,7 +609,8 @@ void Launcher::hide() {
     if (m_surface)
         m_surface->hide();
     // A pick is over once the window goes: it isn't there to come back to.
-    if (pickOpen())
+    // Nor is a password, which is kept no longer than it is typed.
+    if (pickOpen() || secret())
         popToRoot();
     emit shownChanged();
 }

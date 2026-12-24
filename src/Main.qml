@@ -362,6 +362,9 @@ ApplicationWindow {
                     focus: true
                     // The output's view has nothing to search.
                     readOnly: win.outputShown
+                    // A Wi-Fi password: hidden, and kept from the input method.
+                    echoMode: launcher.secret ? TextInput.Password : TextInput.Normal
+                    inputMethodHints: launcher.secret ? Qt.ImhSensitiveData | Qt.ImhNoPredictiveText : Qt.ImhNone
                     clip: true
                     color: theme.foreground
                     selectionColor: Qt.alpha(theme.accent, 0.35)
@@ -655,6 +658,7 @@ ApplicationWindow {
                       ? qsTr("File search is off: index = false under [files] in config.toml.")
                     : launcher.query.length > 0 ? qsTr("No results")
                     : launcher.viewKind === "themes" ? qsTr("Loading themes…")
+                    : launcher.viewKind === "bluetooth" || launcher.viewKind === "wifi" ? qsTr("Searching…")
                     : launcher.viewKind === "windows" ? qsTr("No open windows")
                     : qsTr("No results")
 

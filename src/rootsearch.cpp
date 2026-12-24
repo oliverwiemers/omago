@@ -332,6 +332,22 @@ QList<RootSearch::Candidate> RootSearch::builtins() {
             QStringLiteral(u"\uf026"), {"mute", "unmute", "sound", "volume", "audio", "silence"});
     command("toggle-microphone", Text::tr("Mute or Unmute Microphone"), "Mute or Unmute Microphone", Text::tr("Audio"),
             QStringLiteral(u"\uf131"), {"mute", "unmute", "microphone", "mic", "input"});
+    // Bluetooth, Wi-Fi and keyboard layouts, through Omarchy and Hyprland.
+    command("bluetooth", Text::tr("Bluetooth Devices"), "Bluetooth Devices", Text::tr("Bluetooth"), QStringLiteral(u"\uf293"),
+            {"bluetooth", "bt", "headphones", "headset", "speaker", "connect", "pair", "devices"})
+        .view = "bluetooth";
+    command("toggle-bluetooth", Text::tr("Turn Bluetooth On or Off"), "Turn Bluetooth On or Off", Text::tr("Bluetooth"),
+            QStringLiteral(u"\uf294"), {"bluetooth", "bt", "on", "off", "toggle", "power"});
+    command("wifi", Text::tr("Wi-Fi Networks"), "Wi-Fi Networks", Text::tr("Network"), QStringLiteral(u"\uf1eb"),
+            {"wifi", "wi-fi", "wlan", "wireless", "network", "internet", "connect", "ssid"})
+        .view = "wifi";
+    command("toggle-wifi", Text::tr("Turn Wi-Fi On or Off"), "Turn Wi-Fi On or Off", Text::tr("Network"),
+            QStringLiteral(u"\uf1eb"), {"wifi", "wi-fi", "wlan", "wireless", "radio", "on", "off", "toggle", "airplane"});
+    command("keyboard-layout", Text::tr("Switch Keyboard Layout"), "Switch Keyboard Layout", Text::tr("Keyboard"),
+            QStringLiteral(u"\uf11c"), {"keyboard", "layout", "language", "keymap", "xkb", "input"})
+        .view = "keyboard-layouts";
+    command("next-keyboard-layout", Text::tr("Next Keyboard Layout"), "Next Keyboard Layout", Text::tr("Keyboard"),
+            QStringLiteral(u"\uf11c"), {"keyboard", "layout", "next", "keymap", "xkb", "switch"});
     // The media player in front, over MPRIS; its rows say what plays.
     command("media-play-pause", Text::tr("Play or Pause Media"), "Play or Pause Media", Text::tr("Media"),
             QStringLiteral(u"\uf04b"), {"play", "pause", "resume", "music", "media", "song", "player"});

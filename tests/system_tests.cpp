@@ -1,6 +1,7 @@
 #include <QtTest>
 
 #include "audio.h"
+#include "devices.h"
 #include "demo.h"
 #include "media.h"
 
@@ -83,6 +84,61 @@ private slots:
     void otherQueriesSetNothing() {
         for (const char *query : {"vol", "vol 101", "volume up", "volvo 40", "vol 40 db"})
             QVERIFY2(!Audio::parseVolume(QString::fromLatin1(query)), query);
+    }
+
+    void bluetoothDevicesAreRead() {
+        const QList<Devices::Bluetooth> devices = Devices::readBluetooth(Demo::output("omarchy-bluetooth", {"list", "--json"}));
+        QCOMPARE(devices.size(), 2);
+        QCOMPARE(devices[0].name, QString("Tide Buds"));
+        QVERIFY(devices[0].connected);
+        QCOMPARE(devices[0].battery, 80);
+        QCOMPARE(devices[1].battery, -1);
+        QCOMPARE(Devices::bluetoothGlyph(devices[0].icon), QString(u"\uf025"));
+        QCOMPARE(Devices::bluetoothGlyph("something-new"), QString(u"\uf293"));
+        QCOMPARE(Devices::readBluetooth(Demo::output("omarchy-bluetooth", {"scan", "--json"})).size(), 3);
+    }
+
+    void networksSayWhetherTheyNeedAPassword() {
+        const QList<Devices::Network> networks = Devices::readNetworks(Demo::output("omarchy-network-wifi", {"list", "--json"}));
+        QCOMPARE(networks.size(), 4);
+        QVERIFY(networks[0].connected);
+        QCOMPARE(networks[0].bands, (QStringList{"2.4", "5"}));
+        QVERIFY(!networks[0].needsPassword());
+        QVERIFY(!networks[1].needsPassword()); // saved
+        QVERIFY(!networks[2].needsPassword()); // open
+        QVERIFY(networks[3].needsPassword());
+        QVERIFY(Devices::readNetworks(R"([{"ssid":"","signal":40,"security":"WPA2"}])").isEmpty());
+    }
+
+    void keyboardLayoutsAreNamedByXkb() {
+        const QByteArray xml = "<?xml version=\"1.0\"?><xkbConfigRegistry><modelList><model><configItem><name>pc105</name>"
+                               "<description>Generic 105-key PC</description></configItem></model></modelList><layoutList>"
+                               "<layout><configItem><name>us</name><shortDescription>en</shortDescription>"
+                               "<description>English (US)</description></configItem><variantList><variant><configItem>"
+                               "<name>intl</name><description>English (US, intl., with dead keys)</description></configItem>"
+                               "</variant></variantList></layout><layout><configItem><name>de</name>"
+                               "<description>German</description></configItem><variantList><variant><configItem>"
+                               "<name>nodeadkeys</name><description>German (no dead keys)</description></configItem>"
+                               "</variant></variantList></layout></layoutList></xkbConfigRegistry>";
+        const QHash<QString, QString> names = Devices::layoutNames(xml);
+        QCOMPARE(names.value("us"), QString("English (US)"));
+        QCOMPARE(names.value("us(intl)"), QString("English (US, intl., with dead keys)"));
+        QCOMPARE(names.value("de(nodeadkeys)"), QString("German (no dead keys)"));
+        QVERIFY(!names.contains("pc105"));
+
+        const QByteArray devices = R"json({"keyboards":[
+            {"name":"power-button","layout":"us","variant":"","active_keymap":"English (US)","main":false},
+            {"name":"harbour-keyboard","layout":"us,de,dk","variant":",nodeadkeys,","active_keymap":"German (no dead keys)","main":true}]})json";
+        const QList<Devices::Layout> layouts = Devices::readLayouts(devices, names);
+        QCOMPARE(layouts.size(), 3);
+        QCOMPARE(layouts[0].name, QString("English (US)"));
+        QVERIFY(!layouts[0].active);
+        QCOMPARE(layouts[1].name, QString("German (no dead keys)"));
+        QCOMPARE(layouts[1].variant, QString("nodeadkeys"));
+        QVERIFY(layouts[1].active);
+        // A layout xkb's list doesn't name keeps its code.
+        QCOMPARE(layouts[2].name, QString("DK"));
+        QCOMPARE(layouts[2].index, 2);
     }
 
     void thePlayerPlayingIsTheOneMeant() {

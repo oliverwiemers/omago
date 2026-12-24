@@ -1057,6 +1057,44 @@ private slots:
         QVERIFY(f.warnings.isEmpty());
     }
 
+    void aWifiPasswordIsMaskedAndNeverShown() {
+        Fixture f;
+        const auto previous = f.platform.respond;
+        f.platform.respond = [previous](const Support::FakePlatform::Call &call) -> std::optional<Support::FakePlatform::Answer> {
+            if (call.program == "omarchy-network-wifi")
+                return Support::FakePlatform::Answer{0, Demo::output(call.program, call.arguments, call.input), {}};
+            return previous(call);
+        };
+        QVERIFY(f.open());
+        f.launcher.run("builtin:wifi");
+        QTRY_COMPARE(f.launcher.viewKind(), QString("wifi"));
+        type(f.window, "tidewater");
+        QTRY_COMPARE(f.row(0), Backend::NetworkPrefix + "Tidewater 5G");
+        QCOMPARE(f.launcher.primaryAction(), QString("Connect with Password…"));
+        QTest::keyClick(f.window, Qt::Key_Return);
+        QTRY_VERIFY(f.launcher.secret());
+        // TextInput.Password and TextInput.Normal.
+        auto *field = f.find("search");
+        QCOMPARE(field->property("echoMode").toInt(), 2);
+        type(f.window, "hunter22");
+        QTRY_COMPARE(f.row(0, RowsModel::TitleRole), QString("Password for Tidewater 5G"));
+        for (int i = 0; i < f.launcher.rows()->rowCount(); ++i) {
+            QVERIFY(!f.row(i, RowsModel::TitleRole).contains("hunter22"));
+            QVERIFY(!f.row(i, RowsModel::SubtitleRole).contains("hunter22"));
+        }
+        QTest::keyClick(f.window, Qt::Key_Return);
+        QTRY_VERIFY(!f.launcher.shown());
+        Support::FakePlatform::Call connect;
+        for (const auto &call : f.platform.ran)
+            if (call.program == "omarchy-network-wifi" && call.arguments.contains("--password-stdin"))
+                connect = call;
+        QCOMPARE(connect.input, QByteArray("hunter22\n"));
+        QVERIFY(!connect.arguments.join(' ').contains("hunter22"));
+        QCOMPARE(field->property("echoMode").toInt(), 0);
+        QCOMPARE(f.search(), QString());
+        QVERIFY(f.warnings.isEmpty());
+    }
+
     void aQueryNamingALanguageShowsItsTranslation() {
         Fixture f;
         const auto previous = f.platform.respond;

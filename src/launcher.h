@@ -111,6 +111,8 @@ class Launcher : public QObject {
     // The view in front: its title (empty at the root), what the field asks.
     Q_PROPERTY(QString viewTitle READ viewTitle NOTIFY viewChanged)
     Q_PROPERTY(QString viewKind READ viewKind NOTIFY viewChanged)
+    // The search field holds a password: hidden as it is typed.
+    Q_PROPERTY(bool secret READ secret NOTIFY viewChanged)
     Q_PROPERTY(QString placeholder READ placeholder NOTIFY viewChanged)
     // The selected row's picture, as a URL (Switch Theme's previews).
     Q_PROPERTY(QString preview READ preview NOTIFY selectedChanged)
@@ -191,6 +193,7 @@ public:
     bool clipboardHistory() const { return m_config.clipboardHistory; }
     QString viewTitle() const { return current().view.title; }
     QString viewKind() const { return current().view.kind; }
+    bool secret() const { return current().view.purpose == "password"; }
     QString placeholder() const;
     QString preview() const;
     QString previewTitle() const;

@@ -1052,6 +1052,125 @@ private slots:
         QCOMPARE(desk.media->sent().constLast(), QString("org.mpris.MediaPlayer2.tideradio Previous"));
     }
 
+    void bluetoothDevicesConnectThroughOmarchy() {
+        Desk desk;
+        desk.platform.respond = [](const Support::FakePlatform::Call &call) -> std::optional<Support::FakePlatform::Answer> {
+            if (call.program == "omarchy-bluetooth" && call.arguments.contains("--json"))
+                return Support::FakePlatform::Answer{0, Demo::output(call.program, call.arguments, call.input), {}};
+            if (call.program == "omarchy-bluetooth" && call.arguments.value(0) == "connect")
+                return Support::FakePlatform::Answer{1, {}, "Connecting...\nFailed to connect: org.bluez.Error.Failed"};
+            return std::nullopt;
+        };
+        const Outcome opened = desk.backend->perform("builtin:bluetooth", "open", QString());
+        QVERIFY(opened.push);
+        const View view = *opened.push;
+        auto sections = desk.backend->sections(view, QString(), "all");
+        QCOMPARE(sectionIds(sections), (QStringList{"devices", "more"}));
+        QCOMPARE(sections[0].rows.size(), 2);
+        const RootSearch::Candidate buds = sections[0].rows[0];
+        QCOMPARE(buds.id, Backend::BluetoothPrefix + "AA:BB:CC:00:11:22");
+        QCOMPARE(buds.subtitle, QString("Connected · 80%"));
+        QVERIFY(buds.checked);
+        QCOMPARE(desk.backend->actions(buds.id).value(0).id, QString("disconnect"));
+        const QString keyboard = sections[0].rows[1].id;
+        QCOMPARE(desk.backend->actions(keyboard).value(0).id, QString("connect"));
+
+        // Connecting takes a while: the OSD says it began, and how it went.
+        desk.platform.shellCalls.clear();
+        const Outcome connecting = desk.backend->perform(keyboard, "connect", QString());
+        QVERIFY(connecting.close);
+        QCOMPARE(connecting.hud, QString("Connecting to Harbour Keyboard…"));
+        bool asked = false;
+        for (const auto &call : desk.platform.ran)
+            asked |= call.program == "omarchy-bluetooth" && call.arguments == QStringList{"connect", "AA:BB:CC:00:11:33"};
+        QVERIFY(asked);
+        QVERIFY(!desk.platform.shellCalls.isEmpty());
+        QVERIFY(desk.platform.shellCalls.constLast().join(' ').contains("org.bluez.Error.Failed"));
+
+        // A scan lists what it heard; a new device is paired.
+        desk.backend->perform("bluetooth-scan", "open", QString());
+        sections = desk.backend->sections(view, QString(), "all");
+        QCOMPARE(sections[0].rows.size(), 3);
+        QCOMPARE(desk.backend->actions(Backend::BluetoothPrefix + "AA:BB:CC:00:11:44").value(0).id, QString("pair"));
+        // Typed, they narrow.
+        sections = desk.backend->sections(view, "phone", "all");
+        QCOMPARE(sections.value(0).rows.value(0).title, QString("Ada's Phone"));
+
+        // On or off, said in the OSD as Omarchy answers.
+        desk.platform.shellCalls.clear();
+        QVERIFY(desk.backend->perform("builtin:toggle-bluetooth", "open", QString()).close);
+        QVERIFY(desk.platform.shellCalls.constLast().join(' ').contains("Bluetooth On"));
+    }
+
+    void aWifiPasswordGoesOnlyToOmarchysInput() {
+        Desk desk;
+        desk.platform.respond = [](const Support::FakePlatform::Call &call) -> std::optional<Support::FakePlatform::Answer> {
+            if (call.program == "omarchy-network-wifi")
+                return Support::FakePlatform::Answer{0, Demo::output(call.program, call.arguments, call.input), {}};
+            return std::nullopt;
+        };
+        const Outcome opened = desk.backend->perform("builtin:wifi", "open", QString());
+        QVERIFY(opened.push);
+        auto sections = desk.backend->sections(*opened.push, QString(), "all");
+        QCOMPARE(sections.value(0).rows.size(), 4);
+        QCOMPARE(sections[0].rows[0].subtitle, QString("82% · WPA2"));
+        QCOMPARE(sections[0].rows[0].typeLabel, QString("2.4/5 GHz"));
+        QVERIFY(sections[0].rows[0].checked);
+        QCOMPARE(sections[0].rows[1].subtitle, QString("64% · WPA2 WPA3 · Saved"));
+        QCOMPARE(sections[0].rows[2].subtitle, QString("51% · No password"));
+
+        // An open network connects at once.
+        const QString open = Backend::NetworkPrefix + "Ferry Free Wi-Fi";
+        QCOMPARE(desk.backend->actions(open).value(0).id, QString("connect"));
+        QVERIFY(desk.backend->perform(open, "connect", QString()).close);
+        QCOMPARE(desk.platform.ran.value(desk.platform.ran.size() - 2).arguments, (QStringList{"connect", "Ferry Free Wi-Fi"}));
+
+        // A locked one asks for its password in a masked field.
+        const QString locked = Backend::NetworkPrefix + "Tidewater 5G";
+        QCOMPARE(desk.backend->actions(locked).value(0).id, QString("password"));
+        const Outcome ask = desk.backend->perform(locked, "password", QString());
+        QVERIFY(ask.push);
+        QCOMPARE(ask.push->kind, QString("input"));
+        QCOMPARE(ask.push->purpose, QString("password"));
+        QCOMPARE(ask.push->title, QString("Password for Tidewater 5G"));
+        QVERIFY(desk.backend->perform(locked, ask.push->action, QString(), {{ask.push->argument, "hunter22 two"}}).close);
+        Support::FakePlatform::Call connect;
+        for (const auto &call : desk.platform.ran)
+            if (call.program == "omarchy-network-wifi" && call.arguments.contains("--password-stdin"))
+                connect = call;
+        QCOMPARE(connect.arguments, (QStringList{"connect", "Tidewater 5G", "--password-stdin"}));
+        QCOMPARE(connect.input, QByteArray("hunter22 two\n"));
+        for (const auto &call : desk.platform.ran)
+            for (const QString &argument : call.arguments)
+                QVERIFY2(!argument.contains("hunter22"), qPrintable(argument));
+        QVERIFY(desk.backend->searchHistory().join(' ').indexOf("hunter22") < 0);
+    }
+
+    void keyboardLayoutsSwitchThroughHyprland() {
+        Desk desk;
+        desk.fake->answers["devices"] = R"json({"keyboards":[{"name":"kb","layout":"us,de","variant":",nodeadkeys",
+            "active_keymap":"English (US)","main":true}]})json";
+        desk.fake->answers["switchxkblayout"] = "ok";
+        const QString xml = desk.dir.path() + "/evdev.xml";
+        QVERIFY(Support::write(xml, "<xkbConfigRegistry><layoutList><layout><configItem><name>us</name><description>English (US)"
+                                    "</description></configItem></layout><layout><configItem><name>de</name><description>German"
+                                    "</description></configItem><variantList><variant><configItem><name>nodeadkeys</name>"
+                                    "<description>German (no dead keys)</description></configItem></variant></variantList>"
+                                    "</layout></layoutList></xkbConfigRegistry>"));
+        desk.backend->setLayoutList(xml);
+        const Outcome opened = desk.backend->perform("builtin:keyboard-layout", "open", QString());
+        QVERIFY(opened.push);
+        const View view = *opened.push;
+        QTRY_COMPARE(desk.backend->sections(view, QString(), "all").value(0).rows.size(), 2);
+        const auto rows = desk.backend->sections(view, QString(), "all")[0].rows;
+        QCOMPARE(rows[0].title, QString("English (US)"));
+        QVERIFY(rows[0].checked);
+        QCOMPARE(rows[1].title, QString("German (no dead keys)"));
+        const Outcome switched = desk.backend->perform(rows[1].id, "open", QString());
+        QCOMPARE(switched.hud, QString("German (no dead keys)"));
+        QTRY_VERIFY(desk.fake->received.join('\n').contains("switchxkblayout all 1"));
+    }
+
     void theSelectionIsReadFromThePrimarySelection() {
         Desk desk;
         desk.platform.respond = [](const Support::FakePlatform::Call &call) -> std::optional<Support::FakePlatform::Answer> {

@@ -370,6 +370,8 @@ QList<RootSearch::Section> Backend::sections(const View &view, const QString &qu
         return translateSections(query);
     if (view.kind == "audio-outputs" || view.kind == "audio-inputs")
         return audioSections(view.kind == "audio-inputs", query, ctx);
+    if (view.kind == "bluetooth" || view.kind == "wifi" || view.kind == "keyboard-layouts")
+        return deviceSections(view.kind, query, ctx);
     if (view.kind == "script-filter") {
         const Scripts::Command *command = m_sources.scripts ? m_sources.scripts->command(m_filter.path) : nullptr;
         if (!command || view.commandId != m_filter.path)
@@ -516,6 +518,9 @@ std::optional<RootSearch::Candidate> Backend::candidate(const QString &id, const
         return volumeCandidate(query);
     if (id.startsWith(AudioOutputPrefix) || id.startsWith(AudioInputPrefix))
         return audioCandidate(id);
+    if (id.startsWith(BluetoothPrefix) || id.startsWith(NetworkPrefix) || id.startsWith(LayoutPrefix) || id == "bluetooth-scan"
+        || id == "wifi-rescan")
+        return deviceCandidate(id);
     if (id == TypedTextId) {
         if (query.trimmed().isEmpty())
             return std::nullopt;
@@ -633,6 +638,11 @@ QList<RootSearch::Action> Backend::actions(const QString &id, const QString &que
         const QString title = id == VolumeId ? c->title : tr("Switch to %1").arg(c->title);
         return {RootSearch::Action{"open", title, "↵", "primary", c->glyph}};
     }
+    if (id.startsWith(BluetoothPrefix) || id.startsWith(NetworkPrefix) || id.startsWith(LayoutPrefix) || id == "bluetooth-scan"
+        || id == "wifi-rescan") {
+        const auto c = deviceCandidate(id);
+        return c ? deviceActions(*c) : QList<RootSearch::Action>();
+    }
     if (id == TranslationId || id.startsWith(TranslatePrefix)) {
         const auto c = candidate(id, query);
         return c ? translationActions(*c) : QList<RootSearch::Action>();
@@ -746,6 +756,13 @@ Outcome Backend::perform(const QString &id, const QString &action, const QString
         return volumeAction(query);
     if (c.kind == "audio-output" || c.kind == "audio-input")
         return audioAction(c, action);
+    if (c.kind == "bluetooth" || c.kind == "wifi" || c.kind == "layout" || c.kind == "device-scan")
+        return deviceAction(c, action, arguments);
+    if ((id == "builtin:toggle-bluetooth" || id == "builtin:toggle-wifi" || id == "builtin:next-keyboard-layout")
+        && action == "open") {
+        visit();
+        return toggleRadio(id);
+    }
     if (id.startsWith("builtin:media-") && action == "open") {
         visit();
         return mediaAction(id);
@@ -1073,6 +1090,12 @@ Outcome Backend::openView(const RootSearch::Candidate &c) {
         m_sources.windows->refreshClients();
     if (view.kind == "audio-outputs" || view.kind == "audio-inputs")
         readAudio(view.kind == "audio-inputs");
+    if (view.kind == "bluetooth")
+        readBluetooth(false);
+    if (view.kind == "wifi")
+        readNetworks(false);
+    if (view.kind == "keyboard-layouts")
+        readLayouts();
     if (view.kind == "themes" && m_sources.themes) {
         m_sources.themes->refresh();
         if (!m_sources.themes->current().isEmpty())

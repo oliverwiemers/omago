@@ -892,6 +892,16 @@ std::unique_ptr<FakeHyprland> Demo::hyprland(const QString &directory) {
     hyprland->answers["activewindow"] = QJsonDocument(clients.first().toObject()).toJson(QJsonDocument::Compact);
     // Over the terminal on the second monitor.
     hyprland->answers["cursorpos"] = R"({"x":2500,"y":500})";
+    // A keyboard with an English and a German layout, the English in use.
+    hyprland->answers["devices"] = QJsonDocument(QJsonObject{
+        {"mice", QJsonArray{}},
+        {"keyboards", QJsonArray{QJsonObject{{"address", "0xdeadbeef10"},
+                                             {"name", "harbour-keyboard"},
+                                             {"layout", "us,de,dk"},
+                                             {"variant", ",nodeadkeys,"},
+                                             {"active_keymap", "English (US)"},
+                                             {"main", true}}}}}).toJson(QJsonDocument::Compact);
+    hyprland->answers["switchxkblayout"] = "ok";
     return hyprland;
 }
 
@@ -956,6 +966,39 @@ QByteArray Demo::output(const QString &program, const QStringList &arguments, co
     }
     if (program == "omarchy-audio-output-sink")
         return "alsa_output.pci-0000_00_1f.3.analog-stereo\n";
+    // Made-up headphones and a keyboard; a phone turns up in a scan.
+    if (program == "omarchy-bluetooth") {
+        if (arguments.contains("toggle"))
+            return R"({"available":true,"powered":true,"power":"on"})";
+        if (!arguments.contains("list") && !arguments.contains("scan"))
+            return "{}";
+        QJsonArray devices{
+            QJsonObject{{"address", "AA:BB:CC:00:11:22"}, {"name", "Tide Buds"}, {"label", "Tide Buds"}, {"icon", "audio-headset"},
+                        {"paired", true}, {"trusted", true}, {"connected", true}, {"battery", 80}},
+            QJsonObject{{"address", "AA:BB:CC:00:11:33"}, {"name", "Harbour Keyboard"}, {"label", "Harbour Keyboard"},
+                        {"icon", "input-keyboard"}, {"paired", true}, {"trusted", true}, {"connected", false}, {"battery", QJsonValue()}},
+        };
+        if (arguments.contains("scan"))
+            devices << QJsonObject{{"address", "AA:BB:CC:00:11:44"}, {"name", "Ada's Phone"}, {"label", "Ada's Phone"},
+                                   {"icon", "phone"}, {"paired", false}, {"trusted", false}, {"connected", false}, {"battery", QJsonValue()}};
+        return QJsonDocument(devices).toJson(QJsonDocument::Compact);
+    }
+    // Made-up networks: the one in use, a saved one, an open one and a locked one.
+    if (program == "omarchy-network-wifi") {
+        if (arguments.contains("toggle"))
+            return R"({"radio":"on"})";
+        if (!arguments.contains("list"))
+            return "{}";
+        auto network = [](const char *ssid, int signal, const char *security, QJsonArray bands, bool connected, bool known) {
+            return QJsonObject{{"ssid", ssid}, {"signal", signal}, {"security", security}, {"bands", bands},
+                               {"connected", connected}, {"known", known}};
+        };
+        return QJsonDocument(QJsonArray{network("Harbour", 82, "WPA2", {"2.4", "5"}, true, true),
+                                        network("Lighthouse", 64, "WPA2 WPA3", {"5"}, false, true),
+                                        network("Ferry Free Wi-Fi", 51, "open", {"2.4"}, false, false),
+                                        network("Tidewater 5G", 38, "WPA2", {"5"}, false, false)})
+            .toJson(QJsonDocument::Compact);
+    }
     // What is selected and copied on the made-up desktop: a line of text,
     // and some JSON on the clipboard.
     if (program == "wl-paste") {

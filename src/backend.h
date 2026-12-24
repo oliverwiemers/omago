@@ -13,6 +13,7 @@
 #include "audio.h"
 #include "clipboardhistory.h"
 #include "config.h"
+#include "devices.h"
 #include "files.h"
 #include "pick.h"
 #include "placeholders.h"
@@ -305,6 +306,16 @@ public:
     static const QString VolumeId;
     static const QString AudioOutputPrefix;
     static const QString AudioInputPrefix;
+    // The Bluetooth, Wi-Fi and keyboard layout views' rows: bluetooth:<MAC>,
+    // wifi:<SSID> and layout:<index>.
+    static const QString BluetoothPrefix;
+    static const QString NetworkPrefix;
+    static const QString LayoutPrefix;
+    // xkb's list of layout names (evdev.xml), unless a test says.
+    void setLayoutList(const QString &path) {
+        m_layoutList = path;
+        m_layoutNames.reset();
+    }
 
     // Where the redirect pages for web searches are written.
     QString runtimeDirectory() const { return m_runtime; }
@@ -576,4 +587,31 @@ private:
     // What a command shows of the desktop's state: the media playing.
     void decorateSystem(RootSearch::Candidate *c) const;
     Outcome mediaAction(const QString &id);
+
+    // Bluetooth devices, Wi-Fi networks and keyboard layouts as last read,
+    // when their view opened or a scan ended.
+    struct DeviceState {
+        bool read = false;
+        bool busy = false; // scanning
+        QString error = {};
+    };
+    QList<Devices::Bluetooth> m_bluetooth;
+    DeviceState m_bluetoothState;
+    QList<Devices::Network> m_networks;
+    DeviceState m_networkState;
+    QList<Devices::Layout> m_layouts;
+    QString m_layoutList = Devices::LayoutList;
+    std::optional<QHash<QString, QString>> m_layoutNames;
+    void readBluetooth(bool scan);
+    void readNetworks(bool rescan);
+    void readLayouts();
+    QList<RootSearch::Section> deviceSections(const QString &kind, const QString &query, const RootSearch::Context &ctx) const;
+    std::optional<RootSearch::Candidate> deviceCandidate(const QString &id) const;
+    QList<RootSearch::Action> deviceActions(const RootSearch::Candidate &c) const;
+    Outcome deviceAction(const RootSearch::Candidate &c, const QString &action, const QHash<QString, QString> &arguments);
+    // Runs a connect or disconnect, and says in the OSD how it went.
+    void runDeviceCommand(const QStringList &command, const QByteArray &input, const QString &done, const QString &failed,
+                          bool bluetooth);
+    // Bluetooth or Wi-Fi on or off, or the next keyboard layout.
+    Outcome toggleRadio(const QString &id);
 };
