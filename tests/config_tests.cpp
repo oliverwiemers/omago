@@ -34,6 +34,10 @@ private slots:
         QVERIFY(config.notes);
         QCOMPARE(config.notesFolder, QString("~/Notes"));
         QCOMPARE(config.notesFile, QString("yyyy-MM-dd"));
+        QVERIFY(config.passwords);
+        QCOMPARE(config.passwordsManager, QString("auto"));
+        QCOMPARE(config.passwordsClearAfter, 30);
+        QCOMPARE(config.passwordsLockAfter, 15);
     }
 
     void everySettingIsRead() {
@@ -90,6 +94,13 @@ private slots:
                                             "folder = \"~/Documents/Journal\"\n"
                                             "file = \"dd.MM.yyyy\"\n"
                                             "\n"
+                                            "[passwords]\n"
+                                            "enabled = false\n"
+                                            "manager = \"rbw\"\n"
+                                            "store = \"~/vault\"\n"
+                                            "clear_after = 45\n"
+                                            "lock_after = 0\n"
+                                            "\n"
                                             "[windows]\n"
                                             "screen_gap = 8\n"
                                             "window_gap = 4\n"
@@ -136,6 +147,11 @@ private slots:
         QVERIFY(!config.notes);
         QCOMPARE(config.notesFolder, QString("~/Documents/Journal"));
         QCOMPARE(config.notesFile, QString("dd.MM.yyyy"));
+        QVERIFY(!config.passwords);
+        QCOMPARE(config.passwordsManager, QString("rbw"));
+        QCOMPARE(config.passwordsStore, QString("~/vault"));
+        QCOMPARE(config.passwordsClearAfter, 45);
+        QCOMPARE(config.passwordsLockAfter, 0);
         QCOMPARE(config.screenGap, 8);
         QCOMPARE(config.windowGap, 4);
         // An alias is matched as typed, in any case.

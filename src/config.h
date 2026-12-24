@@ -92,6 +92,15 @@ struct Config {
     QString notesFolder = QStringLiteral("~/Notes");
     QString notesFile = QStringLiteral("yyyy-MM-dd");
 
+    // [passwords]
+    // Search Passwords lists the vault of pass, rbw, bw (Bitwarden) or op
+    // (1Password); a secret is asked for only when it is copied or typed.
+    bool passwords = true;
+    QString passwordsManager = QStringLiteral("auto"); // auto, pass, rbw, bw or op
+    QString passwordsStore = {};  // pass's store: empty is $PASSWORD_STORE_DIR or ~/.password-store
+    int passwordsClearAfter = 30; // seconds a copied secret stays on the clipboard; 0 keeps it
+    int passwordsLockAfter = 15;  // minutes Omago keeps Bitwarden's session after the last use
+
     // [windows]
     int screenGap = 0; // pixels between a placed window and the screen's edge
     int windowGap = 0; // pixels between two placed windows

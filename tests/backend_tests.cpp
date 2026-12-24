@@ -1191,6 +1191,184 @@ private slots:
         QTRY_VERIFY(desk.fake->received.join('\n').contains("switchxkblayout all 1"));
     }
 
+    void aPassStoreIsListedAndASecretIsDecryptedOnlyWhenAskedFor() {
+        Desk desk;
+        const QString bin = desk.dir.path() + "/bin";
+        QVERIFY(Support::write(bin + "/gpg", "#!/bin/sh\n"));
+        QVERIFY(Support::makeExecutable(bin + "/gpg"));
+        desk.backend->setProgramPath(bin);
+        desk.backend->setClock([] { return qint64(59) * 1000; });
+        const QString store = desk.dir.path() + "/home/.password-store";
+        QVERIFY(Support::write(store + "/Banking/Harbour Bank.gpg", "made-up ciphertext"));
+        QVERIFY(Support::write(store + "/wifi.gpg", "other ciphertext"));
+        desk.platform.respond = [](const Support::FakePlatform::Call &call) -> std::optional<Support::FakePlatform::Answer> {
+            if (call.program == "gpg" && call.input == "made-up ciphertext")
+                return Support::FakePlatform::Answer{
+                    0, "made-up secret\nuser: ann\notpauth://totp/x?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ\n", {}};
+            return std::nullopt;
+        };
+        const Outcome opened = desk.backend->perform("builtin:search-passwords", "open", QString());
+        QVERIFY(opened.push);
+        QCOMPARE(opened.push->kind, QString("passwords"));
+        const auto sections = desk.backend->sections(*opened.push, QString(), "all");
+        QCOMPARE(sections.value(0).rows.size(), 2);
+        const RootSearch::Candidate row = sections[0].rows[0];
+        QCOMPARE(row.id, QString("password:pass:Banking/Harbour Bank"));
+        QCOMPARE(row.title, QString("Harbour Bank"));
+        QCOMPARE(row.typeLabel, QString("Banking"));
+        QVERIFY(!desk.platform.used("gpg"));
+        // Searched like any list.
+        QCOMPARE(desk.backend->sections(*opened.push, "harb", "all").value(0).rows.value(0).id, row.id);
+
+        // ↵ copies the password: decrypted from standard input, held by a
+        // wl-copy that marks it sensitive, and taken off after 30 seconds.
+        const Outcome copied = desk.backend->perform(row.id, "open", QString());
+        QVERIFY(copied.close);
+        const Support::FakePlatform::Call gpg = desk.platform.last("gpg");
+        QCOMPARE(gpg.arguments, (QStringList{"--decrypt", "--quiet", "--yes"}));
+        QCOMPARE(gpg.input, QByteArray("made-up ciphertext"));
+        QCOMPARE(desk.platform.streams.size(), 1);
+        QCOMPARE(desk.platform.streams[0].call.program, QString("wl-copy"));
+        QCOMPARE(desk.platform.streams[0].call.arguments, (QStringList{"--foreground", "--sensitive"}));
+        QCOMPARE(desk.platform.streams[0].call.input, QByteArray("made-up secret"));
+        QCOMPARE(desk.platform.lastOsd(), QString("Password copied, cleared in 30 seconds"));
+        // Nothing went into Omago's own clipboard history.
+        QVERIFY(!desk.platform.used("wl-copy"));
+        desk.platform.flush();
+        QVERIFY(desk.platform.streams[0].stopped);
+
+        // The username and the one-time code; a new copy ends the last.
+        desk.backend->perform(row.id, "copy-user", QString());
+        QCOMPARE(desk.platform.streams.constLast().call.input, QByteArray("ann"));
+        desk.backend->perform(row.id, "totp", QString());
+        QCOMPARE(desk.platform.streams.constLast().call.input, QByteArray("287082"));
+        QVERIFY(desk.platform.streams[1].stopped);
+        // Ctrl+↵ types it, from standard input too.
+        desk.backend->perform(row.id, "type-password", QString());
+        QCOMPARE(desk.platform.last("wtype").arguments, QStringList{"-"});
+        QCOMPARE(desk.platform.last("wtype").input, QByteArray("made-up secret"));
+        for (const auto &call : desk.platform.ran + desk.platform.started)
+            QVERIFY(!call.arguments.join(' ').contains("Harbour") && !call.arguments.join(' ').contains("made-up"));
+
+        // An entry without a code says so.
+        desk.backend->perform("password:pass:wifi", "totp", QString());
+        QVERIFY(desk.platform.lastOsd().startsWith("wifi: "));
+    }
+
+    void bitwardenIsUnlockedWithTheMasterPasswordOnStandardInput() {
+        Desk desk;
+        const QString bin = desk.dir.path() + "/bin";
+        QVERIFY(Support::write(bin + "/bw", "#!/bin/sh\n"));
+        QVERIFY(Support::makeExecutable(bin + "/bw"));
+        desk.backend->setProgramPath(bin);
+        const QByteArray items = "[{\"id\": \"a1b2\", \"type\": 1, \"name\": \"Harbour Bank\", \"login\": {\"username\": \"ann\", "
+                                 "\"password\": \"made-up secret\", \"totp\": null, \"uris\": []}}]";
+        bool locked = true;
+        desk.platform.respond = [&](const Support::FakePlatform::Call &call) -> std::optional<Support::FakePlatform::Answer> {
+            using Answer = Support::FakePlatform::Answer;
+            if (call.program == "bw" && call.arguments.contains("status"))
+                return Answer{0, locked ? "{\"status\": \"locked\"}" : "{\"status\": \"unlocked\"}", {}};
+            if (call.program == "bw" && call.arguments.contains("lock")) {
+                locked = true;
+                return Answer{0, {}, {}};
+            }
+            if (call.program == "bash" && call.arguments.value(1).contains("unlock")) {
+                if (call.input != "correct horse\n")
+                    return Answer{1, {}, "Invalid master password.\n"};
+                locked = false;
+                return Answer{0, "made-up-session-key", {}};
+            }
+            if (call.program == "bash" && call.input == "made-up-session-key\n") {
+                if (call.arguments.contains("list"))
+                    return Answer{0, items, {}};
+                if (call.arguments.contains("get"))
+                    return Answer{0, "made-up secret\n", {}};
+            }
+            return Answer{1, {}, "unexpected\n"};
+        };
+        const View view = *desk.backend->perform("builtin:search-passwords", "open", QString()).push;
+        auto rows = [&] { return desk.backend->sections(view, QString(), "all").value(0).rows; };
+        QCOMPARE(rows().value(0).id, QString("password-status:unlock"));
+        QCOMPARE(rows().value(0).title, QString("Unlock Bitwarden"));
+        // A masked field asks for the master password.
+        const Outcome ask = desk.backend->perform("password-status:unlock", "open", QString());
+        QVERIFY(ask.push);
+        QCOMPARE(ask.push->purpose, QString("password"));
+        QCOMPARE(ask.push->action, QString("unlock"));
+        QVERIFY(desk.backend->perform("password-status:unlock", "unlock", QString(), {{"password", "wrong"}}).back);
+        QCOMPARE(rows().value(0).subtitle, QString("Invalid master password."));
+        QVERIFY(desk.backend->perform("password-status:unlock", "unlock", QString(), {{"password", "correct horse"}}).back);
+        QCOMPARE(rows().value(0).id, QString("password:bw:a1b2"));
+        QCOMPARE(rows().value(0).subtitle, QString("ann"));
+        // Bitwarden says whether there is a code.
+        const auto actions = desk.backend->actions("password:bw:a1b2", QString());
+        QVERIFY(std::none_of(actions.cbegin(), actions.cend(), [](const RootSearch::Action &a) { return a.id == "totp"; }));
+
+        desk.backend->perform("password:bw:a1b2", "open", QString());
+        const Support::FakePlatform::Call get = desk.platform.lastRan();
+        QCOMPARE(get.arguments.mid(3), (QStringList{"get", "password", "a1b2"}));
+        QCOMPARE(desk.platform.streams.constLast().call.input, QByteArray("made-up secret"));
+        // The password and the key went on standard input only.
+        for (const auto &call : desk.platform.ran)
+            QVERIFY(!call.arguments.join(' ').contains("correct horse") && !call.arguments.join(' ').contains("made-up"));
+
+        // Locking forgets the key, and bw makes it worthless.
+        desk.backend->perform("password:bw:a1b2", "lock-vault", QString());
+        QCOMPARE(desk.platform.last("bw").arguments, (QStringList{"--nointeraction", "lock"}));
+        desk.backend->perform("builtin:search-passwords", "open", QString());
+        QCOMPARE(rows().value(0).id, QString("password-status:unlock"));
+    }
+
+    void searchPasswordsSaysWhatKeepsItsVaultShut() {
+        Desk desk;
+        const QString bin = desk.dir.path() + "/bin";
+        QDir().mkpath(bin);
+        desk.backend->setProgramPath(bin);
+        const View view = *desk.backend->perform("builtin:search-passwords", "open", QString()).push;
+        auto first = [&] { return desk.backend->sections(view, QString(), "all").value(0).rows.value(0); };
+        QCOMPARE(first().title, QString("No password manager found"));
+
+        // rbw asks for its master password itself, once Omago is gone.
+        QVERIFY(Support::write(bin + "/rbw", "#!/bin/sh\n"));
+        QVERIFY(Support::makeExecutable(bin + "/rbw"));
+        bool unlocked = false;
+        desk.platform.respond = [&](const Support::FakePlatform::Call &call) -> std::optional<Support::FakePlatform::Answer> {
+            if (call.program == "rbw" && call.arguments == QStringList{"unlocked"})
+                return Support::FakePlatform::Answer{unlocked ? 0 : 1, {}, {}};
+            if (call.program == "rbw" && call.arguments == QStringList{"unlock"}) {
+                unlocked = true;
+                return Support::FakePlatform::Answer{0, {}, {}};
+            }
+            if (call.program == "rbw" && call.arguments.value(0) == "list")
+                return Support::FakePlatform::Answer{0, "1b2c\tHarbour Bank\tann\tBanking\n", {}};
+            return std::nullopt;
+        };
+        desk.backend->perform("builtin:search-passwords", "open", QString());
+        QCOMPARE(first().title, QString("Unlock Bitwarden"));
+        QSignalSpy reopened(desk.backend.get(), &Backend::subjectReady);
+        QVERIFY(desk.backend->perform(first().id, "open", QString()).close);
+        QCOMPARE(reopened.size(), 1);
+        QCOMPARE(reopened[0][0].value<View>().kind, QString("passwords"));
+        QCOMPARE(first().id, QString("password:rbw:1b2c"));
+
+        // 1Password's own words when it can't list.
+        Config config;
+        config.passwordsManager = "op";
+        desk.backend->setConfig(config);
+        desk.backend->perform("builtin:search-passwords", "open", QString());
+        QCOMPARE(first().title, QString("op isn't installed"));
+        QVERIFY(Support::write(bin + "/op", "#!/bin/sh\n"));
+        QVERIFY(Support::makeExecutable(bin + "/op"));
+        desk.platform.answers["op"] = {1, {}, "[ERROR] 2026/12/24 account is not signed in\n"};
+        desk.backend->perform("builtin:search-passwords", "open", QString());
+        QCOMPARE(first().title, QString("1Password can't be read"));
+        QCOMPARE(first().subtitle, QString("[ERROR] 2026/12/24 account is not signed in"));
+
+        config.passwords = false;
+        desk.backend->setConfig(config);
+        QVERIFY(desk.backend->perform("builtin:search-passwords", "open", QString()).toast->failure);
+    }
+
     void copyDeeplinkCopiesALinkThatRunsTheRow() {
         Desk desk;
         const QString script = desk.addScript("my note.sh", "#!/bin/bash\n# @raycast.schemaVersion 1\n# @raycast.title My Note\n"

@@ -17,6 +17,7 @@
 #include "config.h"
 #include "devices.h"
 #include "packages.h"
+#include "passwords.h"
 #include "processes.h"
 #include "reminders.h"
 #include "files.h"
@@ -261,7 +262,8 @@ public:
     void clearPick();
     bool picking() const { return m_pick.has_value(); }
 
-    // Where `>` finds programs to complete ($PATH, unless a test says).
+    // Where `>` finds programs to complete, and Search Passwords its
+    // manager's tool ($PATH, unless a test says).
     void setProgramPath(const QString &path);
     // The mimeapps.list files Open With reads the default app from, ':'
     // between them (the XDG folders', unless a test says).
@@ -348,6 +350,11 @@ public:
     static const QString AurPrefix;
     static const QString AurSearchId;
     static const QString SshPrefix;
+    // Search Passwords' rows (password:<manager>:<id>) and what it says
+    // instead when the vault can't be listed (password-status:<what>), in
+    // backend_passwords.cpp.
+    static const QString PasswordPrefix;
+    static const QString PasswordStatusPrefix;
     // At most this many packages are listed for a query.
     static constexpr int PackageRows = 60;
 
@@ -813,4 +820,38 @@ private:
     QList<RootSearch::Section> sshSections(const QString &query, const RootSearch::Context &ctx) const;
     QList<RootSearch::Action> sshActions(const RootSearch::Candidate &c) const;
     Outcome sshAction(const RootSearch::Candidate &c, const QString &action);
+
+    // The password manager's vault as last listed: its entries without
+    // their secrets, or why there are none (loading, locked, login,
+    // missing, error, empty). Bitwarden's session key is kept in memory
+    // only, until the vault locks again.
+    struct Vault {
+        Passwords::Manager manager = Passwords::Manager::None;
+        QString state;
+        QString error = {};
+        QList<Passwords::Entry> entries = {};
+    };
+    Vault m_vault;
+    QString m_bwSession;
+    QTimer m_vaultLock;
+    // The wl-copy that holds a copied secret until it is cleared.
+    int m_secretJob = 0;
+    Passwords::Manager passwordManager() const;
+    QString passwordStore() const;
+    bool hasProgram(const QString &name) const;
+    void readVault();
+    void lockVault();
+    void touchVault();
+    // Runs a manager's tool: bw with the session key on its standard input.
+    void runVault(const QStringList &arguments, std::function<void(int, const QByteArray &, const QByteArray &)> done);
+    const Passwords::Entry *vaultEntry(const QString &id) const;
+    std::optional<RootSearch::Candidate> passwordCandidate(const QString &id) const;
+    QList<RootSearch::Section> passwordSections(const QString &query, const RootSearch::Context &ctx) const;
+    QList<RootSearch::Action> passwordActions(const RootSearch::Candidate &c) const;
+    Outcome passwordAction(const RootSearch::Candidate &c, const QString &action, const QHash<QString, QString> &arguments);
+    using SecretDone = std::function<void(const QString &value, const QString &error)>;
+    // A secret of an entry (password, user or totp), asked for now and kept
+    // nowhere.
+    void fetchSecret(const Passwords::Entry &entry, const QString &field, SecretDone done);
+    void copySecret(const QString &secret);
 };

@@ -684,6 +684,7 @@ ApplicationWindow {
                     : launcher.viewKind === "packages" ? qsTr("Type a package's name or what it does")
                     : launcher.viewKind === "aur" ? qsTr("Searching the AUR…")
                     : launcher.viewKind === "ssh-hosts" ? qsTr("No hosts in ~/.ssh/config")
+                    : launcher.viewKind === "passwords" && launcher.query.length === 0 ? qsTr("Opening the vault…")
                     : launcher.viewKind === "ai" ? qsTr("Type a question, then press ↵")
                     : launcher.viewKind === "windows" ? qsTr("No open windows")
                     : qsTr("No results")

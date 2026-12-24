@@ -332,6 +332,8 @@ QString Launcher::placeholder() const {
         return tr("Search the results…");
     if (view.kind == "ssh-hosts")
         return tr("Search hosts…");
+    if (view.kind == "passwords")
+        return tr("Search passwords…");
     return tr("Search for apps and commands…");
 }
 
@@ -535,7 +537,7 @@ void Launcher::refresh() {
             // Never shown, not even here.
             row.title = view.title;
             row.glyph = QStringLiteral(u"\uf023");
-            row.action = view.action == "save-key" ? tr("Save Key") : tr("Connect");
+            row.action = view.action == "save-key" ? tr("Save Key") : view.action == "unlock" ? tr("Unlock") : tr("Connect");
         } else {
             row.title = view.title;
             row.subtitle = m_query.trimmed();
@@ -976,8 +978,18 @@ bool Launcher::runShortcut(const QString &action) {
     const QString id = selectedId();
     if (id.isEmpty() || id == InputRow)
         return false;
-    for (const RootSearch::Action &candidate : m_backend->actions(id, m_query)) {
-        const bool matches = action == "copy"              ? candidate.id.startsWith("copy-")
+    const QList<RootSearch::Action> actions = m_backend->actions(id, m_query);
+    // Ctrl+Shift+C is the copy that says so, else the row's first copy;
+    // a deeplink is copied only when asked for.
+    if (action == "copy") {
+        for (const RootSearch::Action &candidate : actions)
+            if (candidate.shortcut == "Ctrl Shift C") {
+                perform(id, candidate.id);
+                return true;
+            }
+    }
+    for (const RootSearch::Action &candidate : actions) {
+        const bool matches = action == "copy" ? candidate.id.startsWith("copy-") && candidate.id != "copy-deeplink"
                              : action == "favorite-toggle" ? candidate.id == "favorite-add" || candidate.id == "favorite-remove"
                                                            : candidate.id == action;
         if (matches) {

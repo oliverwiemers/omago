@@ -261,6 +261,15 @@ Config Config::parse(const QByteArray &toml, QStringList *problems, bool *readab
         if (config.notesFile.trimmed().isEmpty())
             config.notesFile = Config().notesFile;
     }
+    if (const toml::table *table = top.table("passwords")) {
+        Section passwords(*table, "passwords", problems);
+        passwords.boolean("enabled", &config.passwords);
+        passwords.string("manager", &config.passwordsManager, {"auto", "pass", "rbw", "bw", "op"});
+        passwords.string("store", &config.passwordsStore);
+        passwords.whole("clear_after", &config.passwordsClearAfter, 0, 600);
+        passwords.whole("lock_after", &config.passwordsLockAfter, 0, 1440);
+        passwords.done();
+    }
     if (const toml::table *table = top.table("windows")) {
         Section windows(*table, "windows", problems);
         windows.whole("screen_gap", &config.screenGap, 0, 500);

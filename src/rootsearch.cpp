@@ -385,6 +385,10 @@ QList<RootSearch::Candidate> RootSearch::builtins() {
             {"ai", "openai", "gpt", "openrouter", "key", "api", "token", "setup"});
     command("ai-forget-keys", Text::tr("Forget AI API Keys"), "Forget AI API Keys", Text::tr("AI"), QStringLiteral(u"\uf084"),
             {"ai", "key", "keys", "api", "forget", "remove", "delete", "keyring"});
+    // The password manager's vault, read by its own command-line tool.
+    command("search-passwords", Text::tr("Search Passwords"), "Search Passwords", Text::tr("Passwords"), QStringLiteral(u"\uf023"),
+            {"password", "passwords", "vault", "bitwarden", "1password", "pass", "login", "otp", "totp", "2fa", "username"})
+        .view = "passwords";
     // The daily note: "note …" in the search adds to it.
     command("daily-note-add", Text::tr("Add to Daily Note"), "Add to Daily Note", Text::tr("Notes"), QStringLiteral(u"\uf249"),
             {"note", "notes", "daily", "journal", "capture", "jot", "write", "log", "today"});

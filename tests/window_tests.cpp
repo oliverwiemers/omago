@@ -629,6 +629,33 @@ private slots:
         QVERIFY2(f.warnings.isEmpty(), qPrintable(f.warnings.join('\n')));
     }
 
+    void aPasswordIsCopiedFromTheVaultAndClearedAfter() {
+        Fixture f;
+        f.platform.respond = [](const Support::FakePlatform::Call &call) -> std::optional<Support::FakePlatform::Answer> {
+            if (call.program != "rbw")
+                return std::nullopt;
+            return Support::FakePlatform::Answer{0, Demo::output(call.program, call.arguments, call.input), {}};
+        };
+        QVERIFY(f.open());
+        type(f.window, "search passwords");
+        QTRY_COMPARE(f.launcher.selectedId(), QString("builtin:search-passwords"));
+        QTest::keyClick(f.window, Qt::Key_Return);
+        QCOMPARE(f.launcher.viewKind(), QString("passwords"));
+        QCOMPARE(f.launcher.placeholder(), QString("Search passwords…"));
+        // The demo's made-up vault, in rbw.
+        QTRY_COMPARE(f.launcher.selectedId(), QString("password:rbw:4d5e6f7a-8b9c-4d0e-1f2a-3b4c5d6e7f8a"));
+        type(f.window, "harb");
+        QTRY_COMPARE(f.launcher.selectedId(), QString("password:rbw:0d5e3c1a-7f2b-4e8d-9a61-3b2c4d5e6f70"));
+        QTest::keyClick(f.window, Qt::Key_Return);
+        QVERIFY(!f.launcher.shown());
+        QTRY_COMPARE(f.platform.streams.size(), 1);
+        QCOMPARE(f.platform.streams[0].call.arguments, (QStringList{"--foreground", "--sensitive"}));
+        QCOMPARE(f.platform.streams[0].call.input, QByteArray("made-up-0d5e3c1a"));
+        f.platform.flush();
+        QVERIFY(f.platform.streams[0].stopped);
+        QVERIFY2(f.warnings.isEmpty(), qPrintable(f.warnings.join('\n')));
+    }
+
     void aLinkSearchesOrOpensButAsksBeforeItRunsAnything() {
         Fixture f;
         // A search, typed in the window.

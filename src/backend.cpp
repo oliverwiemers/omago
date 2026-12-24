@@ -389,6 +389,8 @@ QList<RootSearch::Section> Backend::sections(const View &view, const QString &qu
         return aurSections(view, query, ctx);
     if (view.kind == "ssh-hosts")
         return sshSections(query, ctx);
+    if (view.kind == "passwords")
+        return passwordSections(query, ctx);
     if (view.kind == "script-filter") {
         const Scripts::Command *command = m_sources.scripts ? m_sources.scripts->command(m_filter.path) : nullptr;
         if (!command || view.commandId != m_filter.path)
@@ -555,6 +557,8 @@ std::optional<RootSearch::Candidate> Backend::candidate(const QString &id, const
         return reminderCandidate(id, query);
     if (id == NoteId)
         return noteCandidate(query);
+    if (id.startsWith(PasswordPrefix) || id.startsWith(PasswordStatusPrefix))
+        return passwordCandidate(id);
     if (id.startsWith(Processes::Prefix))
         return processCandidate(id);
     if (id.startsWith(PackagePrefix) || id.startsWith(AurPrefix) || id == AurSearchId)
@@ -686,6 +690,10 @@ QList<RootSearch::Action> Backend::actions(const QString &id, const QString &que
     if (id == ReminderId || id.startsWith(ReminderPrefix)) {
         const auto c = reminderCandidate(id, query);
         return c ? reminderActions(*c) : QList<RootSearch::Action>();
+    }
+    if (id.startsWith(PasswordPrefix) || id.startsWith(PasswordStatusPrefix)) {
+        const auto c = passwordCandidate(id);
+        return c ? passwordActions(*c) : QList<RootSearch::Action>();
     }
     if (id == NoteId) {
         if (!noteCandidate(query))
@@ -861,6 +869,8 @@ Outcome Backend::perform(const QString &id, const QString &action, const QString
         return deviceAction(c, action, arguments);
     if (c.kind == "reminder" || c.kind == "pending-reminder")
         return reminderAction(c, action, query);
+    if (c.kind == "password" || c.kind == "password-status")
+        return passwordAction(c, action, arguments);
     if (c.kind == "note") {
         if (action != "open" && action != "open-note")
             return failure(tr("Unknown action %1").arg(action));
@@ -1250,6 +1260,11 @@ Outcome Backend::openView(const RootSearch::Candidate &c) {
         readPackages();
     if (view.kind == "ssh-hosts")
         readSshHosts();
+    if (view.kind == "passwords") {
+        if (!m_config.passwords)
+            return failure(tr("Search Passwords is turned off"), tr("[passwords] enabled is false in config.toml"));
+        readVault();
+    }
     if (view.kind == "ai") {
         if (!m_config.ai)
             return failure(tr("AI is turned off"), tr("[ai] enabled is false in config.toml"));

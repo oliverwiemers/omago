@@ -777,8 +777,9 @@ Demo::Files Demo::populate(const QString &root, const Paths &paths) {
     write(files.menu.defaults, QByteArray(menu));
     // Programs `>` completes, as empty files: none of them is run.
     files.programs = root + "/bin";
+    // rbw too, so Search Passwords has a made-up vault to read.
     for (const char *program : {"bat", "btop", "bash", "git", "grep", "htop", "journalctl", "ls", "lsblk", "lsof",
-                                "nvim", "systemctl", "uptime"}) {
+                                "nvim", "rbw", "systemctl", "uptime"}) {
         const QString path = files.programs + "/" + program;
         write(path, QByteArray());
         QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
@@ -1042,6 +1043,47 @@ QList<MediaPlayers::Player> Demo::players() {
     return {radio, podcast};
 }
 
+namespace {
+
+// Search Passwords' made-up vault: ids, names, users and folders, and a
+// made-up password and one-time code for each.
+const struct {
+    const char *id;
+    const char *name;
+    const char *user;
+    const char *folder;
+    const char *url;
+    const char *totp;
+} vault[] = {
+    {"0d5e3c1a-7f2b-4e8d-9a61-3b2c4d5e6f70", "Harbour Bank", "ada@example.org", "Finance", "https://bank.example", "JBSWY3DPEHPK3PXP"},
+    {"1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d", "Mastodon", "@ada@tide.example", "Social", "https://tide.example", ""},
+    {"2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e", "Lighthouse Router", "admin", "Home", "http://192.168.1.1", ""},
+    {"3c4d5e6f-7a8b-4c9d-0e1f-2a3b4c5d6e7f", "Tide Tables Cloud", "ada", "Work", "https://tides.example", "GEZDGNBVGY3TQOJQ"},
+    {"4d5e6f7a-8b9c-4d0e-1f2a-3b4c5d6e7f8a", "Ferry Tickets", "ada.l", "", "https://ferry.example", ""},
+};
+
+QByteArray vaultList() {
+    QByteArray out;
+    for (const auto &entry : vault)
+        out += QByteArray(entry.id) + '\t' + entry.name + '\t' + entry.user + '\t' + entry.folder + '\n';
+    return out;
+}
+
+QByteArray vaultEntry(const QString &id) {
+    for (const auto &entry : vault) {
+        if (id != QLatin1String(entry.id))
+            continue;
+        const QJsonObject data{{"username", entry.user},
+                               {"password", QStringLiteral("made-up-%1").arg(QString::fromLatin1(entry.id).left(8))},
+                               {"totp", *entry.totp ? QJsonValue(entry.totp) : QJsonValue()},
+                               {"uris", QJsonArray{QJsonObject{{"uri", entry.url}}}}};
+        return QJsonDocument(QJsonObject{{"id", entry.id}, {"name", entry.name}, {"data", data}}).toJson(QJsonDocument::Compact);
+    }
+    return QByteArray();
+}
+
+} // namespace
+
 QByteArray Demo::output(const QString &program, const QStringList &arguments, const QByteArray &input) {
     if (const QString file = scriptFile(program, arguments); !file.isEmpty())
         return scriptOutput(file, arguments.mid(5), input);
@@ -1081,6 +1123,11 @@ QByteArray Demo::output(const QString &program, const QStringList &arguments, co
         return aiAnswer(input);
     if (program == "curl")
         return rates();
+    // A made-up vault in rbw, unlocked.
+    if (program == "rbw" && arguments.value(0) == "list")
+        return vaultList();
+    if (program == "rbw" && arguments.value(0) == "get")
+        return vaultEntry(arguments.value(arguments.size() - 1));
     // A made-up key for Claude, so the demo can ask.
     if (program == "secret-tool" && arguments.value(0) == "lookup")
         return arguments.contains("anthropic") ? "sk-ant-demo-made-up\n" : QByteArray();
