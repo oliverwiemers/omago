@@ -22,6 +22,7 @@
 #include "exchangerates.h"
 #include "fakehyprland.h"
 #include "hyprland.h"
+#include "media.h"
 #include "icons.h"
 #include "jsonstore.h"
 #include "launcher.h"
@@ -117,6 +118,7 @@ struct Fixture {
     std::unique_ptr<FileIndex> fileIndex;
     std::unique_ptr<Thumbnailer> thumbnails;
     QString home;
+    std::unique_ptr<MediaPlayers> media = std::make_unique<MediaPlayers>();
     std::unique_ptr<Backend> backend;
     std::unique_ptr<JsonStore> state;
     Launcher launcher;
@@ -172,7 +174,8 @@ struct Fixture {
         backend = std::make_unique<Backend>(Backend::Sources{apps.get(), menu.get(), commands.get(), frecency.get(),
                                                              calculator.get(), rates.get(), windows.get(), themes.get(),
                                                              clipboard.get(), emoji.get(), scripts.get(), snippets.get(), quicklinks.get(),
-                                                             bookmarks.get(), fileIndex.get(), thumbnails.get()},
+                                                             bookmarks.get(), fileIndex.get(), thumbnails.get(),
+                                                             media.get()},
                                             &platform, hyprland, dir.path() + "/runtime");
         backend->setProgramPath(files.programs);
         backend->setMimeapps(files.mimeapps);

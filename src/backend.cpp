@@ -26,6 +26,7 @@
 #include "hyprland.h"
 #include "omarchymenu.h"
 #include "paths.h"
+#include "media.h"
 #include "platform.h"
 #include "quicklinks.h"
 #include "scriptsource.h"
@@ -135,6 +136,9 @@ Backend::Backend(const Sources &sources, Platform *platform, Hyprland *hyprland,
     // Inline scripts are asked again while the window is up, never behind it.
     m_inlineTimer.setInterval(inlineCheckMs);
     connect(&m_inlineTimer, &QTimer::timeout, this, &Backend::refreshInline);
+    // What is playing shows in the media commands' rows.
+    if (m_sources.media)
+        connect(m_sources.media, &MediaPlayers::changed, this, &Backend::changed);
     m_translationTimer.setSingleShot(true);
     connect(&m_translationTimer, &QTimer::timeout, this, [this] {
         if (const auto ask = m_translationAsk) {
@@ -364,6 +368,8 @@ QList<RootSearch::Section> Backend::sections(const View &view, const QString &qu
         return textSections(query, ctx);
     if (view.kind == "translate")
         return translateSections(query);
+    if (view.kind == "audio-outputs" || view.kind == "audio-inputs")
+        return audioSections(view.kind == "audio-inputs", query, ctx);
     if (view.kind == "script-filter") {
         const Scripts::Command *command = m_sources.scripts ? m_sources.scripts->command(m_filter.path) : nullptr;
         if (!command || view.commandId != m_filter.path)
@@ -432,6 +438,11 @@ QList<RootSearch::Section> Backend::sections(const View &view, const QString &qu
     // calculator's answer would be.
     if (const auto request = rootTranslation(query))
         sections.prepend(RootSearch::Section{QStringLiteral("translation"), tr("Translation"), {translationCard(*request)}});
+    if (const auto volume = volumeCandidate(query))
+        sections.prepend(RootSearch::Section{QStringLiteral("volume"), tr("Volume"), {*volume}});
+    for (RootSearch::Section &section : sections)
+        for (RootSearch::Candidate &row : section.rows)
+            decorateSystem(&row);
     // Up to five files below the results, from the index; a project is
     // listed among the results already.
     if (m_fileAsk && m_fileAsk->limit > RootFiles && !query.trimmed().isEmpty()) {
@@ -501,6 +512,10 @@ std::optional<RootSearch::Candidate> Backend::candidate(const QString &id, const
     }
     if (id.startsWith(TranslatePrefix))
         return translateCandidate(id);
+    if (id == VolumeId)
+        return volumeCandidate(query);
+    if (id.startsWith(AudioOutputPrefix) || id.startsWith(AudioInputPrefix))
+        return audioCandidate(id);
     if (id == TypedTextId) {
         if (query.trimmed().isEmpty())
             return std::nullopt;
@@ -556,7 +571,9 @@ std::optional<RootSearch::Candidate> Backend::candidate(const QString &id, const
             return fileCandidate(id);
         return std::nullopt;
     }
-    return RootSearch::decorate(m_candidates.at(*at), context());
+    RootSearch::Candidate c = RootSearch::decorate(m_candidates.at(*at), context());
+    decorateSystem(&c);
+    return c;
 }
 
 QList<RootSearch::Action> Backend::actions(const QString &id, const QString &query) const {
@@ -609,6 +626,13 @@ QList<RootSearch::Action> Backend::actions(const QString &id, const QString &que
     }
     if (id == TypedTextId)
         return {RootSearch::Action{"open", tr("Text Actions"), "↵", "primary", QStringLiteral(u"\uf246")}};
+    if (id == VolumeId || id.startsWith(AudioOutputPrefix) || id.startsWith(AudioInputPrefix)) {
+        const auto c = candidate(id, query);
+        if (!c)
+            return {};
+        const QString title = id == VolumeId ? c->title : tr("Switch to %1").arg(c->title);
+        return {RootSearch::Action{"open", title, "↵", "primary", c->glyph}};
+    }
     if (id == TranslationId || id.startsWith(TranslatePrefix)) {
         const auto c = candidate(id, query);
         return c ? translationActions(*c) : QList<RootSearch::Action>();
@@ -718,6 +742,22 @@ Outcome Backend::perform(const QString &id, const QString &action, const QString
         return textAction(c, action);
     if (c.kind == "translation" || c.kind == "translation-result" || c.kind == "translate-language")
         return translationAction(c, action, query);
+    if (c.kind == "volume")
+        return volumeAction(query);
+    if (c.kind == "audio-output" || c.kind == "audio-input")
+        return audioAction(c, action);
+    if (id.startsWith("builtin:media-") && action == "open") {
+        visit();
+        return mediaAction(id);
+    }
+    if ((id == "builtin:toggle-mute" || id == "builtin:toggle-microphone") && action == "open") {
+        visit();
+        const QStringList command = id == "builtin:toggle-mute" ? QStringList{"omarchy-audio-output-volume", "mute-toggle"}
+                                                                : QStringList{"omarchy-audio-input-mute"};
+        if (!start(command))
+            return failure(tr("%1 could not be started").arg(command.first()));
+        return done;
+    }
     if (id == "builtin:translate" && action == "open") {
         if (!m_config.translate)
             return failure(tr("Translation is turned off"), tr("[translate] enabled is false in config.toml"));
@@ -1031,6 +1071,8 @@ Outcome Backend::openView(const RootSearch::Candidate &c) {
     // meanwhile, and the view opens on the current theme.
     if (view.kind == "windows" && m_sources.windows)
         m_sources.windows->refreshClients();
+    if (view.kind == "audio-outputs" || view.kind == "audio-inputs")
+        readAudio(view.kind == "audio-inputs");
     if (view.kind == "themes" && m_sources.themes) {
         m_sources.themes->refresh();
         if (!m_sources.themes->current().isEmpty())

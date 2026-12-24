@@ -55,6 +55,34 @@ QByteArray translated(const QStringList &arguments, const QByteArray &input) {
     return QJsonDocument(root).toJson(QJsonDocument::Compact);
 }
 
+// Made-up speakers, headphones and microphones, as pactl lists them.
+QByteArray audioDevices(bool sources) {
+    auto device = [](int index, const char *name, const char *description, int volume, bool mute, const char *availability,
+                     const char *monitorOf = "n/a") {
+        QJsonObject channel{{"value", volume * 65536 / 100}, {"value_percent", QStringLiteral("%1%").arg(volume)}};
+        return QJsonObject{{"index", index},
+                           {"name", name},
+                           {"description", description},
+                           {"mute", mute},
+                           {"monitor_of_sink", monitorOf},
+                           {"volume", QJsonObject{{"front-left", channel}, {"front-right", channel}}},
+                           {"ports", QJsonArray{QJsonObject{{"name", "port"}, {"availability", availability}}}}};
+    };
+    QJsonArray all;
+    if (sources) {
+        all << device(61, "alsa_input.pci-0000_00_1f.3.analog-stereo", "Built-in Microphone", 60, false, "available");
+        all << device(72, "bluez_input.tide-buds", "Tide Buds", 80, false, "unknown");
+        all << device(62, "alsa_output.pci-0000_00_1f.3.analog-stereo.monitor", "Monitor of Built-in Speakers", 100, false,
+                      "unknown", "alsa_output.pci-0000_00_1f.3.analog-stereo");
+    } else {
+        all << device(48, "alsa_output.pci-0000_00_1f.3.analog-stereo", "Built-in Speakers", 40, false, "available");
+        all << device(71, "bluez_output.tide-buds", "Tide Buds", 65, false, "unknown");
+        all << device(53, "alsa_output.usb-harbour-dac.analog-stereo", "Harbour USB DAC", 0, true, "available");
+        all << device(54, "alsa_output.pci-0000_01_00.1.hdmi-stereo", "HDMI Output", 100, false, "not available");
+    }
+    return QJsonDocument(all).toJson(QJsonDocument::Compact);
+}
+
 QByteArray rates() {
     QByteArray xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<gesmes:Envelope "
                      "xmlns:gesmes=\"http://www.gesmes.org/xml/2002-08-01\" "
@@ -878,6 +906,23 @@ QByteArray Demo::pickInput(bool files) {
            "fix/emoji-skin-tones\ndocs/readme-shortcuts\nrelease/0.2\nexperiment/quicklinks\n";
 }
 
+QList<MediaPlayers::Player> Demo::players() {
+    MediaPlayers::Player radio;
+    radio.service = QStringLiteral("org.mpris.MediaPlayer2.tideradio");
+    radio.identity = QStringLiteral("Tide Radio");
+    radio.status = QStringLiteral("Playing");
+    radio.title = QStringLiteral("Harbour Lights");
+    radio.artist = QStringLiteral("The Low Tides");
+    radio.changed = 2;
+    MediaPlayers::Player podcast;
+    podcast.service = QStringLiteral("org.mpris.MediaPlayer2.chromium.instance4242");
+    podcast.identity = QStringLiteral("Chromium");
+    podcast.status = QStringLiteral("Paused");
+    podcast.title = QStringLiteral("Knots for Beginners");
+    podcast.changed = 1;
+    return {radio, podcast};
+}
+
 QByteArray Demo::output(const QString &program, const QStringList &arguments, const QByteArray &input) {
     if (const QString file = scriptFile(program, arguments); !file.isEmpty())
         return scriptOutput(file, arguments.mid(5), input);
@@ -899,6 +944,18 @@ QByteArray Demo::output(const QString &program, const QStringList &arguments, co
         return translated(arguments, input);
     if (program == "curl")
         return rates();
+    if (program == "pactl") {
+        if (arguments.contains("get-default-sink"))
+            return "alsa_output.pci-0000_00_1f.3.analog-stereo\n";
+        if (arguments.contains("get-default-source"))
+            return "alsa_input.pci-0000_00_1f.3.analog-stereo\n";
+        if (arguments.contains("get-sink-volume"))
+            return "Volume: front-left: 26214 /  40% / -23.88 dB,   front-right: 26214 /  40% / -23.88 dB\n";
+        if (arguments.contains("list"))
+            return audioDevices(arguments.contains("sources"));
+    }
+    if (program == "omarchy-audio-output-sink")
+        return "alsa_output.pci-0000_00_1f.3.analog-stereo\n";
     // What is selected and copied on the made-up desktop: a line of text,
     // and some JSON on the clipboard.
     if (program == "wl-paste") {

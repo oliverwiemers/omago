@@ -132,6 +132,7 @@
     "one": "Atmosphäre",
     "other": "Atmosphären"
   },
+  "Audio": "Audio",
   "Audio & Video": "Audio & Video",
   "Australian Dollar": "Australischer Dollar",
   "Azerbaijani": "Aserbaidschanisch",
@@ -516,6 +517,7 @@
     "one": "In %Ln Tag",
     "other": "In %Ln Tagen"
   },
+  "In Use": "In Gebrauch",
   "Inches": {
     "one": "Zoll",
     "other": "Zoll"
@@ -669,6 +671,7 @@
     "one": "Mebibyte",
     "other": "Mebibyte"
   },
+  "Media": "Medien",
   "Medium": "Mittel",
   "Medium-Dark": "Mitteldunkel",
   "Medium-Light": "Mittelhell",
@@ -809,6 +812,9 @@
   "Moved Up": "Nach oben verschoben",
   "Moved to Trash": "In den Papierkorb verschoben",
   "Moving": "Bewegen",
+  "Mute or Unmute Audio": "Ton stumm schalten oder einschalten",
+  "Mute or Unmute Microphone": "Mikrofon stumm schalten oder einschalten",
+  "Muted": "Stumm",
   "Name": "Name",
   "Name, text and keyword in turn": "Name, Text und Stichwort der Reihe nach",
   "Nanometers": {
@@ -832,6 +838,7 @@
     "other": "Newton"
   },
   "Next Monitor": "Nächster Monitor",
+  "Next Track": "Nächster Titel",
   "No Calculations Yet": "Noch keine Rechnungen",
   "No Clipboard Entries": "Keine Einträge in der Zwischenablage",
   "No QR code found": "Kein QR-Code gefunden",
@@ -839,6 +846,7 @@
   "No actions": "Keine Aktionen",
   "No alias": "Kein Alias",
   "No focused window": "Kein Fenster im Fokus",
+  "No media player is running": "Kein Mediaplayer läuft",
   "No monitor for the focused window": "Kein Monitor für das Fenster im Fokus",
   "No open windows": "Keine offenen Fenster",
   "No results": "Keine Treffer",
@@ -911,6 +919,8 @@
   "Paste the answer": "Die Antwort einfügen",
   "Paste to %1": "In %1 einfügen",
   "Paste to Active App": "In die aktive App einfügen",
+  "Pause Media": "Wiedergabe anhalten",
+  "Paused": "Angehalten",
   "Pebibytes": {
     "one": "Pebibyte",
     "other": "Pebibyte"
@@ -954,6 +964,9 @@
     "one": "Pixel",
     "other": "Pixel"
   },
+  "Play Media": "Wiedergabe starten",
+  "Play or Pause Media": "Wiedergabe starten oder anhalten",
+  "Playing": "Wird abgespielt",
   "Points": {
     "one": "Punkt",
     "other": "Punkte"
@@ -972,6 +985,7 @@
   "Prague": "Prag",
   "Preview": "Vorschau",
   "Previous Monitor": "Vorheriger Monitor",
+  "Previous Track": "Vorheriger Titel",
   "Private Window": "Privates Fenster",
   "Program": "Programm",
   "Project": "Projekt",
@@ -1071,6 +1085,7 @@
   "Search bookmarks…": "Lesezeichen durchsuchen…",
   "Search by name or keyword…": "Nach Name oder Stichwort suchen…",
   "Search calculations…": "Rechnungen durchsuchen…",
+  "Search devices…": "Geräte durchsuchen…",
   "Search files, or type a path…": "Dateien durchsuchen, oder einen Pfad tippen…",
   "Search for apps and commands…": "Apps und Befehle suchen…",
   "Search text actions…": "Textaktionen durchsuchen…",
@@ -1086,6 +1101,7 @@
   "Serbian": "Serbisch",
   "Service": "Dienst",
   "Set Alias": "Alias festlegen",
+  "Set Volume to %1%": "Lautstärke auf %1 % stellen",
   "Share with LocalSend": "Mit LocalSend teilen",
   "Shekel": "Schekel",
   "Shell": "Shell",
@@ -1162,8 +1178,11 @@
   "Swedish": "Schwedisch",
   "Swedish Krona": "Schwedische Krone",
   "Swiss Franc": "Schweizer Franken",
+  "Switch Audio Input": "Audioeingang wechseln",
+  "Switch Audio Output": "Audioausgang wechseln",
   "Switch Theme": "Design wechseln",
   "Switch Windows": "Fenster wechseln",
+  "Switch to %1": "Zu %1 wechseln",
   "Switch to Window": "Zum Fenster wechseln",
   "Symbols": "Symbole",
   "Tablespoons": {
@@ -1201,11 +1220,13 @@
   "Text actions on the entry": "Textaktionen für den Eintrag",
   "Thai": "Thailändisch",
   "Thai Baht": "Thailändischer Baht",
+  "That isn't a volume": "Das ist keine Lautstärke",
   "The alias can't be saved": "Der Alias kann nicht gespeichert werden",
   "The answer held no rates": "Die Antwort enthielt keine Kurse",
   "The browser could not be opened": "Der Browser konnte nicht geöffnet werden",
   "The clipboard can't be read": "Die Zwischenablage kann nicht gelesen werden",
   "The clipboard holds no text": "In der Zwischenablage ist kein Text",
+  "The device is gone": "Das Gerät ist nicht mehr da",
   "The entry's file is missing": "Die Datei des Eintrags fehlt",
   "The exchange rates could not be fetched: %1": "Die Wechselkurse konnten nicht abgerufen werden: %1",
   "The exchange rates could not be kept: %1": "Die Wechselkurse konnten nicht gespeichert werden: %1",
@@ -1229,6 +1250,7 @@
   "The themes could not be listed: %1": "Die Designs konnten nicht aufgelistet werden: %1",
   "The toast's actions": "Aktionen der Meldung",
   "The translation isn't there yet": "Die Übersetzung ist noch nicht da",
+  "The volume could not be read": "Die Lautstärke ließ sich nicht lesen",
   "The window has closed": "Das Fenster wurde geschlossen",
   "Theme": "Design",
   "There is no command %1": "Es gibt keinen Befehl %1",
@@ -1293,6 +1315,8 @@
   "Trim Spaces": "Leerraum am Rand entfernen",
   "Turkish": "Türkisch",
   "Turkish Lira": "Türkische Lira",
+  "Turn Volume Down by %1%": "Lautstärke um %1 % senken",
+  "Turn Volume Up by %1%": "Lautstärke um %1 % erhöhen",
   "Turns": {
     "one": "Umdrehung",
     "other": "Umdrehungen"
@@ -1329,6 +1353,7 @@
     "one": "Volt",
     "other": "Volt"
   },
+  "Volume": "Lautstärke",
   "Waiting for output…": "Warte auf Ausgabe…",
   "Waiting for the script…": "Warte auf das Skript…",
   "Warsaw": "Warschau",
@@ -1423,6 +1448,7 @@
   "omarchy-shell could not be started": "omarchy-shell konnte nicht gestartet werden",
   "omarchy-theme-set could not be started": "omarchy-theme-set konnte nicht gestartet werden",
   "omarchy-theme-switcher could not be started": "omarchy-theme-switcher konnte nicht gestartet werden",
+  "pactl isn't installed": "pactl ist nicht installiert",
   "pints": {
     "one": "Pint",
     "other": "Pints"

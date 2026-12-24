@@ -321,6 +321,24 @@ QList<RootSearch::Candidate> RootSearch::builtins() {
             {"selection", "selected", "text", "transform", "case", "uppercase", "lowercase", "encode", "decode", "actions"});
     command("clipboard-text-actions", Text::tr("Text Actions on Clipboard"), "Text Actions on Clipboard", Text::tr("Text"),
             QStringLiteral(u"\uf0ea"), {"clipboard", "text", "transform", "case", "encode", "decode", "actions"});
+    // Audio, through Omarchy's commands; "vol 40" sets the volume.
+    command("audio-output", Text::tr("Switch Audio Output"), "Switch Audio Output", Text::tr("Audio"),
+            QStringLiteral(u"\uf028"), {"audio", "output", "speakers", "headphones", "sound", "sink", "device"})
+        .view = "audio-outputs";
+    command("audio-input", Text::tr("Switch Audio Input"), "Switch Audio Input", Text::tr("Audio"), QStringLiteral(u"\uf130"),
+            {"audio", "input", "microphone", "mic", "source", "device"})
+        .view = "audio-inputs";
+    command("toggle-mute", Text::tr("Mute or Unmute Audio"), "Mute or Unmute Audio", Text::tr("Audio"),
+            QStringLiteral(u"\uf026"), {"mute", "unmute", "sound", "volume", "audio", "silence"});
+    command("toggle-microphone", Text::tr("Mute or Unmute Microphone"), "Mute or Unmute Microphone", Text::tr("Audio"),
+            QStringLiteral(u"\uf131"), {"mute", "unmute", "microphone", "mic", "input"});
+    // The media player in front, over MPRIS; its rows say what plays.
+    command("media-play-pause", Text::tr("Play or Pause Media"), "Play or Pause Media", Text::tr("Media"),
+            QStringLiteral(u"\uf04b"), {"play", "pause", "resume", "music", "media", "song", "player"});
+    command("media-next", Text::tr("Next Track"), "Next Track", Text::tr("Media"), QStringLiteral(u"\uf051"),
+            {"next", "skip", "track", "song", "music", "media"});
+    command("media-previous", Text::tr("Previous Track"), "Previous Track", Text::tr("Media"), QStringLiteral(u"\uf048"),
+            {"previous", "back", "track", "song", "music", "media"});
     // Puts "translate " in the search field, to type the text after.
     command("translate", Text::tr("Translate"), "Translate", Text::tr("Text"), QStringLiteral(u"\uf1ab"),
             {"translate", "translation", "language", "google"});

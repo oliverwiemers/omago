@@ -10,6 +10,7 @@
 #include <functional>
 #include <optional>
 
+#include "audio.h"
 #include "clipboardhistory.h"
 #include "config.h"
 #include "files.h"
@@ -30,6 +31,7 @@ class EmojiStore;
 class ExchangeRates;
 class FileIndex;
 class FrecencyStore;
+class MediaPlayers;
 class Hyprland;
 class MenuSource;
 class Platform;
@@ -135,6 +137,7 @@ public:
         BookmarkSource *bookmarks = nullptr;
         FileIndex *files = nullptr;
         Thumbnailer *thumbnails = nullptr;
+        MediaPlayers *media = nullptr;
     };
 
     Backend(const Sources &sources, Platform *platform, Hyprland *hyprland, const QString &runtimeDirectory,
@@ -296,6 +299,12 @@ public:
     // Where a translation goes when no language is named: [translate]
     // language, else the language Omago is shown in.
     QString translationTarget() const;
+
+    // The volume a query asks for ("vol 40"), and the audio views' rows:
+    // audio-output:<sink>, audio-input:<source> (backend_system.cpp).
+    static const QString VolumeId;
+    static const QString AudioOutputPrefix;
+    static const QString AudioInputPrefix;
 
     // Where the redirect pages for web searches are written.
     QString runtimeDirectory() const { return m_runtime; }
@@ -549,4 +558,22 @@ private:
     QList<RootSearch::Action> translationActions(const RootSearch::Candidate &c) const;
     Outcome translationAction(const RootSearch::Candidate &c, const QString &action, const QString &query);
     std::optional<ClipboardHistory::Detail> translateDetail(const QString &id) const;
+
+    // Audio devices as last read, when their view opened.
+    struct AudioState {
+        QList<Audio::Device> devices;
+        bool read = false;
+        QString error = {};
+    };
+    AudioState m_outputs;
+    AudioState m_inputs;
+    void readAudio(bool inputs);
+    QList<RootSearch::Section> audioSections(bool inputs, const QString &query, const RootSearch::Context &ctx) const;
+    std::optional<RootSearch::Candidate> audioCandidate(const QString &id) const;
+    Outcome audioAction(const RootSearch::Candidate &c, const QString &action);
+    std::optional<RootSearch::Candidate> volumeCandidate(const QString &query) const;
+    Outcome volumeAction(const QString &query);
+    // What a command shows of the desktop's state: the media playing.
+    void decorateSystem(RootSearch::Candidate *c) const;
+    Outcome mediaAction(const QString &id);
 };

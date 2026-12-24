@@ -35,6 +35,7 @@
 #include "config.h"
 #include "bookmarks.h"
 #include "demo.h"
+#include "media.h"
 #include "files.h"
 #include "transfer.h"
 #include "hyprland.h"
@@ -250,8 +251,14 @@ int main(int argc, char *argv[]) {
     FileIndex files(home, paths.cache + "/files.idx",
                     demo ? made.recentFile : QFileInfo(paths.data).absolutePath() + "/recently-used.xbel");
     Thumbnailer thumbnails(paths.cache, demo ? QString() : cacheHome);
+    // The media players on the session bus; the demo's are made up.
+    MediaPlayers media;
+    if (demo)
+        media.setPlayers(Demo::players());
+    else
+        media.watch(QDBusConnection::sessionBus());
     Backend backend({&apps, &menu, &commands, &frecency, &calculator, &rates, &windows, &themes, &clipboard, &emoji, &scripts,
-                     &snippets, &quicklinks, &bookmarks, &files, &thumbnails},
+                     &snippets, &quicklinks, &bookmarks, &files, &thumbnails, &media},
                     platform, &hyprland, runtime);
     if (demo) {
         backend.setProgramPath(made.programs);

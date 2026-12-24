@@ -20,6 +20,7 @@
 #include "exchangerates.h"
 #include "fakehyprland.h"
 #include "hyprland.h"
+#include "media.h"
 #include "omarchymenu.h"
 #include "paths.h"
 #include "scriptsource.h"
@@ -71,6 +72,7 @@ struct Desk {
     std::unique_ptr<BookmarkSource> bookmarks;
     std::unique_ptr<FileIndex> files;
     std::unique_ptr<Thumbnailer> thumbnails;
+    std::unique_ptr<MediaPlayers> media = std::make_unique<MediaPlayers>();
     std::unique_ptr<Backend> backend;
     // Until a test lets go, the keyboard stays with Omago.
     QList<std::function<void()>> released;
@@ -128,7 +130,8 @@ struct Desk {
         backend = std::make_unique<Backend>(Backend::Sources{apps.get(), menuSource.get(), commands.get(), frecency.get(),
                                                              calculator.get(), rates.get(), windows.get(), themes.get(),
                                                              clipboard.get(), emoji.get(), scripts.get(), snippets.get(), quicklinks.get(),
-                                                             bookmarks.get(), files.get(), thumbnails.get()},
+                                                             bookmarks.get(), files.get(), thumbnails.get(),
+                                                             media.get()},
                                             &platform, hyprland.get(), dir.path() + "/runtime");
         backend->setMimeapps(dir.path() + "/mimeapps.list");
         backend->setKeyboardRelease([this](std::function<void()> then) {
@@ -943,6 +946,110 @@ private slots:
                 QVERIFY(row.id != "text:translate");
         QVERIFY(desk.backend->sections(root, "translate hello", "all").value(0).id != "translation");
         QVERIFY(desk.backend->perform("builtin:translate", "open", QString()).toast);
+    }
+
+    void audioDevicesAreListedAndSwitched() {
+        Desk desk;
+        desk.platform.respond = [](const Support::FakePlatform::Call &call) -> std::optional<Support::FakePlatform::Answer> {
+            if (call.program == "pactl")
+                return Support::FakePlatform::Answer{0, Demo::output(call.program, call.arguments, call.input), {}};
+            return std::nullopt;
+        };
+        const Outcome opened = desk.backend->perform("builtin:audio-output", "open", QString());
+        QVERIFY(opened.push);
+        QCOMPARE(opened.push->kind, QString("audio-outputs"));
+        const View outputs = *opened.push;
+        auto sections = desk.backend->sections(outputs, QString(), "all");
+        QCOMPARE(sections.size(), 1);
+        // The HDMI output with nothing plugged in is left out; the one in use is checked.
+        QCOMPARE(sections[0].rows.size(), 3);
+        QHash<QString, RootSearch::Candidate> rows;
+        for (const RootSearch::Candidate &row : sections[0].rows)
+            rows.insert(row.id.mid(Backend::AudioOutputPrefix.size()), row);
+        const RootSearch::Candidate speakers = rows.value("alsa_output.pci-0000_00_1f.3.analog-stereo");
+        QCOMPARE(speakers.title, QString("Built-in Speakers"));
+        QCOMPARE(speakers.subtitle, QString("40%"));
+        QVERIFY(speakers.checked);
+        QVERIFY(!rows.value("bluez_output.tide-buds").checked);
+        QCOMPARE(rows.value("alsa_output.usb-harbour-dac.analog-stereo").subtitle, QString("Muted"));
+
+        // Typed, the list narrows; ↵ switches through Omarchy, which moves the streams.
+        sections = desk.backend->sections(outputs, "buds", "all");
+        QCOMPARE(sections.value(0).rows.value(0).id, Backend::AudioOutputPrefix + "bluez_output.tide-buds");
+        QCOMPARE(desk.backend->actions(Backend::AudioOutputPrefix + "bluez_output.tide-buds").value(0).title,
+                 QString("Switch to Tide Buds"));
+        const Outcome switched = desk.backend->perform(Backend::AudioOutputPrefix + "bluez_output.tide-buds", "open", "buds");
+        QVERIFY(switched.close);
+        QCOMPARE(switched.hud, QString("Tide Buds"));
+        QCOMPARE(desk.platform.lastStarted().program, QString("omarchy-audio-output-set-default"));
+        QCOMPARE(desk.platform.lastStarted().arguments, (QStringList{"71", "bluez_output.tide-buds"}));
+
+        // Inputs leave the outputs' monitors out.
+        const Outcome inputs = desk.backend->perform("builtin:audio-input", "open", QString());
+        QVERIFY(inputs.push);
+        sections = desk.backend->sections(*inputs.push, QString(), "all");
+        QCOMPARE(sections.value(0).rows.size(), 2);
+        desk.backend->perform(Backend::AudioInputPrefix + "bluez_input.tide-buds", "open", QString());
+        QCOMPARE(desk.platform.lastStarted().arguments, (QStringList{"72", "bluez_input.tide-buds"}));
+        QCOMPARE(desk.platform.lastStarted().program, QString("omarchy-audio-input-set-default"));
+    }
+
+    void aQuerySetsTheVolume() {
+        Desk desk;
+        desk.platform.respond = [](const Support::FakePlatform::Call &call) -> std::optional<Support::FakePlatform::Answer> {
+            if (call.program == "pactl" || call.program == "omarchy-audio-output-sink")
+                return Support::FakePlatform::Answer{0, Demo::output(call.program, call.arguments, call.input), {}};
+            return std::nullopt;
+        };
+        View root;
+        const auto sections = desk.backend->sections(root, "vol 70", "all");
+        QCOMPARE(sections.value(0).id, QString("volume"));
+        QCOMPARE(sections[0].rows.value(0).id, Backend::VolumeId);
+        QCOMPARE(sections[0].rows.value(0).title, QString("Set Volume to 70%"));
+        // From the 40 % it is at, by Omarchy's step, which shows its OSD.
+        QVERIFY(desk.backend->perform(Backend::VolumeId, "open", "vol 70").close);
+        QCOMPARE(desk.platform.lastStarted().program, QString("omarchy-audio-output-volume"));
+        QCOMPARE(desk.platform.lastStarted().arguments, QStringList{"+30"});
+        desk.backend->perform(Backend::VolumeId, "open", "vol 25");
+        QCOMPARE(desk.platform.lastStarted().arguments, QStringList{"-15"});
+        QCOMPARE(desk.backend->candidate(Backend::VolumeId, "vol -5")->title, QString("Turn Volume Down by 5%"));
+        desk.backend->perform(Backend::VolumeId, "open", "vol +5");
+        QCOMPARE(desk.platform.lastStarted().arguments, QStringList{"+5"});
+        QVERIFY(desk.backend->sections(root, "volvo", "all").value(0).id != "volume");
+
+        desk.backend->perform("builtin:toggle-mute", "open", QString());
+        QCOMPARE(desk.platform.lastStarted().arguments, QStringList{"mute-toggle"});
+        desk.backend->perform("builtin:toggle-microphone", "open", QString());
+        QCOMPARE(desk.platform.lastStarted().program, QString("omarchy-audio-input-mute"));
+    }
+
+    void mediaCommandsActOnThePlayerThatPlays() {
+        Desk desk;
+        // With no player, the rows say what they do, and doing it says why not.
+        QCOMPARE(desk.backend->candidate("builtin:media-play-pause")->title, QString("Play or Pause Media"));
+        const Outcome none = desk.backend->perform("builtin:media-next", "open", QString());
+        QVERIFY(none.toast);
+        QVERIFY(none.toast->failure);
+
+        QSignalSpy changed(desk.backend.get(), &Backend::changed);
+        desk.media->setPlayers(Demo::players());
+        QVERIFY(!changed.isEmpty());
+        const auto playPause = desk.backend->candidate("builtin:media-play-pause");
+        QCOMPARE(playPause->title, QString("Pause Media"));
+        QCOMPARE(playPause->subtitle, QString("Harbour Lights · The Low Tides"));
+        View root;
+        bool listed = false;
+        for (const RootSearch::Section &section : desk.backend->sections(root, "next track", "all"))
+            for (const RootSearch::Candidate &row : section.rows)
+                if (row.id == "builtin:media-next")
+                    listed = row.subtitle == "Harbour Lights · The Low Tides";
+        QVERIFY(listed);
+        const Outcome paused = desk.backend->perform("builtin:media-play-pause", "open", QString());
+        QVERIFY(paused.close);
+        QCOMPARE(paused.hud, QString("Paused"));
+        QCOMPARE(desk.media->sent(), QStringList{"org.mpris.MediaPlayer2.tideradio PlayPause"});
+        desk.backend->perform("builtin:media-previous", "open", QString());
+        QCOMPARE(desk.media->sent().constLast(), QString("org.mpris.MediaPlayer2.tideradio Previous"));
     }
 
     void theSelectionIsReadFromThePrimarySelection() {

@@ -138,6 +138,7 @@
     "other": "Atmospheres"
   },
   "Auckland": "Auckland",
+  "Audio": "Audio",
   "Audio & Video": "Audio & Video",
   "Austin": "Austin",
   "Australian Dollar": "Australian Dollar",
@@ -547,6 +548,7 @@
     "one": "In %Ln day",
     "other": "In %Ln days"
   },
+  "In Use": "In Use",
   "Inches": {
     "one": "Inch",
     "other": "Inches"
@@ -714,6 +716,7 @@
     "one": "Mebibyte",
     "other": "Mebibytes"
   },
+  "Media": "Media",
   "Medium": "Medium",
   "Medium-Dark": "Medium-Dark",
   "Medium-Light": "Medium-Light",
@@ -858,6 +861,9 @@
   "Moved to Trash": "Moved to Trash",
   "Moving": "Moving",
   "Mumbai": "Mumbai",
+  "Mute or Unmute Audio": "Mute or Unmute Audio",
+  "Mute or Unmute Microphone": "Mute or Unmute Microphone",
+  "Muted": "Muted",
   "Nairobi": "Nairobi",
   "Name": "Name",
   "Name, text and keyword in turn": "Name, text and keyword in turn",
@@ -883,6 +889,7 @@
     "other": "Newtons"
   },
   "Next Monitor": "Next Monitor",
+  "Next Track": "Next Track",
   "No Calculations Yet": "No Calculations Yet",
   "No Clipboard Entries": "No Clipboard Entries",
   "No QR code found": "No QR code found",
@@ -890,6 +897,7 @@
   "No actions": "No actions",
   "No alias": "No alias",
   "No focused window": "No focused window",
+  "No media player is running": "No media player is running",
   "No monitor for the focused window": "No monitor for the focused window",
   "No open windows": "No open windows",
   "No results": "No results",
@@ -965,6 +973,8 @@
   "Paste the answer": "Paste the answer",
   "Paste to %1": "Paste to %1",
   "Paste to Active App": "Paste to Active App",
+  "Pause Media": "Pause Media",
+  "Paused": "Paused",
   "Pebibytes": {
     "one": "Pebibyte",
     "other": "Pebibytes"
@@ -1010,6 +1020,9 @@
     "one": "Pixel",
     "other": "Pixels"
   },
+  "Play Media": "Play Media",
+  "Play or Pause Media": "Play or Pause Media",
+  "Playing": "Playing",
   "Points": {
     "one": "Point",
     "other": "Points"
@@ -1029,6 +1042,7 @@
   "Prague": "Prague",
   "Preview": "Preview",
   "Previous Monitor": "Previous Monitor",
+  "Previous Track": "Previous Track",
   "Private Window": "Private Window",
   "Program": "Program",
   "Project": "Project",
@@ -1132,6 +1146,7 @@
   "Search bookmarks…": "Search bookmarks…",
   "Search by name or keyword…": "Search by name or keyword…",
   "Search calculations…": "Search calculations…",
+  "Search devices…": "Search devices…",
   "Search files, or type a path…": "Search files, or type a path…",
   "Search for apps and commands…": "Search for apps and commands…",
   "Search text actions…": "Search text actions…",
@@ -1149,6 +1164,7 @@
   "Serbian": "Serbian",
   "Service": "Service",
   "Set Alias": "Set Alias",
+  "Set Volume to %1%": "Set Volume to %1%",
   "Shanghai": "Shanghai",
   "Share with LocalSend": "Share with LocalSend",
   "Shekel": "Shekel",
@@ -1227,8 +1243,11 @@
   "Swedish": "Swedish",
   "Swedish Krona": "Swedish Krona",
   "Swiss Franc": "Swiss Franc",
+  "Switch Audio Input": "Switch Audio Input",
+  "Switch Audio Output": "Switch Audio Output",
   "Switch Theme": "Switch Theme",
   "Switch Windows": "Switch Windows",
+  "Switch to %1": "Switch to %1",
   "Switch to Window": "Switch to Window",
   "Sydney": "Sydney",
   "Symbols": "Symbols",
@@ -1269,11 +1288,13 @@
   "Text actions on the entry": "Text actions on the entry",
   "Thai": "Thai",
   "Thai Baht": "Thai Baht",
+  "That isn't a volume": "That isn't a volume",
   "The alias can't be saved": "The alias can't be saved",
   "The answer held no rates": "The answer held no rates",
   "The browser could not be opened": "The browser could not be opened",
   "The clipboard can't be read": "The clipboard can't be read",
   "The clipboard holds no text": "The clipboard holds no text",
+  "The device is gone": "The device is gone",
   "The entry's file is missing": "The entry's file is missing",
   "The exchange rates could not be fetched: %1": "The exchange rates could not be fetched: %1",
   "The exchange rates could not be kept: %1": "The exchange rates could not be kept: %1",
@@ -1297,6 +1318,7 @@
   "The themes could not be listed: %1": "The themes could not be listed: %1",
   "The toast's actions": "The toast's actions",
   "The translation isn't there yet": "The translation isn't there yet",
+  "The volume could not be read": "The volume could not be read",
   "The window has closed": "The window has closed",
   "Theme": "Theme",
   "There is no command %1": "There is no command %1",
@@ -1362,6 +1384,8 @@
   "Trim Spaces": "Trim Spaces",
   "Turkish": "Turkish",
   "Turkish Lira": "Turkish Lira",
+  "Turn Volume Down by %1%": "Turn Volume Down by %1%",
+  "Turn Volume Up by %1%": "Turn Volume Up by %1%",
   "Turns": {
     "one": "Turn",
     "other": "Turns"
@@ -1400,6 +1424,7 @@
     "one": "Volt",
     "other": "Volts"
   },
+  "Volume": "Volume",
   "Waiting for output…": "Waiting for output…",
   "Waiting for the script…": "Waiting for the script…",
   "Warsaw": "Warsaw",
@@ -1495,6 +1520,7 @@
   "omarchy-shell could not be started": "omarchy-shell could not be started",
   "omarchy-theme-set could not be started": "omarchy-theme-set could not be started",
   "omarchy-theme-switcher could not be started": "omarchy-theme-switcher could not be started",
+  "pactl isn't installed": "pactl isn't installed",
   "pints": {
     "one": "pint",
     "other": "pints"

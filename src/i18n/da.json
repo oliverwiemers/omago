@@ -132,6 +132,7 @@
     "one": "Atmosfære",
     "other": "Atmosfærer"
   },
+  "Audio": "Lyd",
   "Audio & Video": "Lyd & video",
   "Australian Dollar": "Australsk dollar",
   "Azerbaijani": "Aserbajdsjansk",
@@ -516,6 +517,7 @@
     "one": "Om %Ln dag",
     "other": "Om %Ln dage"
   },
+  "In Use": "I brug",
   "Inches": {
     "one": "Tomme",
     "other": "Tommer"
@@ -668,6 +670,7 @@
     "one": "Mebibyte",
     "other": "Mebibyte"
   },
+  "Media": "Medier",
   "Medium": "Mellem",
   "Medium-Dark": "Mellemmørk",
   "Medium-Light": "Mellemlys",
@@ -807,6 +810,9 @@
   "Moved Up": "Flyttet op",
   "Moved to Trash": "Flyttet til papirkurven",
   "Moving": "Navigation",
+  "Mute or Unmute Audio": "Slå lyden fra eller til",
+  "Mute or Unmute Microphone": "Slå mikrofonen fra eller til",
+  "Muted": "Lydløs",
   "Name": "Navn",
   "Name, text and keyword in turn": "Navn, tekst og nøgleord på skift",
   "Nanometers": {
@@ -828,6 +834,7 @@
     "other": "Newton"
   },
   "Next Monitor": "Næste skærm",
+  "Next Track": "Næste nummer",
   "No Calculations Yet": "Ingen beregninger endnu",
   "No Clipboard Entries": "Ingen poster i udklipsholderen",
   "No QR code found": "Ingen QR-kode fundet",
@@ -835,6 +842,7 @@
   "No actions": "Ingen handlinger",
   "No alias": "Intet alias",
   "No focused window": "Intet vindue i fokus",
+  "No media player is running": "Ingen medieafspiller kører",
   "No monitor for the focused window": "Ingen skærm til vinduet i fokus",
   "No open windows": "Ingen åbne vinduer",
   "No results": "Ingen resultater",
@@ -907,6 +915,8 @@
   "Paste the answer": "Indsæt svaret",
   "Paste to %1": "Indsæt i %1",
   "Paste to Active App": "Indsæt i den aktive app",
+  "Pause Media": "Sæt afspilning på pause",
+  "Paused": "På pause",
   "Pebibytes": {
     "one": "Pebibyte",
     "other": "Pebibyte"
@@ -950,6 +960,9 @@
     "one": "Pixel",
     "other": "Pixels"
   },
+  "Play Media": "Start afspilning",
+  "Play or Pause Media": "Start eller pause afspilning",
+  "Playing": "Afspiller",
   "Points": {
     "one": "Punkt",
     "other": "Punkter"
@@ -968,6 +981,7 @@
   "Prague": "Prag",
   "Preview": "Forhåndsvisning",
   "Previous Monitor": "Forrige skærm",
+  "Previous Track": "Forrige nummer",
   "Private Window": "Privat vindue",
   "Program": "Program",
   "Project": "Projekt",
@@ -1066,6 +1080,7 @@
   "Search bookmarks…": "Søg i bogmærker…",
   "Search by name or keyword…": "Søg på navn eller nøgleord…",
   "Search calculations…": "Søg i beregninger…",
+  "Search devices…": "Søg i enheder…",
   "Search files, or type a path…": "Søg i filer, eller skriv en sti…",
   "Search for apps and commands…": "Søg efter apps og kommandoer…",
   "Search text actions…": "Søg i teksthandlinger…",
@@ -1081,6 +1096,7 @@
   "Serbian": "Serbisk",
   "Service": "Tjeneste",
   "Set Alias": "Angiv alias",
+  "Set Volume to %1%": "Sæt lydstyrken til %1 %",
   "Share with LocalSend": "Del med LocalSend",
   "Shekel": "Shekel",
   "Shell": "Shell",
@@ -1156,8 +1172,11 @@
   "Swedish": "Svensk",
   "Swedish Krona": "Svensk krone",
   "Swiss Franc": "Schweizerfranc",
+  "Switch Audio Input": "Skift lydindgang",
+  "Switch Audio Output": "Skift lydudgang",
   "Switch Theme": "Skift tema",
   "Switch Windows": "Skift vindue",
+  "Switch to %1": "Skift til %1",
   "Switch to Window": "Skift til vinduet",
   "Symbols": "Symboler",
   "Tablespoons": {
@@ -1194,11 +1213,13 @@
   "Text actions on the entry": "Teksthandlinger for posten",
   "Thai": "Thai",
   "Thai Baht": "Thailandsk baht",
+  "That isn't a volume": "Det er ikke en lydstyrke",
   "The alias can't be saved": "Aliasset kan ikke gemmes",
   "The answer held no rates": "Svaret indeholdt ingen kurser",
   "The browser could not be opened": "Browseren kunne ikke åbnes",
   "The clipboard can't be read": "Udklipsholderen kan ikke læses",
   "The clipboard holds no text": "Udklipsholderen indeholder ingen tekst",
+  "The device is gone": "Enheden er væk",
   "The entry's file is missing": "Postens fil mangler",
   "The exchange rates could not be fetched: %1": "Valutakurserne kunne ikke hentes: %1",
   "The exchange rates could not be kept: %1": "Valutakurserne kunne ikke gemmes: %1",
@@ -1222,6 +1243,7 @@
   "The themes could not be listed: %1": "Temaerne kunne ikke vises: %1",
   "The toast's actions": "Meddelelsens handlinger",
   "The translation isn't there yet": "Oversættelsen er her ikke endnu",
+  "The volume could not be read": "Lydstyrken kunne ikke læses",
   "The window has closed": "Vinduet er lukket",
   "Theme": "Tema",
   "There is no command %1": "Der er ingen kommando %1",
@@ -1285,6 +1307,8 @@
   "Trim Spaces": "Fjern mellemrum i kanterne",
   "Turkish": "Tyrkisk",
   "Turkish Lira": "Tyrkisk lira",
+  "Turn Volume Down by %1%": "Skru lydstyrken ned med %1 %",
+  "Turn Volume Up by %1%": "Skru lydstyrken op med %1 %",
   "Turns": {
     "one": "Omdrejning",
     "other": "Omdrejninger"
@@ -1321,6 +1345,7 @@
     "one": "Volt",
     "other": "Volt"
   },
+  "Volume": "Lydstyrke",
   "Waiting for output…": "Venter på output…",
   "Waiting for the script…": "Venter på scriptet…",
   "Warsaw": "Warszawa",
@@ -1415,6 +1440,7 @@
   "omarchy-shell could not be started": "omarchy-shell kunne ikke startes",
   "omarchy-theme-set could not be started": "omarchy-theme-set kunne ikke startes",
   "omarchy-theme-switcher could not be started": "omarchy-theme-switcher kunne ikke startes",
+  "pactl isn't installed": "pactl er ikke installeret",
   "pints": {
     "one": "pint",
     "other": "pints"

@@ -8,6 +8,7 @@
 #include <memory>
 
 #include "fakehyprland.h"
+#include "media.h"
 #include "omarchymenu.h"
 #include "paths.h"
 #include "platform.h"
@@ -62,6 +63,9 @@ std::unique_ptr<FakeHyprland> hyprland(const QString &directory);
 // What the made-up desktop's programs print: the menu's guards, the font
 // list, the bank's rates, the themes populate() drew, and the scripts.
 QByteArray output(const QString &program, const QStringList &arguments, const QByteArray &input = QByteArray());
+
+// The made-up desktop's media players: a radio playing, a paused podcast.
+QList<MediaPlayers::Player> players();
 
 // What a look at `omago pick` picks from: made-up branch names, or with
 // `files`, made-up paths relative to PickFolder, which doesn't exist.
