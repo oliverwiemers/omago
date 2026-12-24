@@ -81,3 +81,12 @@ Building an Omarchy app follows the skill **omarchy-make-app** (`~/.claude/skill
 - Files are found through Omago's own index (`FileIndex`, `~/.cache/omago/files.idx`), never `plocate` or `locate`, whose query goes on the command line. The demo has its own `recently-used.xbel` and `mimeapps.list` (`Demo::Files`), so Recent Files and Open With never read the user's.
 - Icons go through Qt's own theme loader: `Icons` sets the theme name the desktop gives, since Omarchy's platform theme (qtengine) blows a theme's 16 px picture up instead of drawing its SVG. An icon shown larger than a row's asks `icons.source(name, side)`, which gives it an address of its own; Qt keeps one picture per address.
 - To see what the app logs in a look, put `QT_FORCE_STDERR_LOGGING=1` before `omarchy agent look app`; never wrap the program in `env`, as the harness only drives a binary that carries its hook.
+- `omarchy agent look app --after N` counts seconds, not milliseconds.
+- A raw string that holds `)"` needs a delimiter: `R"json(…)json"`.
+- `RootSearch::kindSections` ranks or sorts by title; a view that must keep a list's own order (Omarchy's device lists, the config's hosts) builds its section itself for an empty query.
+- A row shows as a card (calculator, translation) through `Row::calculator`, set in `Launcher` from the candidate's kind; rows of a view's untitled section have no header, so they start at row 0, while a root section's header takes row 0.
+- A counted string's key is its English plural (`tr("%n minutes", "", n)`), with `one` and `other` in `en.json`; the backend tests have no translator, so they assert plural forms other than one.
+- Desktop notifications go through `Platform::notify` (D-Bus), never `notify-send` or `omarchy-notification-send` with the text in arguments. Reminders keep Omarchy's unit names and message folder, so Omarchy's bar and `omarchy reminder show` count them; only the unit's name is ever an argument.
+- Omarchy's floating terminal (`omarchy-launch-floating-terminal-with-presentation`) runs its argument as a line of bash: only a name that passes `Packages::validName` goes in.
+- A list of thousands (packages) is searched through a `RootSearch::Index`, from two letters on, with the `high` sensitivity and only word-aligned description hits; the ranker then orders the hits it was given (`fleaHits`).
+- The client tests run without `DBUS_SESSION_BUS_ADDRESS`, so no daemon they start can reach the real desktop's notifications; stand-ins in their `bin` note what Omarchy's commands were asked.

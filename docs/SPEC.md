@@ -232,9 +232,9 @@ Global shortcuts are plain Hyprland bindings that run the client, for example `o
 | Universal Actions: `omago selection` opens with the PRIMARY selection (falling back to a copy shortcut) as a row with fitting actions | A, R, TC, S, T, A4 | must | 8 |
 | Text transforms as actions on any text (case, trim, slug, count, URL/Base64 encode and decode, SHA-256, JSON indent) | T | keep | 8 |
 | Replace the selection with the result | TC, R, A5 | should | 8 |
-| Translate (inline `hello in german`, or the selection) | R, TC, S, A6 | should | 8 |
-| Audio output and input, volume; Bluetooth; Wi-Fi; media (MPRIS over D-Bus); timers and reminders (`omarchy reminder`) | R, V, W, Al, D1–D5 | should | 8 |
-| Kill a process; search and install packages (pacman and AUR, in a terminal); SSH hosts | Al, W, D6, D7, E5 | should | 8 |
+| Translate (inline `hello in german`, `translate …`, or any text), through Google Translate's keyless endpoint with the text on curl's standard input, kept in memory only | R, TC, S, A6 | should | 8 |
+| Audio output and input, volume; Bluetooth; Wi-Fi (a password masked, on stdin); media (MPRIS over D-Bus); timers and reminders as Omarchy keeps them, the message in a 0600 file and never in an argument (`omago reminder <unit>` notifies over D-Bus) | R, V, W, Al, D1–D5 | should | 8 |
+| Kill a process (asked first; a pid that changed hands is left alone); search and install packages (pacman's whole list searched in Omago, the AUR only from its own row with the query on stdin, both in Omarchy's floating terminal); SSH hosts from `~/.ssh/config` and its Includes | Al, W, D6, D7, E5 | should | 8 |
 | systemd units, Focus mode, font browser, dictionary | PT, R, V, Al | later | — |
 
 ### 5.10 AI and integration

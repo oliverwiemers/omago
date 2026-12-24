@@ -14,7 +14,7 @@
 
 ## What works today
 
-Phases 0 to 7 are done: the foundation, the root search over your apps and Omarchy's menu, the calculator, windows and themes, the clipboard and emoji, scripts and the shell, snippets, quicklinks and the web, and files. Phase 8, the selection and the system, is under way.
+Phases 0 to 8 are done: the foundation, the root search over your apps and Omarchy's menu, the calculator, windows and themes, the clipboard and emoji, scripts and the shell, snippets, quicklinks and the web, files, and the selection and the system. Phase 9, AI and integration, is next.
 
 - **One search over apps and Omarchy's menu.** Desktop entries as Omarchy's launcher lists them (minus `launcher.hides`, hidden and `NoDisplay` entries), their desktop actions ("New Incognito Window") while you search, and every item of `omarchy-menu.jsonc` with your own overrides, breadcrumbs, live ✓ for toggles, fonts, kernels and power profiles, and submenus that open in place. Google and DuckDuckGo searches, and both as fallbacks for any query.
 - **Ranking that learns.** omacast's port of Raycast's ranker and Flea's typed matcher, with frecency and learned search terms in `~/.local/share/omago/db/frecency.json`. An empty search shows Favorites, Suggestions, Commands and Applications; ↑ brings back earlier searches.

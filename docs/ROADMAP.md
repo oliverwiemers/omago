@@ -88,10 +88,12 @@ Beyond omacast: the display follows the Omarchy language (group separators, deci
 
 ## Phase 8: Selection, text and the system
 
-- [ ] `omago selection` with the PRIMARY selection and the copy-shortcut fallback; fitting actions first.
-- [ ] Text transforms as actions on any text; Replace Selection.
-- [ ] Translate.
-- [ ] Audio, Bluetooth, Wi-Fi, media (MPRIS), timers and reminders, kill a process, packages, SSH hosts, uninstall an app, keyboard layouts.
+- [x] `omago selection` with the PRIMARY selection and the copy-shortcut fallback (never in a terminal, `[selection] copy_fallback` turns it off); fitting actions first: open a link or files, format JSON, decode Base64 or a URL.
+- [x] Text transforms as actions on any text (the selection, Clipboard History with Tab, the clipboard, the Text Actions fallback), 25 of them with a preview; Replace Selection, Copy, and Tab to keep transforming.
+- [x] Translate, through Google Translate's keyless endpoint (the user's choice, 2026-12-24) with the text as a POST body on curl's standard input: inline as `<text> in <language>` after a pause, as `translate <text>`, and on any text. Kept in memory only; `[translate]` turns it off or sets the languages.
+- [x] Audio outputs and inputs, the volume (`vol 40`) and mute through Omarchy's commands; media over MPRIS with QtDBus (no `playerctl`); Bluetooth and Wi-Fi through `omarchy-bluetooth` and `omarchy-network-wifi`, a Wi-Fi password in a masked field handed over on stdin; keyboard layouts through Hyprland with xkb's names.
+- [x] Timers and reminders as Omarchy keeps them (`omarchy-reminder-<m>m-<time>` units, messages in `$XDG_RUNTIME_DIR/omarchy-reminders`), so the bar counts them; unlike `omarchy reminder`, the message never goes into an argument: the unit runs `omago reminder <unit>` and the daemon sends the notification over D-Bus. Quit a Process (TERM or KILL, after asking, never a pid that has changed hands).
+- [x] Packages from pacman's whole list searched in Omago (never the query in pacman's arguments), installed and removed in Omarchy's floating terminal; the AUR only from its own row, the query on curl's stdin. Uninstall an app: its package (`pacman -Qqo`), or Omarchy's web app and TUI removers. SSH hosts from `~/.ssh/config` and its Includes.
 
 ## Phase 9: AI and integration
 
