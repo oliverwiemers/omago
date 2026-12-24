@@ -36,15 +36,31 @@ ApplicationWindow {
     readonly property bool listKeys: launcher.panel === "" && !launcher.alertShown && !launcher.helpShown
     // A script's output takes the list's place, and ↑ ↓ scroll it.
     readonly property bool outputShown: !launcher.compact && launcher.viewKind === "script-output"
+    // So does a snippet being written.
+    readonly property bool formShown: launcher.viewKind === "snippet-form"
 
-    // The keyboard goes back to the pill it was in, or to the search field.
+    // The keyboard goes back to the pill or form field it was in, or to the
+    // search field.
     function restoreFocus() {
         const pill = launcher.argumentFocus >= 0 ? pills.itemAt(launcher.argumentFocus) as ArgumentPill : null
-        if (pill)
+        if (win.formShown)
+            snippetForm.focusField(snippetForm.field)
+        else if (pill)
             pill.takeFocus()
         else
             search.forceActiveFocus()
     }
+
+    function holdKeys(hold) {
+        if (hold && snippetForm.editing)
+            keySink.forceActiveFocus()
+        else if (!hold && keySink.activeFocus)
+            win.restoreFocus()
+    }
+
+    // Has the keyboard while a question is up over a form, so its keys
+    // reach the window's shortcuts.
+    Item { id: keySink; objectName: "keySink" }
 
     // Hidden is not closed: the daemon stays for the next keypress.
     onClosing: (close) => {
@@ -64,9 +80,21 @@ ApplicationWindow {
                 win.restoreFocus()
         }
         // What is typed next replaces the query that stayed from before.
+        // A form starts in its first field, or where it was left.
         function onQuerySelected() {
+            if (win.formShown) {
+                snippetForm.focusField(snippetForm.field)
+                return
+            }
             search.forceActiveFocus()
             search.selectAll()
+        }
+        function onViewChanged() {
+            if (win.formShown)
+                snippetForm.load(launcher.form)
+            // Out of a form, the keyboard leaves its fields.
+            else if (snippetForm.editing)
+                win.restoreFocus()
         }
         function onSelectedChanged() {
             if (launcher.selected >= 0)
@@ -78,6 +106,10 @@ ApplicationWindow {
             else if (launcher.panel === "")
                 win.restoreFocus()
         }
+        // A question or the overview takes its keys from the window's
+        // shortcuts, which a form's text would take as text (↵, ↑ ↓).
+        function onAlertChanged() { win.holdKeys(launcher.alertShown) }
+        function onHelpChanged() { win.holdKeys(launcher.helpShown) }
         function onArgumentFocusChanged() {
             if (launcher.panel === "" && !launcher.alertShown)
                 win.restoreFocus()
@@ -117,8 +149,15 @@ ApplicationWindow {
     }
     Shortcut { sequence: "Ctrl+Up"; onActivated: launcher.jumpSection(-1) }
     Shortcut { sequence: "Ctrl+Down"; onActivated: launcher.jumpSection(1) }
-    Shortcut { sequences: ["Return", "Enter"]; onActivated: launcher.activate() }
-    Shortcut { sequences: ["Ctrl+Return", "Ctrl+Enter"]; onActivated: launcher.runAction(1) }
+    Shortcut {
+        sequences: ["Return", "Enter"]
+        onActivated: win.formShown && win.listKeys ? snippetForm.enter() : launcher.activate()
+    }
+    Shortcut {
+        sequences: ["Ctrl+Return", "Ctrl+Enter"]
+        onActivated: win.formShown ? launcher.saveForm() : launcher.runAction(1)
+    }
+    Shortcut { sequence: "Ctrl+S"; enabled: win.formShown && win.listKeys; onActivated: launcher.saveForm() }
     Shortcut { sequences: ["Ctrl+Shift+Return", "Ctrl+Shift+Enter"]; onActivated: launcher.runAction(2) }
     Shortcut { sequences: ["Shift+Return", "Shift+Enter"]; onActivated: launcher.runShortcut("open-new") }
     Shortcut { sequence: "Ctrl+K"; enabled: !win.vim; onActivated: launcher.toggleActions() }
@@ -132,13 +171,14 @@ ApplicationWindow {
     Shortcut { sequence: "Alt+Shift+D"; onActivated: launcher.runShortcut("disable") }
     // The calculator's: go on from the answer, and its history's deletes.
     // Into the arguments' pills and round them, or keep calculating.
-    Shortcut { sequences: ["Tab"]; enabled: win.listKeys; onActivated: launcher.tab(false) }
-    Shortcut { sequences: ["Shift+Tab"]; enabled: win.listKeys; onActivated: launcher.tab(true) }
+    Shortcut { sequences: ["Tab"]; enabled: win.listKeys; onActivated: win.formShown ? snippetForm.cycle(1) : launcher.tab(false) }
+    Shortcut { sequences: ["Shift+Tab"]; enabled: win.listKeys; onActivated: win.formShown ? snippetForm.cycle(-1) : launcher.tab(true) }
     // The histories' and the pickers' own: delete, pin, open.
     Shortcut { sequence: "Ctrl+D"; enabled: win.listKeys; onActivated: launcher.runKeys("Ctrl D") }
     Shortcut { sequence: "Ctrl+Shift+D"; enabled: win.listKeys; onActivated: launcher.runKeys("Ctrl Shift D") }
     Shortcut { sequence: "Ctrl+Shift+P"; enabled: win.listKeys; onActivated: launcher.runKeys("Ctrl Shift P") }
     Shortcut { sequence: "Ctrl+O"; enabled: win.listKeys; onActivated: launcher.runKeys("Ctrl O") }
+    Shortcut { sequence: "Ctrl+E"; enabled: win.listKeys; onActivated: launcher.runKeys("Ctrl E") }
     Shortcut { sequence: "Ctrl+W"; enabled: win.listKeys; onActivated: launcher.runShortcut("close-window") }
     // A script's output: run it again, or stop it.
     Shortcut { sequence: "Ctrl+R"; enabled: win.listKeys; onActivated: launcher.runKeys("Ctrl R") }
@@ -154,6 +194,10 @@ ApplicationWindow {
         sequence: "Meta+V"
         enabled: win.listKeys
         onActivated: {
+            if (win.formShown && snippetForm.field !== "name") {
+                snippetForm.paste()
+                return
+            }
             search.forceActiveFocus()
             search.paste()
         }
@@ -325,6 +369,7 @@ ApplicationWindow {
                     // Starts where the language starts: on the right in Arabic.
                     horizontalAlignment: TextInput.AlignLeft
                     onTextEdited: launcher.query = text
+                    onActiveFocusChanged: if (activeFocus && win.formShown) snippetForm.field = "name"
                     Keys.onPressed: (event) => {
                         win.fieldKey(event)
                         // Backspace in an empty field goes back a view.
@@ -426,7 +471,7 @@ ApplicationWindow {
             ListView {
                 id: list
                 objectName: "rows"
-                visible: !launcher.compact && !win.outputShown
+                visible: !launcher.compact && !win.outputShown && !win.formShown
                 anchors.left: parent.left
                 anchors.right: detail.shown ? detail.left : parent.right
                 anchors.top: cardHeader.bottom
@@ -460,6 +505,22 @@ ApplicationWindow {
                         launcher.selectCell(i, column)
                         launcher.activate()
                     }
+                }
+            }
+
+            SnippetForm {
+                id: snippetForm
+                objectName: "snippetForm"
+                visible: win.formShown && !launcher.compact
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: cardHeader.bottom
+                anchors.bottom: cardFooter.top
+                anchors.margins: win.px(16)
+                unit: win.unit
+                onNameWanted: {
+                    search.forceActiveFocus()
+                    search.cursorPosition = search.text.length
                 }
             }
 
@@ -573,7 +634,7 @@ ApplicationWindow {
                 objectName: "empty"
                 anchors.centerIn: list
                 width: list.width - win.px(48)
-                visible: !launcher.compact && !win.outputShown && list.count === 0
+                visible: !launcher.compact && !win.outputShown && !win.formShown && list.count === 0
                 spacing: win.px(6)
                 readonly property bool noCalculations: launcher.viewKind === "calculator-history" && launcher.query.length === 0
                 readonly property bool noClips: launcher.viewKind === "clipboard" && launcher.query.length === 0
@@ -704,18 +765,20 @@ ApplicationWindow {
                     KeyHint {
                         visible: launcher.primaryAction.length > 0
                         anchors.verticalCenter: parent.verticalCenter
-                        keys: "↵"
+                        // A form's text takes ↵ as a new line.
+                        keys: win.formShown ? "Ctrl ↵" : "↵"
                         color: theme.foreground
                         unit: win.unit
                     }
                     Rectangle {
-                        visible: launcher.primaryAction.length > 0
+                        visible: launcher.primaryAction.length > 0 && !win.formShown
                         anchors.verticalCenter: parent.verticalCenter
                         width: 1
                         height: win.px(14)
                         color: Qt.alpha(theme.foreground, 0.2)
                     }
                     Text {
+                        visible: !win.formShown
                         anchors.verticalCenter: parent.verticalCenter
                         textFormat: Text.PlainText
                         text: qsTr("Actions")
@@ -725,6 +788,7 @@ ApplicationWindow {
                         MouseArea { anchors.fill: parent; onClicked: launcher.toggleActions() }
                     }
                     KeyHint {
+                        visible: !win.formShown
                         anchors.verticalCenter: parent.verticalCenter
                         keys: win.vim ? "Alt K" : "Ctrl K"
                         color: theme.foreground

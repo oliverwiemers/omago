@@ -865,16 +865,67 @@ private slots:
         QVERIFY(!QFile::exists(desk.paths.snippets() + "/quote.md"));
     }
 
-    void snippetsAreMadeInTheEditorFromTheSelectionOrFromACopy() {
+    void snippetsAreWrittenInTheWindowFromTheSelectionOrFromACopy() {
         Desk desk;
-        QCOMPARE(desk.backend->candidate("builtin:create-snippet")->arguments.size(), 2);
-        QVERIFY(desk.backend->perform("builtin:create-snippet", "open", QString(), {{"name", "Pull Request"}, {"keyword", ";pr"}}).close);
+        // Its name, keyword and text are asked in a form.
+        QVERIFY(desk.backend->candidate("builtin:create-snippet")->arguments.isEmpty());
+        const Outcome form = desk.backend->perform("builtin:create-snippet", "open", QString());
+        QVERIFY(form.push);
+        QCOMPARE(form.push->kind, QString("snippet-form"));
+        QCOMPARE(form.push->commandId, QString("builtin:create-snippet"));
+        QCOMPARE(form.push->value, QString());
+        QCOMPARE(form.push->fields.value("text"), QString());
+        QCOMPARE(form.push->focus, QString());
+
+        QCOMPARE(desk.backend->saveSnippet("builtin:create-snippet", " ", ";pr", "Hello").toast->title, QString("Fill in “Name” first"));
+        QCOMPARE(desk.backend->saveSnippet("builtin:create-snippet", "Pull Request", ";pr", "\n").toast->title,
+                 QString("Fill in “Snippet” first"));
+        const Outcome saved = desk.backend->saveSnippet("builtin:create-snippet", "Pull Request", " ;pr ", "Hello {cursor}\nBye");
+        QVERIFY(saved.back);
+        QVERIFY(!saved.close);
+        QCOMPARE(saved.select, QString("snippet:pull-request.md"));
+        QCOMPARE(saved.toast->title, QString("Snippet saved"));
         const QString path = desk.paths.snippets() + "/pull-request.md";
-        QCOMPARE(Support::read(path), QByteArray("---\nname: Pull Request\nkeyword: ;pr\n---\n"));
+        QCOMPARE(Support::read(path), QByteArray("---\nname: Pull Request\nkeyword: ;pr\n---\nHello {cursor}\nBye\n"));
+        QCOMPARE(QFile(path).permissions() & ~(QFile::ReadOwner | QFile::WriteOwner | QFile::ReadUser | QFile::WriteUser),
+                 QFile::Permissions());
+        // A keyword finds one snippet.
+        QCOMPARE(desk.backend->saveSnippet("builtin:create-snippet", "Other", ";PR", "x").toast->title,
+                 QString("Pull Request already has the keyword ;PR"));
+        QVERIFY(!QFile::exists(desk.paths.snippets() + "/other.md"));
+
+        // Edited in the same form, which starts in its text.
+        QTRY_VERIFY(desk.backend->candidate("snippet:pull-request.md"));
+        const Outcome edit = desk.backend->perform("snippet:pull-request.md", "edit-snippet", QString());
+        QVERIFY(edit.push);
+        QCOMPARE(edit.push->kind, QString("snippet-form"));
+        QCOMPARE(edit.push->title, QString("Edit Snippet"));
+        QCOMPARE(edit.push->commandId, QString("snippet:pull-request.md"));
+        QCOMPARE(edit.push->value, QString("Pull Request"));
+        QCOMPARE(edit.push->fields.value("keyword"), QString(";pr"));
+        QCOMPARE(edit.push->fields.value("text"), QString("Hello {cursor}\nBye"));
+        QCOMPARE(edit.push->focus, QString("text"));
+        bool shortcut = false;
+        for (const RootSearch::Action &action : desk.backend->actions("snippet:pull-request.md"))
+            shortcut = shortcut || (action.id == "edit-snippet" && action.shortcut == "Ctrl E");
+        QVERIFY(shortcut);
+        // Its own keyword is no other's; the file keeps its name.
+        const Outcome again = desk.backend->saveSnippet("snippet:pull-request.md", "Pull Request, Short", ";pr", "Hi");
+        QCOMPARE(again.select, QString("snippet:pull-request.md"));
+        QCOMPARE(Support::read(path), QByteArray("---\nname: Pull Request, Short\nkeyword: ;pr\n---\nHi\n"));
+        QCOMPARE(QDir(desk.paths.snippets()).entryList(QDir::Files), QStringList{"pull-request.md"});
+        // One deleted while it was being edited is written anew.
+        QVERIFY(QFile::remove(path));
+        desk.snippets->rescan();
+        QCOMPARE(desk.backend->saveSnippet("snippet:pull-request.md", "Pull Request", "", "Back").select,
+                 QString("snippet:pull-request.md"));
+        QCOMPARE(Support::read(path), QByteArray("---\nname: Pull Request\n---\nBack\n"));
+
+        // The editor is still there for those who want it.
+        QTRY_VERIFY(desk.backend->candidate("snippet:pull-request.md"));
+        QVERIFY(desk.backend->perform("snippet:pull-request.md", "open-in-editor", QString()).close);
         QCOMPARE(desk.platform.lastStarted().program, QString("omarchy-launch-editor"));
         QCOMPARE(desk.platform.lastStarted().arguments, QStringList{path});
-        desk.backend->perform("builtin:create-snippet", "open", QString(), {{"name", "Pull Request"}});
-        QVERIFY(QFile::exists(desk.paths.snippets() + "/pull-request-2.md"));
 
         // What is selected becomes the text.
         desk.platform.answers["wl-paste"] = {0, "selected text", {}};

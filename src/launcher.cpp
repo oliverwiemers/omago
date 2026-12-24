@@ -252,6 +252,8 @@ QString Launcher::selectedTitle() const {
 }
 
 QString Launcher::primaryAction() const {
+    if (current().view.kind == "snippet-form")
+        return tr("Save Snippet");
     if (m_selected < 0 || m_selected >= m_rows.rows().size())
         return {};
     const Row &row = m_rows.rows().at(m_selected);
@@ -268,6 +270,8 @@ QString Launcher::placeholder() const {
     const View &view = current().view;
     if (view.kind == "input")
         return view.placeholder;
+    if (view.kind == "snippet-form")
+        return tr("Snippet name");
     if (view.kind == "menu")
         return tr("Search %1…").arg(view.title);
     if (view.kind == "script-filter")
@@ -467,7 +471,9 @@ void Launcher::refresh() {
     if (view.kind == "script-filter")
         m_backend->filter(view.commandId, m_query);
     QList<Row> rows;
-    if (view.kind == "input") {
+    if (view.kind == "snippet-form") {
+        // A form has fields, not rows.
+    } else if (view.kind == "input") {
         Row row;
         row.id = InputRow;
         if (view.purpose == "alias") {
@@ -1000,6 +1006,16 @@ void Launcher::apply(const Outcome &outcome) {
         popToRoot();
         setQuery(*outcome.query);
     }
+    if (outcome.back && depth() > 0) {
+        // Done with: what it held is saved, so no draft stays.
+        m_drafts.remove(current().view.commandId);
+        dropView(false);
+        if (!outcome.select.isEmpty()) {
+            // Listed once the folder has been read again, if not yet.
+            m_stack.last().pendingSelect = outcome.select;
+            selectPending();
+        }
+    }
     if (outcome.push)
         push(*outcome.push);
     if (outcome.toast)
@@ -1020,6 +1036,11 @@ void Launcher::confirmAlert() {
     m_alert.reset();
     emit alertChanged();
     updateCompact();
+    if (alert.discard) {
+        if (current().view.kind == "snippet-form")
+            dropView(false);
+        return;
+    }
     apply(m_backend->perform(alert.id, alert.action, alert.query, alert.arguments, true));
 }
 
@@ -1034,8 +1055,16 @@ void Launcher::cancelAlert() {
 void Launcher::push(const View &view) {
     m_stack.last().query = m_query;
     m_stack.last().selectedId = selectedId();
-    m_stack << Frame{view, view.value, {}, view.select};
-    setQueryInternally(view.value);
+    Frame frame{view, view.value, {}, view.select};
+    frame.form = view.fields;
+    // A form left unfinished comes back as it was left.
+    if (view.kind == "snippet-form" && m_drafts.contains(view.commandId)) {
+        const Draft draft = m_drafts.take(view.commandId);
+        frame.query = draft.name;
+        frame.form = draft.fields;
+    }
+    m_stack << frame;
+    setQueryInternally(frame.query);
     emit viewChanged();
     emit filterChanged();
     // Opens on the row asked for when it is listed already; later otherwise.
@@ -1054,6 +1083,72 @@ void Launcher::popView() {
         hide();
         return;
     }
+    if (current().view.kind == "snippet-form") {
+        closeForm();
+        return;
+    }
+    dropView();
+}
+
+void Launcher::closeForm() {
+    if (!formEdited()) {
+        dropView();
+        return;
+    }
+    RootSearch::Confirmation question;
+    question.title = tr("Discard Changes?");
+    question.message = tr("What you wrote here isn't saved yet.");
+    question.primary = tr("Discard");
+    question.destructive = true;
+    Alert alert{question, current().view.commandId, QString(), QString()};
+    alert.discard = true;
+    m_alert = alert;
+    emit alertChanged();
+    updateCompact();
+}
+
+void Launcher::keepDraft(const Frame &frame, const QString &name) {
+    if (frame.view.kind != "snippet-form")
+        return;
+    const bool edited = name != frame.view.value || frame.form != frame.view.fields;
+    if (edited)
+        m_drafts.insert(frame.view.commandId, Draft{name, frame.form});
+}
+
+QVariantMap Launcher::form() const {
+    const Frame &frame = current();
+    if (frame.view.kind != "snippet-form")
+        return {};
+    QVariantMap out;
+    for (auto it = frame.form.constBegin(); it != frame.form.constEnd(); ++it)
+        out.insert(it.key(), it.value());
+    out.insert(QStringLiteral("focus"), frame.view.focus);
+    return out;
+}
+
+bool Launcher::formEdited() const {
+    const Frame &frame = current();
+    return frame.view.kind == "snippet-form" && (m_query != frame.view.value || frame.form != frame.view.fields);
+}
+
+void Launcher::setFormField(const QString &field, const QString &value) {
+    if (current().view.kind == "snippet-form")
+        m_stack.last().form.insert(field, value);
+}
+
+void Launcher::saveForm() {
+    const Frame &frame = current();
+    if (!m_backend || frame.view.kind != "snippet-form" || m_alert || !m_panel.isEmpty())
+        return;
+    apply(m_backend->saveSnippet(frame.view.commandId, m_query, frame.form.value(QStringLiteral("keyword")),
+                                 frame.form.value(QStringLiteral("text"))));
+}
+
+void Launcher::dropView(bool keep) {
+    if (depth() == 0)
+        return;
+    if (keep)
+        keepDraft(current(), m_query);
     leave(current().view);
     m_stack.removeLast();
     const Frame frame = current();
@@ -1083,8 +1178,10 @@ void Launcher::leave(const View &view) {
 
 void Launcher::popToRoot() {
     const bool changedView = depth() > 0;
-    for (const Frame &frame : m_stack)
-        leave(frame.view);
+    for (int i = 0; i < m_stack.size(); ++i) {
+        keepDraft(m_stack[i], i == m_stack.size() - 1 ? m_query : m_stack[i].query);
+        leave(m_stack[i].view);
+    }
     m_stack = {Frame{}};
     m_historyIndex = -1;
     setQueryInternally(QString());
@@ -1189,6 +1286,11 @@ void Launcher::escape() {
     if (m_config.escape == "close-and-pop-to-root") {
         hide();
         popToRoot();
+        return;
+    }
+    // A form's name isn't a search to clear.
+    if (current().view.kind == "snippet-form") {
+        closeForm();
         return;
     }
     if (!m_query.isEmpty() && current().view.kind != "input") {

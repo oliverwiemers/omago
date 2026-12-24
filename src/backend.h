@@ -40,7 +40,9 @@ class WindowManager;
 struct View {
     // root, menu, input, calculator-history, windows, themes, clipboard,
     // emoji, script-output (a script's output as it comes), script-filter,
-    // pick (`omago pick`'s lines) or snippets
+    // pick (`omago pick`'s lines), snippets, bookmarks or snippet-form (a
+    // snippet written in the window: its name in the search field, its
+    // keyword and text in `fields`)
     QString kind = QStringLiteral("root");
     QString title;
     QString menuId;
@@ -56,6 +58,10 @@ struct View {
     // What an input view's text is for, when not the command's "open"
     // (save-as-snippet).
     QString action = {};
+    // A form's other fields as they start, by name, and the one that has
+    // the keyboard first when it isn't the search field.
+    QHash<QString, QString> fields = {};
+    QString focus = {};
 };
 
 // A message at the bottom of the card. Its actions are reached with Ctrl+T.
@@ -79,6 +85,9 @@ struct Toast {
 // root again for new text (Keep Calculating).
 struct Outcome {
     bool close = false;
+    // Back to the view before (a form that is done), on the row `select`.
+    bool back = false;
+    QString select = {};
     QString hud;
     std::optional<View> push = {};
     std::optional<QString> query = {};
@@ -142,6 +151,9 @@ public:
                     const QHash<QString, QString> &arguments = {}, bool confirmed = false);
     // Saves an alias typed in the alias view.
     Outcome saveAlias(const QString &id, const QString &alias);
+    // Saves a snippet form: a new snippet for builtin:create-snippet, or
+    // the snippet `id` again.
+    Outcome saveSnippet(const QString &id, const QString &name, const QString &keyword, const QString &text);
     // Once the keyboard is back, focuses the window under the pointer, when
     // it is on another monitor than `launcherMonitor`: where the user just
     // clicked to leave the launcher.
@@ -269,6 +281,7 @@ private:
     // Create Snippet (its text then written in the editor) and Save
     // Selection as Snippet.
     Outcome createSnippet(const QHash<QString, QString> &arguments, bool fromSelection);
+    View snippetForm(const QString &title, const QString &id, const QString &name) const;
     Outcome saveAsSnippet(const RootSearch::Candidate &c, const QString &name);
     Outcome openView(const RootSearch::Candidate &candidate);
     Outcome openMenu(const QString &menuId);

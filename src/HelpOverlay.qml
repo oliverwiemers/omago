@@ -83,6 +83,15 @@ Rectangle {
             ]
         },
         {
+            title: qsTr("Snippets"),
+            keys: [
+                ["Ctrl E", qsTr("Edit the snippet here")],
+                ["Tab", qsTr("Name, text and keyword in turn")],
+                ["Ctrl ↵", qsTr("Save the snippet")],
+                ["Ctrl D", qsTr("Delete the snippet")]
+            ]
+        },
+        {
             title: qsTr("Script Commands"),
             keys: [
                 ["Tab", qsTr("Fill in the command's arguments")],

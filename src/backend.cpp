@@ -2057,6 +2057,15 @@ Outcome Backend::snippetAction(const RootSearch::Candidate &c, const QString &ac
     Outcome done;
     done.close = true;
     if (action == "edit-snippet") {
+        // Written where it is chosen, in the window.
+        View form = snippetForm(tr("Edit Snippet"), c.id, snippet.name);
+        form.fields = {{QStringLiteral("keyword"), snippet.keyword}, {QStringLiteral("text"), snippet.text}};
+        form.focus = QStringLiteral("text");
+        Outcome edit;
+        edit.push = form;
+        return edit;
+    }
+    if (action == "open-in-editor") {
         if (!start({"omarchy-launch-editor", snippet.path}))
             return failure(tr("%1 could not be started").arg("omarchy-launch-editor"));
         return done;
@@ -2097,25 +2106,32 @@ Outcome Backend::snippetAction(const RootSearch::Candidate &c, const QString &ac
     return done;
 }
 
+View Backend::snippetForm(const QString &title, const QString &id, const QString &name) const {
+    View form;
+    form.kind = QStringLiteral("snippet-form");
+    form.title = title;
+    form.commandId = id;
+    form.value = name;
+    form.fields = {{QStringLiteral("keyword"), QString()}, {QStringLiteral("text"), QString()}};
+    return form;
+}
+
 Outcome Backend::createSnippet(const QHash<QString, QString> &arguments, bool fromSelection) {
     if (!m_sources.snippets)
         return failure(tr("Snippets can't be saved"));
+    if (!fromSelection) {
+        // Its name, keyword and text, written in the window.
+        Outcome ask;
+        ask.push = snippetForm(tr("Create Snippet"), QStringLiteral("builtin:create-snippet"),
+                               arguments.value(QStringLiteral("name")).simplified());
+        return ask;
+    }
     const QString name = arguments.value(QStringLiteral("name")).simplified();
     if (name.isEmpty())
         return failure(tr("Fill in “%1” first").arg(tr("Name")));
     const QString keyword = arguments.value(QStringLiteral("keyword")).simplified();
     Outcome done;
     done.close = true;
-    if (!fromSelection) {
-        // The text is written where text is best written: in the editor.
-        QString error;
-        const QString file = m_sources.snippets->create(name, QString(), &error, keyword);
-        if (file.isEmpty())
-            return failure(tr("The snippet could not be saved"), error);
-        if (!start({"omarchy-launch-editor", m_sources.snippets->directory() + "/" + file}))
-            return failure(tr("%1 could not be started").arg("omarchy-launch-editor"));
-        return done;
-    }
     if (!m_platform)
         return failure(tr("Nothing is selected"));
     QPointer<Backend> self(this);
@@ -2134,6 +2150,36 @@ Outcome Backend::createSnippet(const QHash<QString, QString> &arguments, bool fr
                         else
                             self->hud(tr("Snippet saved"));
                     });
+    return done;
+}
+
+Outcome Backend::saveSnippet(const QString &id, const QString &name, const QString &keyword, const QString &text) {
+    if (!m_sources.snippets)
+        return failure(tr("Snippets can't be saved"));
+    if (name.simplified().isEmpty())
+        return failure(tr("Fill in “%1” first").arg(tr("Name")));
+    if (text.trimmed().isEmpty())
+        return failure(tr("Fill in “%1” first").arg(tr("Snippet")));
+    const bool created = id == "builtin:create-snippet";
+    const QString file = created ? QString() : id.mid(Snippets::Prefix.size());
+    if (!created && !id.startsWith(Snippets::Prefix))
+        return failure(tr("Unknown action %1").arg(id));
+    // A keyword finds one snippet, or typing it would be a guess.
+    if (const Snippets::Snippet *other = m_sources.snippets->withKeyword(keyword, file))
+        return failure(tr("%1 already has the keyword %2").arg(other->name, keyword.simplified()));
+    QString error;
+    QString saved = file;
+    // One deleted while it was being edited is written anew.
+    if (created || !m_sources.snippets->snippet(file))
+        saved = m_sources.snippets->create(name, text, &error, keyword.simplified());
+    else if (!m_sources.snippets->update(file, name, keyword.simplified(), text, &error))
+        saved.clear();
+    if (saved.isEmpty())
+        return failure(tr("The snippet could not be saved"), error);
+    Outcome done;
+    done.back = true;
+    done.select = Snippets::Prefix + saved;
+    done.toast = Toast{false, tr("Snippet saved"), {}, {}};
     return done;
 }
 

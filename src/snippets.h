@@ -65,7 +65,12 @@ public:
     // Writes a new snippet, private to the user, and gives its file name;
     // empty, with the reason, when it can't.
     QString create(const QString &name, const QString &text, QString *error, const QString &keyword = QString());
+    // Writes an existing snippet's file again, in place; false, with the
+    // reason, when it can't.
+    bool update(const QString &file, const QString &name, const QString &keyword, const QString &text, QString *error);
     bool remove(const QString &file, QString *error);
+    // Another snippet with this keyword, if any: a keyword finds one snippet.
+    const Snippets::Snippet *withKeyword(const QString &keyword, const QString &except = QString()) const;
     void rescan();
 
     static constexpr int settleMs = 100;

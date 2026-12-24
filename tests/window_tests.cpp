@@ -910,6 +910,114 @@ private slots:
         QVERIFY(f.launcher.shown());
     }
 
+    void aSnippetIsWrittenAndEditedInTheWindow() {
+        Fixture f;
+        QVERIFY(f.open());
+        type(f.window, "create snippet");
+        QTRY_COMPARE(f.launcher.selectedId(), QString("builtin:create-snippet"));
+        QTest::keyClick(f.window, Qt::Key_Return);
+        QCOMPARE(f.launcher.viewKind(), QString("snippet-form"));
+        QCOMPARE(f.launcher.viewTitle(), QString("Create Snippet"));
+        QTRY_VERIFY(f.find("snippetForm")->isVisible());
+        QVERIFY(!f.find("rows")->isVisible());
+        QVERIFY(!f.find("empty")->isVisible());
+        QCOMPARE(f.launcher.placeholder(), QString("Snippet name"));
+        QCOMPARE(f.launcher.primaryAction(), QString("Save Snippet"));
+        QCOMPARE(f.search(), QString());
+        QTRY_VERIFY(f.find("search")->hasActiveFocus());
+        type(f.window, "Greeting");
+        QCOMPARE(f.search(), QString("Greeting"));
+
+        // ↵ in the name goes on to the text, where it is a new line.
+        QTest::keyClick(f.window, Qt::Key_Return);
+        QQuickItem *text = f.find("snippetText");
+        QTRY_VERIFY(text->hasActiveFocus());
+        type(f.window, "Hi");
+        QTest::keyClick(f.window, Qt::Key_Return);
+        type(f.window, "there");
+        QCOMPARE(text->property("text").toString(), QString("Hi\nthere"));
+        QTest::keyClick(f.window, Qt::Key_Up);
+        QCOMPARE(text->property("cursorPosition").toInt(), 2);
+        QTest::keyClick(f.window, Qt::Key_Down);
+        QCOMPARE(f.launcher.viewKind(), QString("snippet-form"));
+
+        // Tab goes on to the keyword, and round to the name.
+        QTest::keyClick(f.window, Qt::Key_Tab);
+        QQuickItem *keyword = f.find("snippetKeyword");
+        QTRY_VERIFY(keyword->hasActiveFocus());
+        type(f.window, ";hi");
+        QTest::keyClick(f.window, Qt::Key_Tab);
+        QTRY_VERIFY(f.find("search")->hasActiveFocus());
+        QTest::keyClick(f.window, Qt::Key_Backtab, Qt::ShiftModifier);
+        QTRY_VERIFY(keyword->hasActiveFocus());
+
+        // Esc asks before what was written goes; Esc again keeps it.
+        QTest::keyClick(f.window, Qt::Key_Escape);
+        QVERIFY(f.launcher.alertShown());
+        QCOMPARE(f.launcher.alertTitle(), QString("Discard Changes?"));
+        QTest::keyClick(f.window, Qt::Key_Escape);
+        QVERIFY(!f.launcher.alertShown());
+        QCOMPARE(f.launcher.viewKind(), QString("snippet-form"));
+        QCOMPARE(f.search(), QString("Greeting"));
+
+        // ↵ in the keyword saves, and the window goes back.
+        QTest::keyClick(f.window, Qt::Key_Return);
+        QTRY_COMPARE(f.launcher.viewKind(), QString("root"));
+        QVERIFY(f.launcher.shown());
+        QCOMPARE(f.launcher.toastTitle(), QString("Snippet saved"));
+        const QString path = f.paths.snippets() + "/greeting.md";
+        QCOMPARE(Support::read(path), QByteArray("---\nname: Greeting\nkeyword: ;hi\n---\nHi\nthere\n"));
+
+        // Edited from Search Snippets with Ctrl+E, starting in its text.
+        QCOMPARE(f.search(), QString("create snippet"));
+        f.launcher.setQuery(QString());
+        type(f.window, "search snippets");
+        QTRY_COMPARE(f.launcher.selectedId(), QString("builtin:search-snippets"));
+        QTest::keyClick(f.window, Qt::Key_Return);
+        type(f.window, "greeting");
+        QTRY_COMPARE(f.launcher.selectedId(), QString("snippet:greeting.md"));
+        QTest::keyClick(f.window, Qt::Key_E, Qt::ControlModifier);
+        QCOMPARE(f.launcher.viewKind(), QString("snippet-form"));
+        QCOMPARE(f.launcher.viewTitle(), QString("Edit Snippet"));
+        QCOMPARE(f.search(), QString("Greeting"));
+        QCOMPARE(text->property("text").toString(), QString("Hi\nthere"));
+        QCOMPARE(keyword->property("text").toString(), QString(";hi"));
+        QTRY_VERIFY(text->hasActiveFocus());
+        type(f.window, "!");
+        QTest::keyClick(f.window, Qt::Key_Return, Qt::ControlModifier);
+        QTRY_COMPARE(f.launcher.viewKind(), QString("snippets"));
+        QCOMPARE(f.search(), QString("greeting"));
+        QTRY_COMPARE(f.launcher.selectedId(), QString("snippet:greeting.md"));
+        QCOMPARE(Support::read(path), QByteArray("---\nname: Greeting\nkeyword: ;hi\n---\nHi\nthere!\n"));
+
+        // Gone without a word (the window closed, the timeout passed), it
+        // comes back as it was left.
+        QTest::keyClick(f.window, Qt::Key_E, Qt::ControlModifier);
+        QTRY_VERIFY(text->hasActiveFocus());
+        type(f.window, "?");
+        f.launcher.hide();
+        f.launcher.popToRoot();
+        QVERIFY(f.open());
+        f.launcher.run("builtin:search-snippets");
+        type(f.window, "greeting");
+        QTRY_COMPARE(f.launcher.selectedId(), QString("snippet:greeting.md"));
+        QTest::keyClick(f.window, Qt::Key_E, Qt::ControlModifier);
+        QCOMPARE(text->property("text").toString(), QString("Hi\nthere!?"));
+        // Discarded on purpose, it is gone.
+        QTest::keyClick(f.window, Qt::Key_Escape);
+        QVERIFY(f.launcher.alertShown());
+        QTest::keyClick(f.window, Qt::Key_Return);
+        QCOMPARE(f.launcher.viewKind(), QString("snippets"));
+        QTest::keyClick(f.window, Qt::Key_E, Qt::ControlModifier);
+        QCOMPARE(text->property("text").toString(), QString("Hi\nthere!"));
+        // Unchanged, it closes without asking.
+        QTest::keyClick(f.window, Qt::Key_Escape);
+        QVERIFY(!f.launcher.alertShown());
+        QCOMPARE(f.launcher.viewKind(), QString("snippets"));
+        QCOMPARE(Support::read(path), QByteArray("---\nname: Greeting\nkeyword: ;hi\n---\nHi\nthere!\n"));
+        QVERIFY2(f.warnings.isEmpty(), qPrintable(f.warnings.join('\n')));
+    }
+
     void clipboardHistoryShowsEachEntryBesideTheList() {
         QTemporaryDir hypr;
         const std::unique_ptr<FakeHyprland> fake = Demo::hyprland(hypr.path());

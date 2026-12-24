@@ -201,6 +201,40 @@ QString SnippetSource::create(const QString &name, const QString &text, QString 
     return snippet.file;
 }
 
+bool SnippetSource::update(const QString &file, const QString &name, const QString &keyword, const QString &text,
+                           QString *error) {
+    const Snippets::Snippet *found = snippet(file);
+    if (!found) {
+        if (error)
+            *error = QStringLiteral("not found");
+        return false;
+    }
+    Snippets::Snippet next = *found;
+    next.name = name.simplified();
+    next.keyword = keyword;
+    next.text = text;
+    QSaveFile save(next.path);
+    save.setDirectWriteFallback(false);
+    const QByteArray content = Snippets::serialize(next).toUtf8();
+    if (!save.open(QIODevice::WriteOnly) || save.write(content) != content.size() || !save.commit()) {
+        if (error)
+            *error = save.errorString();
+        return false;
+    }
+    rescan();
+    return true;
+}
+
+const Snippets::Snippet *SnippetSource::withKeyword(const QString &keyword, const QString &except) const {
+    const QString wanted = keyword.simplified();
+    if (wanted.isEmpty())
+        return nullptr;
+    for (const Snippets::Snippet &snippet : m_snippets)
+        if (snippet.file != except && snippet.keyword.simplified().compare(wanted, Qt::CaseInsensitive) == 0)
+            return &snippet;
+    return nullptr;
+}
+
 bool SnippetSource::remove(const QString &file, QString *error) {
     const Snippets::Snippet *found = snippet(file);
     if (!found) {

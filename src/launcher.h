@@ -2,6 +2,7 @@
 
 #include <QAbstractListModel>
 #include <QElapsedTimer>
+#include <QHash>
 #include <QList>
 #include <QObject>
 #include <QString>
@@ -154,6 +155,10 @@ class Launcher : public QObject {
     Q_PROPERTY(QString outputStatus READ outputStatus NOTIFY outputChanged)
     // …or a script filter's asking.
     Q_PROPERTY(bool outputRunning READ outputRunning NOTIFY outputChanged)
+    // A form's fields besides the name in the search field, as the view
+    // opens with them ({keyword, text}), and the one to start in ("text",
+    // or empty for the search field).
+    Q_PROPERTY(QVariantMap form READ form NOTIFY viewChanged)
 
 public:
     explicit Launcher(QObject *parent = nullptr);
@@ -216,6 +221,9 @@ public:
     QObject *output() const;
     QString outputStatus() const;
     bool outputRunning() const;
+    QVariantMap form() const;
+    // The form in front has changes that aren't saved.
+    bool formEdited() const;
 
     void setRows(const QList<Row> &rows);
     void setConfig(const Config &config, const QStringList &problems);
@@ -292,6 +300,10 @@ public:
     Q_INVOKABLE void tab(bool back);
     // Backspace in an empty pill: the one before, or the search field.
     Q_INVOKABLE void argumentBack();
+    // What is typed into a form's field (keyword, text).
+    Q_INVOKABLE void setFormField(const QString &field, const QString &value);
+    // Ctrl+↵: saves the form.
+    Q_INVOKABLE void saveForm();
     // Ctrl+= and Ctrl+- by a step of 0.1, Ctrl+0 back to the setting.
     Q_INVOKABLE void zoomBy(int steps);
     Q_INVOKABLE void zoomReset();
@@ -335,6 +347,14 @@ private:
         QString pendingSelect = {};
         // A view's own filter (Clipboard History's types).
         QString filter = QStringLiteral("all");
+        // A form's fields as they are now.
+        QHash<QString, QString> form = {};
+    };
+    // A form left without saving or discarding (the window closed, another
+    // view was asked for from outside), for when it opens again.
+    struct Draft {
+        QString name;
+        QHash<QString, QString> fields;
     };
     struct Alert {
         RootSearch::Confirmation confirmation;
@@ -342,6 +362,8 @@ private:
         QString action;
         QString query;
         QHash<QString, QString> arguments = {};
+        // The question is whether to discard the form in front.
+        bool discard = false;
     };
 
     const Frame &current() const { return m_stack.constLast(); }
@@ -357,6 +379,13 @@ private:
     void perform(const QString &id, const QString &action);
     void apply(const Outcome &outcome);
     void push(const View &view);
+    // One view back, whatever it holds; a changed form is kept as a draft
+    // unless `keep` is false (saved, or discarded on purpose).
+    void dropView(bool keep = true);
+    // Leaving the form in front: asks first when it has changes.
+    void closeForm();
+    // Keeps a changed form as a draft before it goes.
+    void keepDraft(const Frame &frame, const QString &name);
     void submitInput();
     void showToast(const Toast &toast);
     void clearToast();
@@ -394,6 +423,7 @@ private:
     QTimer m_toastTimer;
     std::optional<Alert> m_alert;
     bool m_help = false;
+    QHash<QString, Draft> m_drafts; // by the form's command
     QString m_argumentsFor; // the command the pills are for
     QList<RootSearch::Argument> m_argumentList;
     QHash<QString, QString> m_argumentValues;

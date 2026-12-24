@@ -303,9 +303,9 @@ QList<RootSearch::Candidate> RootSearch::builtins() {
     QList<Argument> naming;
     naming << Argument{"name", Text::tr("Name"), true};
     naming << Argument{"keyword", Text::tr("Keyword"), false};
+    // Its name, keyword and text are asked in a form of its own.
     command("create-snippet", Text::tr("Create Snippet"), "Create Snippet", Text::tr("Snippets"), QStringLiteral(u"\uf067"),
-            {"snippet", "new", "add", "create", "text"})
-        .arguments = naming;
+            {"snippet", "new", "add", "create", "text"});
     command("save-selection-as-snippet", Text::tr("Save Selection as Snippet"), "Save Selection as Snippet",
             Text::tr("Snippets"), QStringLiteral(u"\uf0c7"), {"snippet", "selection", "save", "new", "text"})
         .arguments = naming;
@@ -754,7 +754,8 @@ QList<RootSearch::Action> RootSearch::actionsFor(const Candidate &candidate) {
                                    : action("use-as-fallback", Text::tr("Use as Fallback"), "", "configure", QStringLiteral(u"\uf002")));
     }
     if (kind == "snippet") {
-        list << action("edit-snippet", Text::tr("Edit Snippet"), "", "copy", QStringLiteral(u"\uf044"));
+        list << action("edit-snippet", Text::tr("Edit Snippet"), "Ctrl E", "copy", QStringLiteral(u"\uf044"));
+        list << action("open-in-editor", Text::tr("Open in Editor"), "", "copy", QStringLiteral(u"\uf15c"));
         list << action("show-in-file-manager", Text::tr("Show in File Manager"), "", "copy", QStringLiteral(u"\uf07c"));
     }
 
