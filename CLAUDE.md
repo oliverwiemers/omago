@@ -90,3 +90,13 @@ Building an Omarchy app follows the skill **omarchy-make-app** (`~/.claude/skill
 - Omarchy's floating terminal (`omarchy-launch-floating-terminal-with-presentation`) runs its argument as a line of bash: only a name that passes `Packages::validName` goes in.
 - A list of thousands (packages) is searched through a `RootSearch::Index`, from two letters on, with the `high` sensitivity and only word-aligned description hits; the ranker then orders the hits it was given (`fleaHits`).
 - The client tests run without `DBUS_SESSION_BUS_ADDRESS`, so no daemon they start can reach the real desktop's notifications; stand-ins in their `bin` note what Omarchy's commands were asked.
+- Another program's plain files (Omarchy's local model `status.json` and its key file) are read in place, never copied or changed; only SQLite databases need the private copy.
+- A Markdown `Text` (`textFormat: Text.MarkdownText`) spaces its paragraphs from the font's point size: give it `font.pointSize`, not `pixelSize`, or the gaps come out at the default size.
+- `RootSearch::kindSections` keeps only rows of the kind it is given; a section that mixes kinds is built by hand.
+- Never range-for over a member of a temporary (`for (row : sections(...).constLast().rows)`): the temporary is gone before the loop runs. Keep the list in a local first.
+- A request to curl goes in its config on standard input, so in tests the JSON body arrives escaped twice; read it back with `sentBody()`.
+- A kind's own handler in `Backend::perform` is guarded with `&& !shared`, or the common actions (favourites, alias, disable, Copy Deeplink) fail on its rows with "Unknown action".
+- Ctrl+Shift+C runs the action whose shortcut says "Ctrl Shift C", else the first `copy-*` that isn't Copy Deeplink; a kind whose main copy isn't ↵ gives that action the shortcut.
+- A secret goes to `wl-copy --foreground --sensitive` on standard input as a `Platform::stream`, which is stopped after `clear_after` seconds while it is still the latest copy; never `Backend::copy` (its wl-copy returns at once) and never a later `wl-copy --clear`, which would take away whatever the user copied since.
+- Bitwarden gets its session and master password through `IFS= read -r` in a `bash -c` wrapper on standard input, exported only inside that shell; neither is ever an argument or in Omago's own environment.
+- The window tests' `respond` answers only bash and the theme switcher; a test that needs another demo program (rbw) sets its own from `Demo::output`.

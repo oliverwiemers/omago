@@ -274,7 +274,7 @@ Global shortcuts are plain Hyprland bindings that run the client, for example `o
 2. **Theme tokens.** omacast draws with the shell's `menu` colours and font. Check which of them `colors.toml` and `shell.toml` expose, so Omago looks like Omarchy's own menu and not only like its apps.
 3. ~~**Changing keyboard interactivity on a mapped layer surface** through LayerShellQt.~~ Settled in Phase 0: it works. `LayerShellQt::Window::setKeyboardInteractivity` on a mapped surface gives Omago the keyboard 1.4 ms after the request and takes it back on every hide (21 of 21 in `bin/measure-open`). The surface stays mapped; see 3.2 for both ways measured.
 4. **Name of Hyprland's submap dispatch in the Lua API**, and whether the user's existing `ALT + SPACE` binding in `bindings.lua` should move into a file written by `omago setup hyprland`.
-5. **Whether `omarchy models` serves an OpenAI-compatible endpoint** (Quick AI, translation).
+5. ~~**Whether `omarchy models` serves an OpenAI-compatible endpoint**~~ Settled in Phase 9: it does. A running local model is described in `~/.local/state/omarchy/agent-local/status.json` (its address, port and model) with its key in `~/.config/omarchy/agent-local/key`; Quick AI reads both in place and asks it at `/v1/chat/completions` while it runs. Translation stays with Google Translate (Phase 8).
 6. **The hidden surface over fullscreen windows.** Kept mapped, the hidden surface covers its monitor on the overlay layer, transparent and without input. Check whether that stops Hyprland's direct scanout or tearing for a fullscreen game or video; if it does, shrink the hidden surface to one pixel in a corner rather than unmapping it, so a show still skips the open animation.
 
 ## 8. Licensing and credits

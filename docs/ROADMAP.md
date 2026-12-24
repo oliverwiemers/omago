@@ -97,11 +97,11 @@ Beyond omacast: the display follows the Omarchy language (group separators, deci
 
 ## Phase 9: AI and integration
 
-- [ ] Quick AI with streaming answers (Anthropic, OpenAI-compatible), keys in Secret Service.
-- [ ] AI commands on the selection with Replace, Preview or Copy.
-- [ ] `omago://` deeplinks and Copy Deeplink.
-- [ ] Daily note capture.
-- [ ] Password manager lookup.
+- [x] Quick AI with streaming answers: Claude (`claude-opus-5-6`, low effort, server-side fallbacks on refusals), any OpenAI-compatible service, and Omarchy's local model when one runs (read from its `status.json` and key file). Keys in Secret Service through `secret-tool`, typed in a masked field; the request (address, headers, key and question) goes in curl's config on its standard input. Ask AI comes after the web searches among the fallbacks, so ↵ on an unmatched query still searches the web.
+- [x] AI commands on the selection: Fix Spelling and Grammar replaces it in the background (pasted only into the window the text came from, while it is still in front, else copied); Improve Writing and the other rewrites preview first; Summarize, Explain and Ask AI About This answer. Your own as `[[ai.commands]]`.
+- [x] `omago://search` and `omago://run/<id>?arguments=<json>` through `omago deeplink` and the `omago-deeplink.desktop` handler (the handler cache is updated on install, `mimeapps.list` never touched). Anything but opening an app, a view or a quicklink asks first; Copy Deeplink in every command's actions.
+- [x] Daily note: `note …` in the search, Add to Daily Note and the text view add a timed line to today's Markdown file (`[notes]` folder and date pattern, `~/Notes/yyyy-MM-dd.md` by default), only ever at its end; Open Daily Note opens it in the editor.
+- [x] Search Passwords over pass, rbw, bw and op, listed by their own tools without secrets; a secret only on copy or type, on standard input, copied with wl-copy's `--sensitive` hint by a wl-copy that is ended after `clear_after` seconds (so only Omago's own copy is cleared), typed with `wtype -`. bw is unlocked from a masked field into a session key kept in memory and locked again after `lock_after` minutes; rbw unlocks through its own pinentry. TOTP codes for pass and rbw are made by Omago (RFC 6238, tested with its table). Only bw was installed here: rbw, op and pass are tested against made-up output.
 
 ## Phase 10: Settings, setup and release
 
