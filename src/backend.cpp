@@ -376,6 +376,12 @@ QList<RootSearch::Section> Backend::sections(const View &view, const QString &qu
         return reminderSections(query, ctx);
     if (view.kind == "processes")
         return processSections(query, ctx);
+    if (view.kind == "packages")
+        return packageSections(query, ctx);
+    if (view.kind == "aur")
+        return aurSections(view, query, ctx);
+    if (view.kind == "ssh-hosts")
+        return sshSections(query, ctx);
     if (view.kind == "script-filter") {
         const Scripts::Command *command = m_sources.scripts ? m_sources.scripts->command(m_filter.path) : nullptr;
         if (!command || view.commandId != m_filter.path)
@@ -531,6 +537,10 @@ std::optional<RootSearch::Candidate> Backend::candidate(const QString &id, const
         return reminderCandidate(id, query);
     if (id.startsWith(Processes::Prefix))
         return processCandidate(id);
+    if (id.startsWith(PackagePrefix) || id.startsWith(AurPrefix) || id == AurSearchId)
+        return packageCandidate(id, query);
+    if (id.startsWith(SshPrefix))
+        return sshCandidate(id);
     if (id == TypedTextId) {
         if (query.trimmed().isEmpty())
             return std::nullopt;
@@ -661,6 +671,14 @@ QList<RootSearch::Action> Backend::actions(const QString &id, const QString &que
         const auto c = processCandidate(id);
         return c ? processActions(*c) : QList<RootSearch::Action>();
     }
+    if (id.startsWith(PackagePrefix) || id.startsWith(AurPrefix) || id == AurSearchId) {
+        const auto c = packageCandidate(id, query);
+        return c ? packageActions(*c) : QList<RootSearch::Action>();
+    }
+    if (id.startsWith(SshPrefix)) {
+        const auto c = sshCandidate(id);
+        return c ? sshActions(*c) : QList<RootSearch::Action>();
+    }
     if (id == TranslationId || id.startsWith(TranslatePrefix)) {
         const auto c = candidate(id, query);
         return c ? translationActions(*c) : QList<RootSearch::Action>();
@@ -780,6 +798,12 @@ Outcome Backend::perform(const QString &id, const QString &action, const QString
         return reminderAction(c, action, query);
     if (c.kind == "process")
         return processAction(c, action, confirmed);
+    if (c.kind == "package" || c.kind == "aur-package" || c.kind == "aur-search" || c.kind == "aur-status")
+        return packageAction(c, action, query, confirmed);
+    if (c.kind == "ssh-host")
+        return sshAction(c, action);
+    if (c.kind == "app" && action == "uninstall")
+        return uninstallApp(c, confirmed);
     if (id == "builtin:clear-reminders" && action == "open") {
         visit();
         if (!start({"omarchy-reminder", "clear"}))
@@ -1134,6 +1158,10 @@ Outcome Backend::openView(const RootSearch::Candidate &c) {
         readReminders();
     if (view.kind == "processes")
         readProcesses();
+    if (view.kind == "packages")
+        readPackages();
+    if (view.kind == "ssh-hosts")
+        readSshHosts();
     if (view.kind == "themes" && m_sources.themes) {
         m_sources.themes->refresh();
         if (!m_sources.themes->current().isEmpty())

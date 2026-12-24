@@ -367,6 +367,12 @@ QList<RootSearch::Candidate> RootSearch::builtins() {
         .view = "reminders";
     command("clear-reminders", Text::tr("Cancel All Reminders"), "Cancel All Reminders", Text::tr("Reminders"),
             QStringLiteral(u"\uf0f3"), {"reminders", "timers", "clear", "cancel", "stop"});
+    command("install-package", Text::tr("Install a Package"), "Install a Package", Text::tr("System"), QStringLiteral(u"\uf487"),
+            {"install", "package", "pacman", "software", "aur", "remove", "uninstall"})
+        .view = "packages";
+    command("ssh-hosts", Text::tr("SSH Hosts"), "SSH Hosts", Text::tr("Network"), QStringLiteral(u"\uf489"),
+            {"ssh", "server", "remote", "connect", "host", "shell"})
+        .view = "ssh-hosts";
     command("kill-process", Text::tr("Quit a Process"), "Quit a Process", Text::tr("System"), QStringLiteral(u"\uf0e7"),
             {"kill", "process", "task", "manager", "quit", "force", "end", "pid", "htop", "top"})
         .view = "processes";
@@ -841,6 +847,8 @@ QList<RootSearch::Action> RootSearch::actionsFor(const Candidate &candidate) {
         list << action("copy-command", Text::tr("Copy Command"), "Ctrl Shift C", "copy", QStringLiteral(u"\uf0c5"));
     if (kind == "app" || kind == "script")
         list << action("show-in-file-manager", Text::tr("Show in File Manager"), "", "copy", QStringLiteral(u"\uf07c"));
+    if (kind == "app")
+        list << action("uninstall", Text::tr("Uninstall…"), "", "delete", QStringLiteral(u"\uf1f8"));
     if (kind == "script")
         list << action("edit-script", Text::tr("Edit Script"), "", "copy", QStringLiteral(u"\uf044"));
     if (kind == "quicklink") {

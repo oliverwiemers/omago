@@ -660,6 +660,9 @@ ApplicationWindow {
                     : launcher.viewKind === "themes" ? qsTr("Loading themes…")
                     : launcher.viewKind === "bluetooth" || launcher.viewKind === "wifi" ? qsTr("Searching…")
                     : launcher.viewKind === "reminders" ? qsTr("No reminders are waiting")
+                    : launcher.viewKind === "packages" ? qsTr("Type a package's name or what it does")
+                    : launcher.viewKind === "aur" ? qsTr("Searching the AUR…")
+                    : launcher.viewKind === "ssh-hosts" ? qsTr("No hosts in ~/.ssh/config")
                     : launcher.viewKind === "windows" ? qsTr("No open windows")
                     : qsTr("No results")
 

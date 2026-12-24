@@ -316,6 +316,12 @@ QString Launcher::placeholder() const {
         return tr("Search reminders…");
     if (view.kind == "processes")
         return tr("Search processes…");
+    if (view.kind == "packages")
+        return tr("Search packages…");
+    if (view.kind == "aur")
+        return tr("Search the results…");
+    if (view.kind == "ssh-hosts")
+        return tr("Search hosts…");
     return tr("Search for apps and commands…");
 }
 

@@ -776,6 +776,12 @@ Demo::Files Demo::populate(const QString &root, const Paths &paths) {
                   {"Qt 6 Documentation", "https://doc.qt.io/qt-6/", {"Reading"}, siteIcon(QColor("#41cd52"))},
                   {"The Rust Book", "https://doc.rust-lang.org/book/", {"Reading"}}});
     files.recentFile = writeHome(files.home);
+    // Made-up hosts, one of them from an included file, and a pattern
+    // that is no host of its own.
+    write(files.home + "/.ssh/config", "Host harbour\n  HostName harbour.example.org\n  User ada\n\n"
+                                        "Host lighthouse\n  HostName 10.0.0.12\n  User keeper\n  Port 2222\n\n"
+                                        "Host *.internal\n  User ops\n\nInclude config.d/*\n");
+    write(files.home + "/.ssh/config.d/work", "Host build-box\n  HostName build.example.com\n  User ci\n");
     files.processes = writeProcesses(root + "/proc");
     write(root + "/runtime/omarchy-reminders/" + ReminderUnit + ".message", "Take the bread out of the oven");
     files.mimeapps = root + "/mimeapps.list";
@@ -1004,6 +1010,20 @@ QByteArray Demo::output(const QString &program, const QStringList &arguments, co
                    "\x1b[1;34mPictures\x1b[0m  \x1b[1;34mProjects\x1b[0m  notes.md  tide-tables.csv\n";
         return (command + ": made-up output\n").toUtf8();
     }
+    // Made-up AUR packages, whatever was asked.
+    if (program == "curl" && arguments.join(' ').contains("aur.archlinux.org")) {
+        auto package = [](const char *name, const char *version, const char *description, int votes) {
+            return QJsonObject{{"Name", name}, {"Version", version}, {"Description", description}, {"NumVotes", votes}};
+        };
+        return QJsonDocument(QJsonObject{{"resultcount", 3},
+                                         {"results", QJsonArray{package("tide-tables-git", "r212.4f1c0de-1",
+                                                                        "Tide tables for the terminal (git)", 41),
+                                                                package("harbour-cli", "0.9.2-1", "Book a berth from the shell", 7),
+                                                                package("lighthouse-bin", "2.3.0-1",
+                                                                        "A beacon for your local network", 128)}},
+                                         {"type", "search"}, {"version", 5}})
+            .toJson(QJsonDocument::Compact);
+    }
     if (program == "curl" && arguments.join(' ').contains("translate.googleapis.com"))
         return translated(arguments, input);
     if (program == "curl")
@@ -1037,6 +1057,21 @@ QByteArray Demo::output(const QString &program, const QStringList &arguments, co
                                    {"icon", "phone"}, {"paired", false}, {"trusted", false}, {"connected", false}, {"battery", QJsonValue()}};
         return QJsonDocument(devices).toJson(QJsonDocument::Compact);
     }
+    // A few of the repositories' packages, some installed.
+    if (program == "pacman" && arguments == QStringList{"-Ss"})
+        return "core/bash 5.3.3-2 [installed]\n    The GNU Bourne Again shell\n"
+               "extra/btop 1.4.5-1 [installed]\n    A monitor of system resources\n"
+               "extra/fd 10.3.0-1\n    Simple, fast and user-friendly alternative to find\n"
+               "extra/gimp 3.0.6-2\n    GNU Image Manipulation Program\n"
+               "extra/htop 3.4.1-1\n    Interactive process viewer\n"
+               "extra/inkscape 1.4.2-6\n    Professional vector graphics editor\n"
+               "extra/obs-studio 32.0.2-1\n    Free, open source software for live streaming and recording\n"
+               "extra/ripgrep 14.1.1-2 [installed]\n    A search tool that combines the usability of ag with the raw speed of grep\n"
+               "extra/tealdeer 1.7.2-1\n    A fast tldr client in Rust\n"
+               "extra/vlc 3.0.21-21\n    Multi-platform MPEG, VCD/DVD, and DivX player\n"
+               "omarchy/omacalc 1.2.0-1 [installed]\n    A calculator for Omarchy\n";
+    if (program == "pacman" && arguments.value(0) == "-Qqo")
+        return "chromium\n";
     // Two reminders waiting, one with a message.
     if (program == "systemctl" && arguments.contains("list-timers")) {
         const qint64 now = QDateTime::currentSecsSinceEpoch();

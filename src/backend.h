@@ -14,6 +14,7 @@
 #include "clipboardhistory.h"
 #include "config.h"
 #include "devices.h"
+#include "packages.h"
 #include "processes.h"
 #include "reminders.h"
 #include "files.h"
@@ -331,6 +332,15 @@ public:
     // A reminder went off: its message, read from its file, in a
     // notification, and the file gone. False for a unit that isn't one.
     bool remind(const QString &unit);
+
+    // Install a Package's rows (package:<name>), the AUR's (aur:<name>)
+    // and SSH Hosts' (ssh:<alias>), in backend_packages.cpp.
+    static const QString PackagePrefix;
+    static const QString AurPrefix;
+    static const QString AurSearchId;
+    static const QString SshPrefix;
+    // At most this many packages are listed for a query.
+    static constexpr int PackageRows = 60;
 
     // Where the redirect pages for web searches are written.
     QString runtimeDirectory() const { return m_runtime; }
@@ -652,4 +662,38 @@ private:
     QList<RootSearch::Section> processSections(const QString &query, const RootSearch::Context &ctx) const;
     QList<RootSearch::Action> processActions(const RootSearch::Candidate &c) const;
     Outcome processAction(const RootSearch::Candidate &c, const QString &action, bool confirmed);
+
+    // The repositories' packages, read when Install a Package opens, with
+    // an index to search them by, and the AUR's for the last query asked.
+    QList<Packages::Package> m_packages;
+    QHash<QString, int> m_packageAt; // by name
+    RootSearch::Index m_packageIndex;
+    QList<RootSearch::Candidate> m_packageRows;
+    bool m_packagesRead = false;
+    QString m_packagesError;
+    QList<Packages::Package> m_aur;
+    QString m_aurQuery;
+    bool m_aurBusy = false;
+    QString m_aurError;
+    void readPackages();
+    void searchAur(const QString &query);
+    RootSearch::Candidate packageRow(const Packages::Package &package) const;
+    std::optional<RootSearch::Candidate> packageCandidate(const QString &id, const QString &query) const;
+    QList<RootSearch::Section> packageSections(const QString &query, const RootSearch::Context &ctx) const;
+    QList<RootSearch::Section> aurSections(const View &view, const QString &query, const RootSearch::Context &ctx) const;
+    QList<RootSearch::Action> packageActions(const RootSearch::Candidate &c) const;
+    Outcome packageAction(const RootSearch::Candidate &c, const QString &action, const QString &query, bool confirmed);
+    // Runs a package command in Omarchy's floating terminal, where pacman
+    // can ask for the password.
+    bool inTerminal(const QString &command, const QString &package);
+    // An app's own: removes its web app, TUI or package, after asking.
+    Outcome uninstallApp(const RootSearch::Candidate &c, bool confirmed);
+
+    // The hosts in ~/.ssh/config, read when SSH Hosts opens.
+    QList<Ssh::Host> m_sshHosts;
+    void readSshHosts();
+    std::optional<RootSearch::Candidate> sshCandidate(const QString &id) const;
+    QList<RootSearch::Section> sshSections(const QString &query, const RootSearch::Context &ctx) const;
+    QList<RootSearch::Action> sshActions(const RootSearch::Candidate &c) const;
+    Outcome sshAction(const RootSearch::Candidate &c, const QString &action);
 };

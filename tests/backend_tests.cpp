@@ -1352,6 +1352,135 @@ private slots:
         QCOMPARE(desk.platform.ran.size(), 2);
     }
 
+    void packagesAreFoundInOmagoAndInstalledInATerminal() {
+        Desk desk;
+        desk.platform.respond = [](const Support::FakePlatform::Call &call) -> std::optional<Support::FakePlatform::Answer> {
+            if (call.program == "pacman" || call.program == "curl")
+                return Support::FakePlatform::Answer{0, Demo::output(call.program, call.arguments, call.input), {}};
+            return std::nullopt;
+        };
+        const Outcome opened = desk.backend->perform("builtin:install-package", "open", QString());
+        QVERIFY(opened.push);
+        const View view = *opened.push;
+        QCOMPARE(view.kind, QString("packages"));
+        // Thousands of them: nothing until two letters are typed.
+        QVERIFY(desk.backend->sections(view, QString(), "all").isEmpty());
+        QCOMPARE(sectionIds(desk.backend->sections(view, "g", "all")), QStringList{"aur"});
+        auto sections = desk.backend->sections(view, "grep", "all");
+        QCOMPARE(sectionIds(sections), (QStringList{"packages", "aur"}));
+        const RootSearch::Candidate ripgrep = sections[0].rows.value(0);
+        QCOMPARE(ripgrep.id, Backend::PackagePrefix + "ripgrep");
+        QVERIFY(ripgrep.checked);
+        QCOMPARE(ripgrep.typeLabel, QString("extra"));
+        // By what it does, too.
+        QCOMPARE(desk.backend->sections(view, "vector graphics", "all").value(0).rows.value(0).title, QString("inkscape"));
+        // Letters scattered through descriptions are no match among thousands.
+        QCOMPARE(sectionIds(desk.backend->sections(view, "tide", "all")), QStringList{"aur"});
+        // The query never reached pacman.
+        for (const auto &call : desk.platform.ran)
+            if (call.program == "pacman")
+                QCOMPARE(call.arguments, QStringList{"-Ss"});
+
+        QCOMPARE(desk.backend->actions(Backend::PackagePrefix + "fd").value(0).id, QString("install"));
+        QVERIFY(desk.backend->perform(Backend::PackagePrefix + "fd", "install", "fd").close);
+        QCOMPARE(desk.platform.lastStarted().program, QString("omarchy-launch-floating-terminal-with-presentation"));
+        QCOMPARE(desk.platform.lastStarted().arguments, QStringList{"omarchy-pkg-add fd"});
+        QCOMPARE(desk.backend->actions(ripgrep.id).value(0).id, QString("remove"));
+        QVERIFY(desk.backend->perform(ripgrep.id, "remove", "grep").confirm);
+        QVERIFY(desk.backend->perform(ripgrep.id, "remove", "grep", {}, true).close);
+        QCOMPARE(desk.platform.lastStarted().arguments, QStringList{"omarchy-pkg-drop ripgrep"});
+
+        // The AUR only from its own row, the query on curl's input.
+        const RootSearch::Candidate aur = sections[1].rows.value(0);
+        QCOMPARE(aur.id, Backend::AurSearchId);
+        QCOMPARE(aur.title, QString("Search the AUR for “grep”"));
+        const Outcome asked = desk.backend->perform(aur.id, "open", "grep");
+        QVERIFY(asked.push);
+        QCOMPARE(asked.push->kind, QString("aur"));
+        Support::FakePlatform::Call curl;
+        for (const auto &call : desk.platform.ran)
+            if (call.program == "curl")
+                curl = call;
+        QCOMPARE(curl.input, QByteArray("grep"));
+        QVERIFY(!curl.arguments.join(' ').contains("grep"));
+        QVERIFY(curl.arguments.contains("arg@-"));
+        sections = desk.backend->sections(*asked.push, QString(), "all");
+        QCOMPARE(sections.value(0).rows.size(), 3);
+        QCOMPARE(sections[0].rows[0].title, QString("lighthouse-bin"));
+        QCOMPARE(sections[0].rows[0].typeLabel, QString("AUR · 128 votes"));
+        desk.backend->perform(sections[0].rows[0].id, "install", QString());
+        QCOMPARE(desk.platform.lastStarted().arguments, QStringList{"omarchy-pkg-aur-add lighthouse-bin"});
+
+        // The AUR can't be reached: the view says so.
+        desk.platform.respond = [](const Support::FakePlatform::Call &call) -> std::optional<Support::FakePlatform::Answer> {
+            if (call.program == "curl")
+                return Support::FakePlatform::Answer{7, {}, "curl: (7) Failed to connect"};
+            return std::nullopt;
+        };
+        const Outcome offline = desk.backend->perform(aur.id, "open", "tide");
+        sections = desk.backend->sections(*offline.push, QString(), "all");
+        QCOMPARE(sections.value(0).rows.value(0).title, QString("The AUR can't be reached"));
+        QVERIFY(sections[0].rows[0].disabled);
+        QVERIFY(desk.backend->actions(sections[0].rows[0].id).isEmpty());
+    }
+
+    void anAppIsUninstalledWithWhatItCameWith() {
+        Desk desk;
+        QVERIFY(Support::write(desk.dir.path() + "/applications/hey.desktop",
+                               "[Desktop Entry]\nType=Application\nName=HEY\nExec=omarchy-launch-webapp https://app.hey.com\n"));
+        desk.apps->reload();
+        desk.backend->rebuild();
+        desk.platform.respond = [](const Support::FakePlatform::Call &call) -> std::optional<Support::FakePlatform::Answer> {
+            if (call.program == "pacman" && call.arguments.value(0) == "-Qqo")
+                return Support::FakePlatform::Answer{0, "chromium\n", {}};
+            return std::nullopt;
+        };
+        const QList<RootSearch::Action> actions = desk.backend->actions("app:chromium");
+        bool offered = false;
+        for (const RootSearch::Action &a : actions)
+            offered |= a.id == "uninstall";
+        QVERIFY(offered);
+        const Outcome ask = desk.backend->perform("app:chromium", "uninstall", QString());
+        QVERIFY(ask.confirm);
+        QCOMPARE(ask.confirm->title, QString("Uninstall Chromium?"));
+        QVERIFY(desk.platform.ran.isEmpty());
+        QVERIFY(desk.backend->perform("app:chromium", "uninstall", QString(), {}, true).close);
+        QCOMPARE(desk.platform.ran.value(0).arguments,
+                 (QStringList{"-Qqo", "--", desk.dir.path() + "/applications/chromium.desktop"}));
+        QCOMPARE(desk.platform.lastStarted().arguments, QStringList{"omarchy-pkg-drop chromium"});
+
+        // Omarchy's web apps are Omarchy's to remove.
+        QCOMPARE(desk.backend->perform("app:hey", "uninstall", QString()).confirm->title, QString("Remove HEY?"));
+        desk.backend->perform("app:hey", "uninstall", QString(), {}, true);
+        QCOMPARE(desk.platform.lastStarted().program, QString("omarchy-webapp-remove"));
+        QCOMPARE(desk.platform.lastStarted().arguments, QStringList{"hey"});
+
+        // A launcher no package owns says so.
+        desk.platform.respond = [](const Support::FakePlatform::Call &) -> std::optional<Support::FakePlatform::Answer> {
+            return Support::FakePlatform::Answer{1, {}, "error: No package owns it"};
+        };
+        desk.backend->perform("app:btop", "uninstall", QString(), {}, true);
+        QCOMPARE(desk.platform.lastOsd(), QString("btop isn't part of a package"));
+    }
+
+    void sshHostsOpenInATerminal() {
+        Desk desk;
+        QVERIFY(Support::write(desk.dir.path() + "/home/.ssh/config",
+                               "Host harbour\n  HostName harbour.example.org\n  User ada\nHost lighthouse\n  HostName 10.0.0.12\n"
+                               "  Port 2222\nHost *\n  ServerAliveInterval 30\n"));
+        const Outcome opened = desk.backend->perform("builtin:ssh-hosts", "open", QString());
+        QVERIFY(opened.push);
+        const auto rows = desk.backend->sections(*opened.push, QString(), "all").value(0).rows;
+        QCOMPARE(rows.size(), 2);
+        QCOMPARE(rows[0].id, Backend::SshPrefix + "harbour");
+        QCOMPARE(rows[0].subtitle, QString("ada@harbour.example.org"));
+        QCOMPARE(rows[1].subtitle, QString("10.0.0.12:2222"));
+        QCOMPARE(desk.backend->sections(*opened.push, "10.0", "all").value(0).rows.value(0).title, QString("lighthouse"));
+        QVERIFY(desk.backend->perform(rows[0].id, "open", QString()).close);
+        QCOMPARE(desk.platform.lastStarted().program, QString("omarchy-launch-terminal"));
+        QCOMPARE(desk.platform.lastStarted().arguments, (QStringList{"--", "ssh", "harbour"}));
+    }
+
     void theSelectionIsReadFromThePrimarySelection() {
         Desk desk;
         desk.platform.respond = [](const Support::FakePlatform::Call &call) -> std::optional<Support::FakePlatform::Answer> {
