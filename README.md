@@ -4,7 +4,7 @@
 
 ![Omago's search on Omarchy's Tokyo Night theme, with favourites and suggestions](docs/screenshot.png)
 
-Omago is a native C++/Qt port of [omacast](https://github.com/typecraft-dev/oma-cast), the Raycast-style launcher plugin for Omarchy, with what worked in the earlier, Tuna-inspired Omago (kept on the branch [`tuna`](https://github.com/oliverwiemers/omago/tree/tuna), tag `v0.1.0-tuna`) and the best ideas of other launchers. The plan is in [`docs/SPEC.md`](docs/SPEC.md) and the order of work in [`docs/ROADMAP.md`](docs/ROADMAP.md): every phase is done, and the 1.0 release is next.
+Omago is a native C++/Qt port of [omacast](https://github.com/typecraft-dev/oma-cast), the Raycast-style launcher plugin for Omarchy, with what worked in the earlier, Tuna-inspired Omago (kept on the branch [`tuna`](https://github.com/oliverwiemers/omago/tree/tuna), tag `v0.1.0-tuna`) and the best ideas of other launchers. The plan is in [`docs/SPEC.md`](docs/SPEC.md) and the order of work in [`docs/ROADMAP.md`](docs/ROADMAP.md), where every phase is done: this is Omago 1.0.
 
 - **Learn what you use.** Results are ranked with omacast's port of Raycast's root-search algorithm, plus frecency and learned search terms: type `ff`, pick Firefox, and `ff` keeps meaning Firefox.
 - **Stay out of the way.** A resident daemon keeps the window ready, so it opens the moment the key is pressed; the theme and language follow Omarchy live; and nothing you type leaves your machine unless you asked it to.
