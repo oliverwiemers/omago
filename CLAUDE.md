@@ -56,7 +56,7 @@ Building an Omarchy app follows the skill **omarchy-make-app** (`~/.claude/skill
 ## Code conventions learned so far
 
 - `src/` stays flat, as a static library `omago_core`; CMake picks up new files and every `tests/*_tests.cpp` by itself. Files named `*_main.cpp` are program entry points and stay out of it.
-- Two programs: `omago`, the client (`src/client.*`, built as `omago_client`), links QtCore and nothing else, so a key binding starts in about 3 ms; a test reads its `NEEDED` libraries. `omago-daemon` is the window. Anything that needs QtGui or more belongs in the daemon.
+- Two programs: `omago`, the client (`src/client.*`, built as `omago_client`), links QtCore and nothing else, so a key binding starts in about 3 ms; a test reads its `NEEDED` libraries. `omago-daemon` is the window. Anything that needs QtGui or more belongs in the daemon. What the client runs itself (`doctor`, `hyprsetup`, `paths`) is listed in `omago_client_sources` in `CMakeLists.txt`, which keeps it out of the core's glob; the core links the client library, so the daemon and tests have it too.
 - `--demo` runs its own daemon on `omago-demo.sock`, so it never reaches the real one. `bin/measure-open` times shows of that demo daemon on the running Hyprland (it starts it through Hyprland and quits it after); `OMAGO_SURFACE=remap` makes the daemon remap on every show, for comparison.
 - A test that waits for a detached process to end counts a zombie as ended: in CI's container PID 1 never reaps it. `unshare -r -f -p --mount-proc build/<name>_tests` reproduces that locally.
 - The window tests run offscreen with two named screens, `DP-1` and `HDMI-A-1` (an offscreen config file set in their `main`), and a fake Hyprland socket.
@@ -100,3 +100,7 @@ Building an Omarchy app follows the skill **omarchy-make-app** (`~/.claude/skill
 - A secret goes to `wl-copy --foreground --sensitive` on standard input as a `Platform::stream`, which is stopped after `clear_after` seconds while it is still the latest copy; never `Backend::copy` (its wl-copy returns at once) and never a later `wl-copy --clear`, which would take away whatever the user copied since.
 - Bitwarden gets its session and master password through `IFS= read -r` in a `bash -c` wrapper on standard input, exported only inside that shell; neither is ever an argument or in Omago's own environment.
 - The window tests' `respond` answers only bash and the theme switcher; a test that needs another demo program (rbw) sets its own from `Demo::output`.
+- A new setting in `Config::parse` goes into `src/config-example.toml` too, commented out at its default with a line on what it does; the config test uncomments the example and fails on a setting it lacks or a default that differs.
+- `QLocale::c()` doesn't group digits; English text for the terminal that needs "12,345" uses `QLocale(QLocale::English)`.
+- Hyprland's Lua binds show in `j/binds` without their command (`arg` is an id), so what a key runs is read from the config files (`HyprSetup::scan`), and only the submap is asked of Hyprland live.
+- `omago setup hyprland` is tried only with `HOME` pointing at a made-up folder and `HYPRLAND_INSTANCE_SIGNATURE` unset, so it can't reload the real Hyprland; `omago doctor` only reads, and may run on the real machine.

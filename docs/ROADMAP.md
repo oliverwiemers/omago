@@ -105,8 +105,8 @@ Beyond omacast: the display follows the Omarchy language (group separators, deci
 
 ## Phase 10: Settings, setup and release
 
-- [ ] `omago doctor`.
-- [ ] `omago setup hyprland`.
-- [ ] Open Configuration File with every setting as a commented example; a settings view only if needed.
-- [ ] README with a screenshot from `--demo`, the full feature list, shortcuts and credits.
+- [x] `omago doctor` (and `--json`): the daemon answers `call doctor` with what only it knows (its version, config.toml's mistakes, Hyprland and the omago submap, the clipboard watcher, the file index, the programs on the session's PATH); the client checks the rest itself (private folders, the key, submap and autostart in Hyprland's config, the `omago://` handler, the theme) and still answers when no daemon runs, which it never starts. Each problem comes with what to do; exit 1 when something doesn't work.
+- [x] `omago setup hyprland [--print] [--yes]`: scans `~/.config/hypr` (comments and backups left out) and Omarchy's default bindings, and offers only what is missing (`ALT + SPACE` with `submap_universal`, the omago submap, `omago daemon` at login) as `~/.config/hypr/omago.lua`, naming a key it takes from another binding (Omarchy's dictation). Asked first, an earlier omago.lua kept as `.bak.<time>`, `hyprctl reload` and `configerrors` once hyprland.lua loads it; the `require("hypr.omago")` line is shown for the user to add, as no other file is changed. No blur rule: the card is opaque. Checked only against made-up folders.
+- [x] Open Configuration File (and `settings`, `config` in the search, and the AI setup's row) writes `config.toml` from `src/config-example.toml` the first time, 0600 in a 0700 folder, then opens it in the editor. A test uncomments the example and checks it gives every setting `Config` reads, at its default. No settings view: the file is read again on save, its mistakes show in the footer and in `omago doctor`, and it stays a plain file for dotfiles.
+- [x] README with a screenshot from `--demo` (Tokyo Night), install with setup and doctor, the full feature list, keys and credits.
 - [ ] Tag `v1.0.0` and a GitHub release; the omarchy-pkgs recipe only when the user wants Omago published.

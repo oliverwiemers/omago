@@ -2,19 +2,30 @@
 
 **A launcher and command palette for [Omarchy](https://omarchy.org)**, native to the desktop: one key opens a single search over your apps, every Omarchy action, a calculator, your clipboard, windows, files, snippets, quicklinks and your own scripts, and every result comes with the things you can do with it.
 
-> **Status: in development.** Omago is being rebuilt as a native C++/Qt port of [omacast](https://github.com/typecraft-dev/oma-cast), the Raycast-style launcher plugin for Omarchy. The plan is in [`docs/SPEC.md`](docs/SPEC.md) and the order of work in [`docs/ROADMAP.md`](docs/ROADMAP.md). The earlier, Tuna-inspired Omago is kept on the branch [`tuna`](https://github.com/oliverwiemers/omago/tree/tuna) (tag `v0.1.0-tuna`).
+![Omago's search on Omarchy's Tokyo Night theme, with favourites and suggestions](docs/screenshot.png)
 
-## What it will do
+Omago is a native C++/Qt port of [omacast](https://github.com/typecraft-dev/oma-cast), the Raycast-style launcher plugin for Omarchy, with what worked in the earlier, Tuna-inspired Omago (kept on the branch [`tuna`](https://github.com/oliverwiemers/omago/tree/tuna), tag `v0.1.0-tuna`) and the best ideas of other launchers. The plan is in [`docs/SPEC.md`](docs/SPEC.md) and the order of work in [`docs/ROADMAP.md`](docs/ROADMAP.md): every phase is done, and the 1.0 release is next.
 
 - **Learn what you use.** Results are ranked with omacast's port of Raycast's root-search algorithm, plus frecency and learned search terms: type `ff`, pick Firefox, and `ff` keeps meaning Firefox.
-- **Search everything Omarchy has.** Apps (focusing the window you already have open), every Omarchy menu action with its breadcrumbs, themes, windows, and the commands Omago brings itself.
-- **Do the maths.** Units, percentages, dates, time zones, currencies and colours, right in the search.
-- **Keep your clipboard**, find emoji, run Raycast-style script commands, place windows in 52 layouts, paste snippets and open quicklinks with arguments.
-- **Stay out of the way.** A resident daemon opens the window in a frame, the theme and language follow Omarchy live, and nothing you type ever leaves your machine unless you asked it to.
+- **Stay out of the way.** A resident daemon keeps the window ready, so it opens the moment the key is pressed; the theme and language follow Omarchy live; and nothing you type leaves your machine unless you asked it to.
+- **Private by default.** Omago's folders are readable only by you, what you type never goes into another program's arguments, and nothing is fetched until you ask for something that needs it.
 
-## What works today
+## Install
 
-Phases 0 to 9 are done: the foundation, the root search over your apps and Omarchy's menu, the calculator, windows and themes, the clipboard and emoji, scripts and the shell, snippets, quicklinks and the web, files, the selection and the system, and AI and integration. Phase 10, settings, setup and the release, is next.
+Omago is built with CMake against Qt 6, LayerShellQt and toml++, all of which Omarchy brings:
+
+```sh
+bin/build                                 # configure and build into build/
+cmake --install build --prefix ~/.local   # install for this user
+omago setup hyprland                      # offer a key, Omago's submap and the daemon at login
+omago doctor                              # check that everything is installed and wired up
+```
+
+`omago setup hyprland` looks at `~/.config/hypr` and offers only what is missing there (`ALT + SPACE` to open Omago, the `omago` submap that lets Super+J/K reach it, and `omago daemon` at login) as a file of Omago's own, `~/.config/hypr/omago.lua`. It shows the plan first (`--print` also shows the file it would write, and stops there), asks before it writes, keeps an earlier `omago.lua` beside the new one, and changes no other file: Hyprland loads it once you add `require("hypr.omago")` to the end of `hyprland.lua`, and setup says so. The file also lists more keys as examples to take: Clipboard History, Text Actions on Selection and the window layouts.
+
+`omago doctor` says what works and what doesn't, with what to do about it: whether Omago runs (and is the version installed), mistakes in `config.toml`, folders others could read, the key, the submap and the daemon at login in Hyprland's config, the programs Omago uses and which features need the ones missing, the `omago://` handler, Clipboard History's watcher and the file index. `omago doctor --json` says the same for scripts; it exits with 1 when something doesn't work.
+
+## Features
 
 - **One search over apps and Omarchy's menu.** Desktop entries as Omarchy's launcher lists them (minus `launcher.hides`, hidden and `NoDisplay` entries), their desktop actions ("New Incognito Window") while you search, and every item of `omarchy-menu.jsonc` with your own overrides, breadcrumbs, live ✓ for toggles, fonts, kernels and power profiles, and submenus that open in place. Google and DuckDuckGo searches, and both as fallbacks for any query.
 - **Ranking that learns.** omacast's port of Raycast's ranker and Flea's typed matcher, with frecency and learned search terms in `~/.local/share/omago/db/frecency.json`. An empty search shows Favorites, Suggestions, Commands and Applications; ↑ brings back earlier searches.
@@ -52,21 +63,20 @@ Phases 0 to 9 are done: the foundation, the root search over your apps and Omarc
 - **`omago pick`**, Omago as dmenu: `git branch --format='%(refname:short)' | omago pick --prompt Branch` lists the lines, ranked as you type, and prints the one you pick, exactly as it came. `--multi` lets Tab mark several, printed one a line; `--files` shows the lines as files with their folder and icon; closing without a pick exits with 1. The lines travel over Omago's socket, never in arguments.
 - **Deeplinks**: `omago://search?query=…` opens Omago with the text typed, and `omago://run/<command id>?arguments={"argument1":"…"}` runs a command, so a link in a note, a bookmark or a web page can start one (Copy Deeplink in any row's actions copies its link). `omago-deeplink.desktop` hands the links to `omago deeplink <url>`; `cmake --install` updates the desktop's handler cache, and nothing in `mimeapps.list` is changed. Since any web page can open a link, Omago runs nothing a link asks for without asking you first, unless it only opens an app, a view such as Clipboard History or a quicklink.
 - **Your settings as files**: favourites, aliases and disabled commands in `~/.config/omago/commands.json`, read again when you edit it.
-- **A resident daemon and a small client.** `omago` (or `omago toggle`), `show`, `hide`, `daemon`, `quit`, `run <command id>`, `selection`, `reminder <unit>`, `pick`, `import omacast`, `import snippets` and `quicklinks`, `export`, `call <method> [json]`, `--version` and `--help`. `omago toggle clipboard` (or `emoji`, `files`, `snippets`, `bookmarks`, `themes`, `windows`) opens that view from a key binding and hides it again on the second press. The client is linked against QtCore only and starts in about 3 ms; it hands the command to the daemon over `$XDG_RUNTIME_DIR/omago.sock`, and starts the daemon if none answers.
+- **A resident daemon and a small client.** `omago` (or `omago toggle`), `show`, `hide`, `daemon`, `quit`, `run <command id>`, `selection`, `deeplink <url>`, `reminder <unit>`, `pick`, `import omacast`, `import snippets` and `quicklinks`, `export`, `doctor`, `setup hyprland`, `call <method> [json]`, `--version` and `--help`. `omago toggle clipboard` (or `emoji`, `files`, `snippets`, `bookmarks`, `themes`, `windows`) opens that view from a key binding and hides it again on the second press. The client is linked against QtCore only and starts in about 3 ms; it hands the command to the daemon over `$XDG_RUNTIME_DIR/omago.sock`, and starts the daemon if none answers.
 - **A window that is already there.** The daemon keeps its layer-shell surface (namespace `omago`) mapped while hidden, so a show is one commit: the first frame reaches the compositor under a millisecond after the client starts, on the monitor Hyprland has focused. Keys typed right after the hotkey land in the search field.
 - **The card**: search field, list and a footer with the primary action and `Actions Ctrl K`, following Omarchy's theme, corner radius, text size and language live (English, German and Danish so far, plus Omarchy's own translations of its menu). A compact mode shows only the search field until you type.
-- **Settings** in `~/.config/omago/config.toml`, read again on save; a mistake is shown in the footer with its line.
+- **Settings** in `~/.config/omago/config.toml`, read again on save; a mistake is shown in the footer with its line, and by `omago doctor`. Open Configuration File (or `settings` in the search) opens it in your editor, and the first time writes it with every setting, its default and what it does, all commented out, so changing one is taking away a `# `. The file holds only what you changed, so it is easy to keep in your dotfiles.
 - **`--demo`**: a made-up desktop with its own daemon (`omago --demo show`), for screenshots and trying things without touching the real one.
 
-To use it, install it for your user, start the daemon at login and bind a key to the client, for example in Hyprland's Lua config `o.launch_on_start("omago daemon")` and `o.bind("ALT + SPACE", "Omago", "omago toggle")`.
-
-Hyprland handles Super binds before any window sees them, so Super+J/K reach Omago only inside a submap of its own. Omago enters it only while it is shown and Super is held, so every other binding (the Print key, the volume keys) keeps working while it is open, and only if your config defines it; mark the hotkey `submap_universal` so it still closes Omago from inside:
+Hyprland handles Super binds before any window sees them, so Super+J/K reach Omago only inside a submap of its own. Omago enters it only while it is shown and Super is held, so every other binding (the Print key, the volume keys) keeps working while it is open, and only if your config defines it; `omago setup hyprland` writes it, or add it yourself, with the hotkey marked `submap_universal` so it still closes Omago from inside:
 
 ```lua
 o.bind("ALT + SPACE", "Omago", "omago toggle", { submap_universal = true })
 hl.define_submap("omago", function()
   hl.bind("SUPER + F24", hl.dsp.no_op()) -- a submap needs one bind to exist
 end)
+o.launch_on_start("omago daemon")
 ```
 
 ## Keys
@@ -106,12 +116,7 @@ bin/test           # build, then run every test offscreen
 bin/measure-open   # on Hyprland: time 20 shows of a demo window, kept mapped and remapped
 ```
 
-The build makes two programs: `build/omago`, the client, and `build/omago-daemon`, the window, which installs to `lib/omago/`. `omago daemon` turns into the daemon, so autostart runs `omago daemon`.
-
-```sh
-cmake --install build --prefix ~/.local   # install for this user
-omago quit                                # then start `omago daemon` again
-```
+The build makes two programs: `build/omago`, the client, and `build/omago-daemon`, the window, which installs to `lib/omago/`. `omago daemon` turns into the daemon, so autostart runs `omago daemon`. After installing a new build, `omago quit` and start `omago daemon` again; `omago doctor` says when the one running is older than the one installed.
 
 ## Credits
 
