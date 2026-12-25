@@ -394,6 +394,9 @@ QList<RootSearch::Candidate> RootSearch::builtins() {
             {"note", "notes", "daily", "journal", "capture", "jot", "write", "log", "today"});
     command("daily-note-open", Text::tr("Open Daily Note"), "Open Daily Note", Text::tr("Notes"), QStringLiteral(u"\uf02d"),
             {"note", "notes", "daily", "journal", "today", "diary", "editor"});
+    // config.toml, with every setting as a commented example the first time.
+    command("open-config", Text::tr("Open Configuration File"), "Open Configuration File", Text::tr("Omago"),
+            QStringLiteral(u"\uf013"), {"settings", "preferences", "config", "configure", "options", "toml", "omago"});
     return out;
 }
 

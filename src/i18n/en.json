@@ -1038,6 +1038,7 @@
   "Number": "Number",
   "Objects": "Objects",
   "Octal": "Octal",
+  "Omago": "Omago",
   "Omago isn't ready": "Omago isn't ready",
   "Omago sends up to %L1 characters": "Omago sends up to %L1 characters",
   "Omago's AI keys are gone from your keyring": "Omago's AI keys are gone from your keyring",
@@ -1738,6 +1739,7 @@
     "one": "century",
     "other": "centuries"
   },
+  "config.toml could not be written": "config.toml could not be written",
   "cups": {
     "one": "cup",
     "other": "cups"

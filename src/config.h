@@ -114,6 +114,15 @@ struct Config {
     // is listed in `problems` with its line; a file that isn't TOML at all
     // gives one problem and the defaults, and `readable` false.
     static Config parse(const QByteArray &toml, QStringList *problems, bool *readable = nullptr);
+    // Every setting parse() reads, as "window.zoom" or "ai.commands.name".
+    static QStringList settingNames();
+
+    // The file Open Configuration File starts from: every setting with its
+    // default, commented out, and what it does.
+    static QByteArray example();
+    // Writes the example where there is no config.toml yet, private, in a
+    // private folder. False, with the reason, when it can't.
+    static bool writeExample(const QString &path, QString *error);
 };
 
 // Follows config.toml live. A file that can't be read at all leaves the last

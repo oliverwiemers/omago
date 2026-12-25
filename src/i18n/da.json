@@ -983,6 +983,7 @@
   "Number": "Tal",
   "Objects": "Objekter",
   "Octal": "Oktal",
+  "Omago": "Omago",
   "Omago isn't ready": "Omago er ikke klar endnu",
   "Omago sends up to %L1 characters": "Omago sender op til %L1 tegn",
   "Omago's AI keys are gone from your keyring": "Omagos AI-nøgler er fjernet fra din nøglering",
@@ -1658,6 +1659,7 @@
     "one": "århundrede",
     "other": "århundreder"
   },
+  "config.toml could not be written": "config.toml kunne ikke skrives",
   "cups": {
     "one": "kop",
     "other": "kopper"

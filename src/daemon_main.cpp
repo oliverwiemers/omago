@@ -7,6 +7,7 @@
 #include <QFile>
 #include <QGuiApplication>
 #include <QIcon>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QKeyEvent>
@@ -35,6 +36,7 @@
 #include "config.h"
 #include "bookmarks.h"
 #include "demo.h"
+#include "doctor.h"
 #include "media.h"
 #include "files.h"
 #include "transfer.h"
@@ -449,6 +451,32 @@ int main(int argc, char *argv[]) {
             // An asker that gives up (Ctrl+C) takes its pick with it.
             if (request.asker)
                 QObject::connect(request.asker, &QObject::destroyed, &launcher, [&launcher, number] { launcher.cancelPick(number); });
+            return;
+        }
+        // `omago doctor` asks what only the daemon knows; Hyprland's binds
+        // say whether it answers and has Omago's submap.
+        if (request.words.value(0) == "call" && request.words.value(1) == "doctor") {
+            Doctor::Daemon facts;
+            facts.version = QStringLiteral(OMAGO_VERSION);
+            facts.pid = QCoreApplication::applicationPid();
+            facts.configFile = QFileInfo::exists(config.path());
+            facts.problems = config.problems();
+            facts.clipboard = !demo && config.config().clipboardHistory;
+            facts.recording = watcher.running();
+            facts.index = config.config().filesIndex;
+            if (const auto snapshot = files.snapshot()) {
+                facts.indexBuilt = snapshot->builtAt;
+                facts.indexed = int(snapshot->items.size());
+            }
+            for (const QString &name : Doctor::programNames())
+                facts.programs.insert(name, !QStandardPaths::findExecutable(name).isEmpty());
+            hyprland.request("j/binds", [respond, facts](bool ok, const QByteArray &reply) mutable {
+                const QJsonDocument binds = QJsonDocument::fromJson(reply);
+                facts.hyprland = ok && binds.isArray();
+                for (const QJsonValue &bind : binds.array())
+                    facts.submap = facts.submap || bind.toObject().value("submap").toString() == "omago";
+                respond({true, QString::fromUtf8(QJsonDocument(Doctor::toJson(facts)).toJson(QJsonDocument::Compact))});
+            });
             return;
         }
         // A window command answers once Hyprland has taken it, so a key

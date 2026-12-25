@@ -545,9 +545,7 @@ Outcome Backend::aiAction(const RootSearch::Candidate &c, const QString &action,
                 return failure(tr("%1 could not be started").arg("omarchy-launch-floating-terminal-with-presentation"));
             return done;
         }
-        if (!start({"omarchy-launch-editor", QDir::homePath() + "/.config/omago/config.toml"}))
-            return failure(tr("%1 could not be started").arg("omarchy-launch-editor"));
-        return done;
+        return openConfig();
     }
     // The answer's own.
     if (action == "stop") {

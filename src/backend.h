@@ -710,6 +710,10 @@ private:
     // Adds a line to today's note, or opens it in the editor.
     Outcome addToNote(const QString &text);
     Outcome openNote();
+    // config.toml, beside the quicklinks: written from the example first
+    // when there is none, then opened in the editor.
+    QString configFile() const;
+    Outcome openConfig();
     QList<RootSearch::Section> reminderSections(const QString &query, const RootSearch::Context &ctx) const;
     QList<RootSearch::Action> reminderActions(const RootSearch::Candidate &c) const;
     Outcome reminderAction(const RootSearch::Candidate &c, const QString &action, const QString &query);

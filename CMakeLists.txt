@@ -34,7 +34,11 @@ file(RELATIVE_PATH OMAGO_BIN_FROM_DAEMON "/${OMAGO_DAEMON_DIR}" "/${CMAKE_INSTAL
 # process about 12 ms before main() and QtCore alone under 3, and every key
 # typed in that time still goes to the window under the launcher, so the
 # client links QtCore and nothing else.
-add_library(omago_client STATIC src/client.cpp src/client.h)
+# `omago doctor` and `omago setup hyprland` run there too, with the paths
+# they share with the daemon.
+set(omago_client_sources src/client.cpp src/client.h src/doctor.cpp src/doctor.h src/hyprsetup.cpp src/hyprsetup.h
+  src/paths.cpp src/paths.h)
+add_library(omago_client STATIC ${omago_client_sources})
 target_include_directories(omago_client PUBLIC src)
 target_link_libraries(omago_client PUBLIC Qt6::Core)
 target_compile_options(omago_client PUBLIC -Wall -Wextra)
@@ -46,9 +50,9 @@ target_compile_definitions(omago_client PRIVATE
 # Everything else but the two mains, shared by the daemon and the tests, so
 # each source compiles once and a new file in src/ needs no line here.
 file(GLOB omago_sources CONFIGURE_DEPENDS src/*.cpp src/*.h)
+list(TRANSFORM omago_client_sources PREPEND ${CMAKE_SOURCE_DIR}/)
 list(REMOVE_ITEM omago_sources
-  ${CMAKE_SOURCE_DIR}/src/main.cpp ${CMAKE_SOURCE_DIR}/src/daemon_main.cpp
-  ${CMAKE_SOURCE_DIR}/src/client.cpp ${CMAKE_SOURCE_DIR}/src/client.h)
+  ${CMAKE_SOURCE_DIR}/src/main.cpp ${CMAKE_SOURCE_DIR}/src/daemon_main.cpp ${omago_client_sources})
 add_library(omago_core STATIC ${omago_sources})
 target_include_directories(omago_core PUBLIC src)
 target_link_libraries(omago_core PUBLIC

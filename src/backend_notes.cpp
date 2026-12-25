@@ -3,11 +3,14 @@
 #include "backend.h"
 
 #include <QDateTime>
+#include <QDir>
 #include <QFileInfo>
 #include <QLocale>
 
+#include "config.h"
 #include "dailynote.h"
 #include "files.h"
+#include "quicklinks.h"
 
 const QString Backend::NoteId = QStringLiteral("note");
 
@@ -64,6 +67,24 @@ Outcome Backend::openNote() {
         if (!DailyNote::add(path, QString(), QLocale().toString(today, QLocale::LongFormat), &error))
             return failure(tr("The daily note could not be written"), error);
     }
+    if (!start({"omarchy-launch-editor", path}))
+        return failure(tr("%1 could not be started").arg("omarchy-launch-editor"));
+    Outcome done;
+    done.close = true;
+    return done;
+}
+
+QString Backend::configFile() const {
+    const QString folder = m_sources.quicklinks ? QFileInfo(m_sources.quicklinks->path()).absolutePath()
+                                                : QDir::homePath() + "/.config/omago";
+    return folder + "/config.toml";
+}
+
+Outcome Backend::openConfig() {
+    const QString path = configFile();
+    QString error;
+    if (!QFileInfo::exists(path) && !Config::writeExample(path, &error))
+        return failure(tr("config.toml could not be written"), error);
     if (!start({"omarchy-launch-editor", path}))
         return failure(tr("%1 could not be started").arg("omarchy-launch-editor"));
     Outcome done;

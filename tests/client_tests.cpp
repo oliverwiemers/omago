@@ -143,7 +143,53 @@ private slots:
         QCOMPARE(omago({"deeplink"}).exitCode, 2);
         QCOMPARE(omago({"deeplink", "https://example.com"}).exitCode, 2);
         QCOMPARE(omago({"deeplink", "omago://search", "extra"}).exitCode, 2);
+        QCOMPARE(omago({"doctor", "--yes"}).exitCode, 2);
+        QCOMPARE(omago({"setup"}).exitCode, 2);
+        QCOMPARE(omago({"setup", "sway"}).exitCode, 2);
+        QCOMPARE(omago({"setup", "hyprland", "--force"}).exitCode, 2);
         QVERIFY(started().isEmpty());
+    }
+
+    void doctorSaysWhatIsMissingAndStartsNothing() {
+        const Result alone = omago({"doctor"});
+        QCOMPARE(alone.exitCode, 1);
+        QVERIFY2(alone.output.startsWith("Omago\n  \u2717 Omago is not running"), qPrintable(alone.output));
+        QVERIFY(alone.output.contains("No key in Hyprland's config opens Omago"));
+        QVERIFY(started().isEmpty());
+
+        QCOMPARE(omago({"show"}).exitCode, 0);
+        QCOMPARE(omago({"hide"}).exitCode, 0);
+        const Result running = omago({"doctor"});
+        QVERIFY2(running.output.contains("\u2713 Omago " OMAGO_VERSION " is running"), qPrintable(running.output));
+        // The made-up home has no Hyprland, which the daemon says too.
+        QVERIFY(running.output.contains("This is not a Hyprland session"));
+        QVERIFY(running.output.contains("No config.toml, so every setting is at its default"));
+        const Result json = omago({"doctor", "--json"});
+        const QJsonArray checks = QJsonDocument::fromJson(json.output.toUtf8()).array();
+        QVERIFY(!checks.isEmpty());
+        QCOMPARE(checks[0].toObject().value("state").toString(), QString("ok"));
+        QCOMPARE(json.exitCode, 1);
+    }
+
+    void setupHyprlandWritesOnlyItsOwnFileOnceAsked() {
+        const QString hypr = m_home.path() + "/.config/hypr";
+        QVERIFY(Support::write(hypr + "/hyprland.lua", "require(\"hypr.bindings\")\n"));
+        const Result printed = omago({"setup", "hyprland", "--print"});
+        QCOMPARE(printed.exitCode, 0);
+        QVERIFY(printed.output.contains("Omago would write ~/.config/hypr/omago.lua with:"));
+        QVERIFY(printed.output.contains("o.launch_on_start(\"omago daemon\")"));
+        QVERIFY(!QFileInfo::exists(hypr + "/omago.lua"));
+        // Not on a terminal, it doesn't ask: it writes nothing.
+        const Result unasked = omago({"setup", "hyprland"});
+        QCOMPARE(unasked.exitCode, 1);
+        QVERIFY(unasked.errors.contains("pass --yes"));
+        QVERIFY(!QFileInfo::exists(hypr + "/omago.lua"));
+        const Result written = omago({"setup", "hyprland", "--yes"});
+        QCOMPARE(written.exitCode, 0);
+        QVERIFY(Support::read(hypr + "/omago.lua").contains("omago toggle"));
+        QCOMPARE(Support::read(hypr + "/hyprland.lua"), QByteArray("require(\"hypr.bindings\")\n"));
+        QVERIFY(started().isEmpty());
+        QVERIFY(QDir(hypr).removeRecursively());
     }
 
     void hideAndQuitStartNothing() {

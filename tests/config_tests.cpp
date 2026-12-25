@@ -3,6 +3,9 @@
 #include <QtTest>
 
 #include "config.h"
+
+#include <QRegularExpression>
+#include <toml++/toml.hpp>
 #include "support.h"
 
 // config.toml: what it can say, and what it says about its mistakes.
@@ -294,6 +297,70 @@ private slots:
         QTRY_VERIFY(store.problems().isEmpty());
         QCOMPARE(store.config().zoom, 1.0);
         QVERIFY(changed.count() >= 4);
+    }
+
+    // Open Configuration File's first file: as it is, it says nothing; with
+    // every "# " taken away, it says every setting there is, at its default.
+    void theExampleHasEverySettingAtItsDefault() {
+        const QByteArray example = Config::example();
+        QVERIFY(!example.isEmpty());
+        QStringList problems;
+        Config::parse(example, &problems);
+        QVERIFY2(problems.isEmpty(), qPrintable(problems.join('\n')));
+
+        static const QRegularExpression setting(QStringLiteral("^# ((?:\\[\\[[a-z.]+\\]\\])|(?:[a-z_]+ = .*))$"));
+        QStringList lines;
+        for (const QString &line : QString::fromUtf8(example).split('\n')) {
+            const QRegularExpressionMatch match = setting.match(line);
+            lines << (match.hasMatch() ? match.captured(1) : line);
+        }
+        const QByteArray uncommented = lines.join('\n').toUtf8();
+        const Config config = Config::parse(uncommented, &problems);
+        QVERIFY2(problems.isEmpty(), qPrintable(problems.join('\n')));
+        const Config defaults;
+#define SAME(field) QVERIFY2(config.field == defaults.field, #field)
+        SAME(zoom); SAME(mode); SAME(keepVisibleOnFocusLoss); SAME(popToRootTimeout); SAME(escape);
+        SAME(sensitivity); SAME(rootFilter); SAME(navigation); SAME(bookmarks);
+        SAME(exchangeRates); SAME(remToPx); SAME(workHoursPerDay); SAME(clock);
+        SAME(clipboardHistory); SAME(clipboardKeep); SAME(clipboardIgnore);
+        SAME(filesIndex); SAME(filesHidden); SAME(filesIgnore); SAME(filesInRoot);
+        SAME(selectionCopyFallback);
+        SAME(translate); SAME(translateInline); SAME(translateLanguage); SAME(translateSecond);
+        SAME(ai); SAME(aiProvider); SAME(aiModel); SAME(aiUrl); SAME(aiEffort); SAME(aiFallback);
+        SAME(notes); SAME(notesFolder); SAME(notesFile);
+        SAME(passwords); SAME(passwordsManager); SAME(passwordsStore); SAME(passwordsClearAfter); SAME(passwordsLockAfter);
+        SAME(screenGap); SAME(windowGap);
+#undef SAME
+        // The examples of lists and words, which have no default.
+        QCOMPARE(config.aiCommands.size(), 1);
+        QCOMPARE(config.links.size(), 1);
+        QCOMPARE(config.aliases.size(), 1);
+
+        // And it has every one, as a key of its own section.
+        const toml::table read = toml::parse(std::string_view(uncommented.constData(), size_t(uncommented.size())));
+        const QStringList names = Config::settingNames();
+        QVERIFY(names.contains("window.zoom"));
+        QVERIFY(names.contains("ai.commands.prompt"));
+        QVERIFY(names.contains("links.url"));
+        QVERIFY(!names.contains("ai.commands"));
+        QVERIFY(!names.contains("files.folders"));
+        for (QString name : names) {
+            name.replace(QLatin1String("ai.commands."), QLatin1String("ai.commands[0]."));
+            name.replace(QRegularExpression(QStringLiteral("^links\\.")), QStringLiteral("links[0]."));
+            QVERIFY2(read.at_path(name.toStdString()), qPrintable(name + " is not in the example"));
+        }
+    }
+
+    void theExampleIsWrittenPrivately() {
+        QTemporaryDir dir;
+        const QString path = dir.path() + "/omago/config.toml";
+        QString error;
+        QVERIFY2(Config::writeExample(path, &error), qPrintable(error));
+        QCOMPARE(Support::read(path), Config::example());
+        // 0600: the owner reads and writes it, nobody else anything.
+        const QFileDevice::Permissions file = QFileInfo(path).permissions();
+        QCOMPARE(file & 0x7077, QFile::ReadOwner | QFile::WriteOwner);
+        QCOMPARE(QFileInfo(dir.path() + "/omago").permissions() & 0x0077, QFileDevice::Permissions());
     }
 };
 

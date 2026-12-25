@@ -1,5 +1,10 @@
 #include "client.h"
 
+#include "doctor.h"
+#include "hyprsetup.h"
+#include "paths.h"
+
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -62,6 +67,13 @@ const char *usage = "Usage: omago [command]\n"
                     "  export snippets [raycast|espanso], export quicklinks\n"
                     "                        Print them for Raycast (the default) or espanso\n"
                     "  call <method> [json]  Call a method of the running Omago and print its answer\n"
+                    "  doctor [--json]       Check that everything Omago needs is installed and\n"
+                    "                        wired up, and say what to do about what isn't\n"
+                    "  setup hyprland [--print] [--yes]\n"
+                    "                        Offer what Hyprland's config lacks for Omago (a key, its\n"
+                    "                        submap, the daemon at login) as ~/.config/hypr/omago.lua,\n"
+                    "                        asked first; --print only shows it. No other file of\n"
+                    "                        Hyprland's is changed\n"
                     "\n"
                     "Options:\n"
                     "  --demo         A made-up desktop instead of yours, for trying it out and\n"
@@ -70,7 +82,7 @@ const char *usage = "Usage: omago [command]\n"
                     "  -v, --version  Show the version\n";
 
 const QStringList commands{"toggle", "show", "hide", "selection", "daemon", "quit", "call", "run", "import", "export", "pick",
-                           "reminder", "deeplink"};
+                           "reminder", "deeplink", "doctor", "setup"};
 
 const struct {
     const char *name;
@@ -160,6 +172,103 @@ bool startDetached(const QString &daemon, bool viaUwsm) {
     process.setStandardOutputFile(QProcess::nullDevice());
     process.setStandardErrorFile(QProcess::nullDevice());
     return process.startDetached();
+}
+
+QStringList dataDirectories() {
+    const QString home = qEnvironmentVariable("XDG_DATA_HOME");
+    QStringList folders{home.startsWith('/') ? home : QDir::homePath() + "/.local/share"};
+    QStringList system;
+    for (const QString &folder : qEnvironmentVariable("XDG_DATA_DIRS").split(':', Qt::SkipEmptyParts))
+        if (folder.startsWith('/'))
+            system << folder;
+    return folders + (system.isEmpty() ? QStringList{"/usr/local/share", "/usr/share"} : system);
+}
+
+// `omago doctor`: the running daemon's facts, if one answers, and what the
+// client can see itself. It never starts a daemon: that it doesn't run is
+// one of the answers.
+int doctor(const QStringList &arguments, const QString &socket) {
+    bool json = false;
+    for (const QString &argument : arguments) {
+        if (argument != "--json") {
+            std::fputs("omago: doctor takes --json, and nothing else\n", stderr);
+            return 2;
+        }
+        json = true;
+    }
+    Client::Reply reply;
+    Doctor::Environment environment;
+    environment.answered = Client::send(socket, {"call", "doctor"}, &reply, 10000);
+    const std::optional<Doctor::Daemon> daemon =
+        environment.answered && reply.ok ? Doctor::fromJson(reply.message.toUtf8()) : std::nullopt;
+    environment.home = QDir::homePath();
+    environment.omarchy = qEnvironmentVariable("OMARCHY_PATH", QStringLiteral("/usr/share/omarchy"));
+    environment.runtime = runtimeDirectory();
+    environment.paths = Paths::standard();
+    environment.dataDirs = dataDirectories();
+    environment.version = QStringLiteral(OMAGO_VERSION);
+    environment.passwordStore = qEnvironmentVariable("PASSWORD_STORE_DIR", environment.home + "/.password-store");
+    environment.hyprland = qEnvironmentVariableIsSet("HYPRLAND_INSTANCE_SIGNATURE");
+    environment.now = QDateTime::currentMSecsSinceEpoch();
+    environment.hasProgram = [](const QString &name) { return !QStandardPaths::findExecutable(name).isEmpty(); };
+    const QList<Doctor::Check> checks = Doctor::check(environment, daemon);
+    if (json)
+        std::fputs(Doctor::json(checks).constData(), stdout);
+    else
+        std::printf("%s\n", qPrintable(Doctor::text(checks)));
+    return Doctor::failed(checks) ? 1 : 0;
+}
+
+// `omago setup hyprland`, on the terminal it was run from.
+int setup(const QStringList &arguments) {
+    HyprSetup::Options options;
+    bool known = arguments.value(0) == "hyprland";
+    for (const QString &argument : arguments.mid(1)) {
+        if (argument == "--yes" || argument == "-y")
+            options.yes = true;
+        else if (argument == "--print")
+            options.print = true;
+        else
+            known = false;
+    }
+    if (!known) {
+        std::fputs("omago: setup takes hyprland, then --print or --yes\n", stderr);
+        return 2;
+    }
+    options.folder = QDir::homePath() + "/.config/hypr";
+    options.omarchy = qEnvironmentVariable("OMARCHY_PATH", QStringLiteral("/usr/share/omarchy"));
+    options.hyprland = qEnvironmentVariableIsSet("HYPRLAND_INSTANCE_SIGNATURE");
+    options.now = QDateTime::currentSecsSinceEpoch();
+    options.out = [](const QString &text) {
+        std::printf("%s\n", qPrintable(text));
+        std::fflush(stdout);
+    };
+    options.ask = [](const QString &question) {
+        if (!::isatty(STDIN_FILENO)) {
+            std::fputs("omago: setup asks before it writes; pass --yes to write without asking\n", stderr);
+            return false;
+        }
+        std::fputs(qPrintable(question), stdout);
+        std::fflush(stdout);
+        char line[64] = {};
+        if (!std::fgets(line, sizeof(line), stdin))
+            return false;
+        const QString answer = QString::fromLocal8Bit(line).trimmed().toLower();
+        return answer == "y" || answer == "yes";
+    };
+    options.hyprctl = [](const QStringList &arguments, QByteArray *output) {
+        QProcess process;
+        process.setProcessChannelMode(QProcess::MergedChannels);
+        process.start(QStringLiteral("hyprctl"), arguments);
+        if (!process.waitForFinished(10000)) {
+            process.kill();
+            process.waitForFinished();
+            return -1;
+        }
+        *output = process.readAll();
+        return process.exitStatus() == QProcess::NormalExit ? process.exitCode() : -1;
+    };
+    return HyprSetup::run(options);
 }
 
 } // namespace
@@ -380,10 +489,17 @@ int Client::main(int argc, char **argv, Options options) {
     }
     const bool takesView = command == "toggle" || command == "show";
     if (command != "call" && command != "run" && command != "import" && command != "export" && command != "pick"
-        && command != "reminder" && command != "deeplink" && words.size() > (takesView ? 2 : 1)) {
+        && command != "reminder" && command != "deeplink" && command != "doctor" && command != "setup"
+        && words.size() > (takesView ? 2 : 1)) {
         std::fprintf(stderr, "omago: %s takes no arguments\n", qPrintable(command));
         return 2;
     }
+
+    // Neither needs the daemon, and neither starts one.
+    if (command == "doctor")
+        return doctor(words.mid(1), options.socket.isEmpty() ? socketPath(demo) : options.socket);
+    if (command == "setup")
+        return setup(words.mid(1));
 
     const QString daemon = options.daemon.isEmpty() ? daemonPath() : options.daemon;
     // `omarchy agent look app` runs its own offscreen instance, which leaves

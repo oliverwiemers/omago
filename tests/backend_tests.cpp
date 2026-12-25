@@ -1464,6 +1464,29 @@ private slots:
         QCOMPARE(desk.backend->perform("builtin:daily-note-add", "open", QString()).query, QString("note "));
     }
 
+    void openConfigurationFileWritesTheExampleOnlyOnce() {
+        Desk desk;
+        const QString path = desk.paths.configFile();
+        QVERIFY(!QFileInfo::exists(path));
+        const Outcome opened = desk.backend->perform("builtin:open-config", "open", QString());
+        QVERIFY(opened.close);
+        QCOMPARE(Support::read(path), Config::example());
+        QCOMPARE(desk.platform.lastStarted().program, QString("omarchy-launch-editor"));
+        QCOMPARE(desk.platform.lastStarted().arguments, QStringList{path});
+        // The user's own is opened as it is, from AI's setup too.
+        Support::write(path, "[window]\nzoom = 1.2\n");
+        desk.backend->perform("builtin:open-config", "open", QString());
+        QCOMPARE(Support::read(path), QByteArray("[window]\nzoom = 1.2\n"));
+        QCOMPARE(desk.platform.lastStarted().arguments, QStringList{path});
+        // It is found by what people call settings.
+        const auto sections = desk.backend->sections(View(), "settings", "all");
+        bool found = false;
+        for (const auto &section : sections)
+            for (const auto &row : section.rows)
+                found = found || row.id == "builtin:open-config";
+        QVERIFY(found);
+    }
+
     void theNotesFolderAndNameComeFromTheConfig() {
         Desk desk;
         const qint64 now = QDateTime(QDate(2026, 12, 24), QTime(9, 0)).toMSecsSinceEpoch();

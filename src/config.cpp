@@ -2,10 +2,12 @@
 #include "config.h"
 
 #include "ai.h"
+#include "paths.h"
 
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QSaveFile>
 #include <QSet>
 #include <cmath>
 
@@ -22,8 +24,8 @@ int lineOf(const toml::node &node) { return int(node.source().begin.line); }
 // quietly ignored. A wrong value leaves the setting as it was.
 class Section {
 public:
-    Section(const toml::table &table, const QString &name, QStringList *problems)
-        : m_table(table), m_name(name), m_problems(problems) {}
+    Section(const toml::table &table, const QString &name, QStringList *problems, QStringList *known)
+        : m_table(table), m_name(name), m_problems(problems), m_known(known) {}
 
     void string(const char *key, QString *out, const QStringList &allowed = {}) {
         const toml::node *node = take(key);
@@ -118,8 +120,11 @@ public:
         return found;
     }
 
-    // Marks a key as read without reading it.
-    const toml::node *skip(const char *key) { return take(key); }
+    // Marks a key as read without reading it: one that is no setting.
+    const toml::node *skip(const char *key) {
+        m_taken << QString::fromLatin1(key);
+        return m_table.get(key);
+    }
 
     // Every key of the table, for the tables whose keys are the user's own.
     QList<QPair<QString, const toml::node *>> entries() {
@@ -144,6 +149,8 @@ public:
 private:
     const toml::node *take(const char *key) {
         m_taken << QString::fromLatin1(key);
+        if (m_known)
+            *m_known << path(QString::fromLatin1(key));
         return m_table.get(key);
     }
     QString path(const QString &key) const { return m_name.isEmpty() ? key : m_name + "." + key; }
@@ -151,12 +158,69 @@ private:
     const toml::table &m_table;
     QString m_name;
     QStringList *m_problems;
+    QStringList *m_known;
     QSet<QString> m_taken;
 };
 
 } // namespace
 
+namespace {
+Config readConfig(const QByteArray &toml, QStringList *problems, bool *readable, QStringList *known);
+}
+
 Config Config::parse(const QByteArray &toml, QStringList *problems, bool *readable) {
+    return readConfig(toml, problems, readable, nullptr);
+}
+
+QStringList Config::settingNames() {
+    // Every section there, once, so each asks for all of its keys.
+    const QByteArray all = "[window]\n[search]\n[calculator]\n[clipboard]\n[files]\n[selection]\n[translate]\n"
+                           "[ai]\n[[ai.commands]]\n[notes]\n[passwords]\n[windows]\n[aliases]\n[[links]]\n";
+    QStringList problems;
+    QStringList known;
+    readConfig(all, &problems, nullptr, &known);
+    // Sections (window) and lists of sections (ai.commands) are no settings.
+    QStringList settings;
+    for (const QString &name : known) {
+        const bool section = std::any_of(known.cbegin(), known.cend(),
+                                         [&name](const QString &other) { return other.startsWith(name + '.'); });
+        if (!section && name.contains('.') && !settings.contains(name))
+            settings << name;
+    }
+    return settings;
+}
+
+QByteArray Config::example() {
+    QFile file(QStringLiteral(":/config-example.toml"));
+    return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+}
+
+bool Config::writeExample(const QString &path, QString *error) {
+    const QString folder = QFileInfo(path).absolutePath();
+    if (!Private::makeDirectory(folder, folder, error))
+        return false;
+    const QByteArray text = example();
+    if (text.isEmpty()) {
+        *error = QStringLiteral("the example is missing from Omago");
+        return false;
+    }
+    QSaveFile file(path);
+    file.setDirectWriteFallback(false);
+    if (!file.open(QIODevice::WriteOnly)) {
+        *error = file.errorString();
+        return false;
+    }
+    file.setPermissions(QFile::ReadOwner | QFile::WriteOwner);
+    file.write(text);
+    if (!file.commit()) {
+        *error = file.errorString();
+        return false;
+    }
+    return true;
+}
+
+namespace {
+Config readConfig(const QByteArray &toml, QStringList *problems, bool *readable, QStringList *known) {
     Config config;
     problems->clear();
     if (readable)
@@ -171,9 +235,9 @@ Config Config::parse(const QByteArray &toml, QStringList *problems, bool *readab
     if (readable)
         *readable = true;
 
-    Section top(root, QString(), problems);
+    Section top(root, QString(), problems, known);
     if (const toml::table *table = top.table("window")) {
-        Section window(*table, "window", problems);
+        Section window(*table, "window", problems, known);
         window.number("zoom", &config.zoom, 0.8, 1.5);
         window.string("mode", &config.mode, {"expanded", "compact"});
         window.boolean("keep_visible_on_focus_loss", &config.keepVisibleOnFocusLoss);
@@ -182,7 +246,7 @@ Config Config::parse(const QByteArray &toml, QStringList *problems, bool *readab
         window.done();
     }
     if (const toml::table *table = top.table("search")) {
-        Section search(*table, "search", problems);
+        Section search(*table, "search", problems, known);
         search.string("sensitivity", &config.sensitivity, {"low", "medium", "high"});
         search.boolean("root_filter", &config.rootFilter);
         search.string("navigation", &config.navigation, {"emacs", "vim"});
@@ -190,7 +254,7 @@ Config Config::parse(const QByteArray &toml, QStringList *problems, bool *readab
         search.done();
     }
     if (const toml::table *table = top.table("calculator")) {
-        Section calculator(*table, "calculator", problems);
+        Section calculator(*table, "calculator", problems, known);
         calculator.boolean("exchange_rates", &config.exchangeRates);
         calculator.number("rem_to_px", &config.remToPx, 1, 1000);
         calculator.number("work_hours_per_day", &config.workHoursPerDay, 1, 24);
@@ -198,14 +262,14 @@ Config Config::parse(const QByteArray &toml, QStringList *problems, bool *readab
         calculator.done();
     }
     if (const toml::table *table = top.table("clipboard")) {
-        Section clipboard(*table, "clipboard", problems);
+        Section clipboard(*table, "clipboard", problems, known);
         clipboard.boolean("history", &config.clipboardHistory);
         clipboard.string("keep", &config.clipboardKeep, {"P1D", "P1W", "P1M", "P3M", "P6M", "P1Y", "unlimited"});
         clipboard.strings("ignore_applications", &config.clipboardIgnore);
         clipboard.done();
     }
     if (const toml::table *table = top.table("files")) {
-        Section files(*table, "files", problems);
+        Section files(*table, "files", problems, known);
         files.boolean("index", &config.filesIndex);
         files.boolean("hidden", &config.filesHidden);
         files.strings("ignore", &config.filesIgnore);
@@ -216,12 +280,12 @@ Config Config::parse(const QByteArray &toml, QStringList *problems, bool *readab
         files.done();
     }
     if (const toml::table *table = top.table("selection")) {
-        Section selection(*table, "selection", problems);
+        Section selection(*table, "selection", problems, known);
         selection.boolean("copy_fallback", &config.selectionCopyFallback);
         selection.done();
     }
     if (const toml::table *table = top.table("translate")) {
-        Section translate(*table, "translate", problems);
+        Section translate(*table, "translate", problems, known);
         translate.boolean("enabled", &config.translate);
         translate.boolean("inline", &config.translateInline);
         translate.string("language", &config.translateLanguage);
@@ -229,7 +293,7 @@ Config Config::parse(const QByteArray &toml, QStringList *problems, bool *readab
         translate.done();
     }
     if (const toml::table *table = top.table("ai")) {
-        Section ai(*table, "ai", problems);
+        Section ai(*table, "ai", problems, known);
         ai.boolean("enabled", &config.ai);
         ai.string("provider", &config.aiProvider, {"auto", "anthropic", "openai", "omarchy"});
         ai.string("model", &config.aiModel);
@@ -237,8 +301,8 @@ Config Config::parse(const QByteArray &toml, QStringList *problems, bool *readab
         ai.string("effort", &config.aiEffort, {"low", "medium", "high", "xhigh", "max"});
         ai.boolean("fallback", &config.aiFallback);
         for (const toml::table *entry : ai.tables("commands")) {
-            Section command(*entry, "ai.commands", problems);
-            AiCommand read;
+            Section command(*entry, "ai.commands", problems, known);
+            Config::AiCommand read;
             command.string("name", &read.name);
             command.string("prompt", &read.prompt);
             command.string("output", &read.output, Ai::commandOutputs());
@@ -251,7 +315,7 @@ Config Config::parse(const QByteArray &toml, QStringList *problems, bool *readab
         ai.done();
     }
     if (const toml::table *table = top.table("notes")) {
-        Section notes(*table, "notes", problems);
+        Section notes(*table, "notes", problems, known);
         notes.boolean("enabled", &config.notes);
         notes.string("folder", &config.notesFolder);
         notes.string("file", &config.notesFile);
@@ -262,7 +326,7 @@ Config Config::parse(const QByteArray &toml, QStringList *problems, bool *readab
             config.notesFile = Config().notesFile;
     }
     if (const toml::table *table = top.table("passwords")) {
-        Section passwords(*table, "passwords", problems);
+        Section passwords(*table, "passwords", problems, known);
         passwords.boolean("enabled", &config.passwords);
         passwords.string("manager", &config.passwordsManager, {"auto", "pass", "rbw", "bw", "op"});
         passwords.string("store", &config.passwordsStore);
@@ -271,13 +335,13 @@ Config Config::parse(const QByteArray &toml, QStringList *problems, bool *readab
         passwords.done();
     }
     if (const toml::table *table = top.table("windows")) {
-        Section windows(*table, "windows", problems);
+        Section windows(*table, "windows", problems, known);
         windows.whole("screen_gap", &config.screenGap, 0, 500);
         windows.whole("window_gap", &config.windowGap, 0, 500);
         windows.done();
     }
     if (const toml::table *table = top.table("aliases")) {
-        Section aliases(*table, "aliases", problems);
+        Section aliases(*table, "aliases", problems, known);
         for (const auto &[name, node] : aliases.entries()) {
             const auto value = node->value<std::string>();
             if (!value || !node->is_string() || value->empty())
@@ -289,8 +353,8 @@ Config Config::parse(const QByteArray &toml, QStringList *problems, bool *readab
         }
     }
     for (const toml::table *entry : top.tables("links")) {
-        Section link(*entry, "links", problems);
-        Link read;
+        Section link(*entry, "links", problems, known);
+        Config::Link read;
         link.string("name", &read.name);
         link.string("url", &read.url);
         link.done();
@@ -309,6 +373,7 @@ Config Config::parse(const QByteArray &toml, QStringList *problems, bool *readab
     top.done();
     return config;
 }
+} // namespace
 
 ConfigStore::ConfigStore(const QString &path, QObject *parent) : QObject(parent), m_path(path) {
     m_debounce.setSingleShot(true);

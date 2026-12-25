@@ -889,6 +889,10 @@ Outcome Backend::perform(const QString &id, const QString &action, const QString
         visit();
         return openNote();
     }
+    if (id == "builtin:open-config" && action == "open") {
+        visit();
+        return openConfig();
+    }
     if (c.kind == "process")
         return processAction(c, action, confirmed);
     if (c.kind == "package" || c.kind == "aur-package" || c.kind == "aur-search" || c.kind == "aur-status")
@@ -2776,11 +2780,8 @@ Outcome Backend::quicklinkAction(const RootSearch::Candidate &c, const QString &
     const Quicklinks::Link link = *found;
     const QString quicklinkId = Quicklinks::Prefix + link.id;
     if (action == "edit-quicklinks") {
-        if (link.fromConfig) {
-            if (!start({"omarchy-launch-editor", m_sources.quicklinks->path().section('/', 0, -2) + "/config.toml"}))
-                return failure(tr("%1 could not be started").arg("omarchy-launch-editor"));
-            return done;
-        }
+        if (link.fromConfig)
+            return openConfig();
         if (!store->materialize())
             return failure(tr("The quicklinks could not be saved"), store->problem());
         if (!start({"omarchy-launch-editor", store->path()}))

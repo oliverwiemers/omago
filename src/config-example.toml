@@ -1,0 +1,137 @@
+# Omago's settings. Every setting is here with its default, commented out:
+# remove the "# " in front of one to change it. Omago reads this file again
+# each time it is saved, and shows a mistake in its footer, with the line.
+# The sections themselves can stay as they are.
+
+[window]
+# How large the card and its text are, from 0.8 to 1.5. Ctrl+= and Ctrl+-
+# change it too, and Omago keeps that instead until Ctrl+0.
+# zoom = 1.0
+# "expanded" shows the results at once; "compact" only the search field,
+# until you type.
+# mode = "expanded"
+# A click outside the card leaves it open.
+# keep_visible_on_focus_loss = false
+# Seconds the search stays after Omago hides; 0 starts over every time.
+# pop_to_root_timeout = 90
+# What Esc does: "pop-back-or-close" goes back one view, or closes at the
+# start; "close-and-pop-to-root" always closes and starts over next time.
+# escape = "pop-back-or-close"
+
+[search]
+# How loosely a query matches: "low", "medium" or "high".
+# sensitivity = "medium"
+# The All, Applications and Commands filter on Ctrl+P.
+# root_filter = true
+# Moving in the list: "emacs" (Ctrl+N and Ctrl+P) or "vim" (Ctrl+J and Ctrl+K).
+# navigation = "emacs"
+# The browsers' bookmarks in the search.
+# bookmarks = true
+
+[calculator]
+# Fetch the European Central Bank's rates when a conversion between
+# currencies is typed; nothing is fetched otherwise.
+# exchange_rates = true
+# Pixels in a rem, for conversions between rem and px.
+# rem_to_px = 16
+# Hours in a working day, for conversions of work days; a work week has five.
+# work_hours_per_day = 8
+# Times as "auto" (your language's way), "12h" or "24h".
+# clock = "auto"
+
+[clipboard]
+# Keep what you copy in Clipboard History.
+# history = true
+# How long: "P1D", "P1W", "P1M", "P3M", "P6M", "P1Y" or "unlimited".
+# keep = "P1W"
+# Apps whose copies are never kept, by their window class.
+# ignore_applications = ["org.keepassxc.KeePassXC", "Bitwarden", "1Password", "seahorse", "org.gnome.seahorse.Application"]
+
+[files]
+# Keep an index of your home folder for Search Files.
+# index = true
+# Index hidden files and folders too.
+# hidden = false
+# Folders left out wherever they are, by name.
+# ignore = ["node_modules", "__pycache__", "vendor", "dist", "build", "target", "venv", "site-packages"]
+# Up to five files, and your projects, in the main search.
+# root_search = true
+
+[selection]
+# `omago selection` presses Ctrl+C in a window with nothing selected as the
+# primary selection (never in a terminal), and puts the clipboard back after.
+# copy_fallback = true
+
+[translate]
+# Translation through Google Translate, without a key: only what you ask to
+# translate is sent.
+# enabled = true
+# "hello in german" in the main search shows the translation as a card.
+# inline = true
+# The language to translate into, as a code such as "de"; empty is Omago's.
+# language = ""
+# Where a text already in that language goes instead.
+# second_language = "en"
+
+[ai]
+# Ask AI and the AI commands. Nothing is sent until you ask.
+# enabled = true
+# Who answers: "auto" asks Omarchy's local model when one runs, else Claude
+# when its key is in your keyring, else the OpenAI-compatible service below.
+# Or "anthropic", "openai" or "omarchy".
+# provider = "auto"
+# The model; empty is claude-opus-5-6, or the local model that runs.
+# model = ""
+# An OpenAI-compatible service's address, such as "http://localhost:11434/v1"
+# for Ollama.
+# url = ""
+# How hard Claude thinks: "low", "medium", "high", "xhigh" or "max".
+# effort = "low"
+# Ask AI among the rows below the results of any search.
+# fallback = true
+
+# An AI command of your own: {selection} is where the text goes, and the
+# output is "replace", "preview", "copy" or "answer". Add one such section
+# for each.
+# [[ai.commands]]
+# name = "Make It Rhyme"
+# prompt = "Rewrite this as a short rhyme:\n\n{selection}"
+# output = "preview"
+
+[notes]
+# The daily note: "note buy milk" in the search adds a line to today's note.
+# enabled = true
+# The folder the notes are in.
+# folder = "~/Notes"
+# The note's name, as a date pattern; ".md" is added.
+# file = "yyyy-MM-dd"
+
+[passwords]
+# Search Passwords.
+# enabled = true
+# Which password manager: "auto" (a password store first, then rbw, op and
+# bw), "pass", "rbw", "bw" or "op".
+# manager = "auto"
+# pass's store; empty is $PASSWORD_STORE_DIR, or ~/.password-store.
+# store = ""
+# Seconds a copied secret stays on the clipboard; 0 keeps it.
+# clear_after = 30
+# Minutes Omago keeps Bitwarden unlocked after you last used it.
+# lock_after = 15
+
+[windows]
+# Pixels between a window Omago places and the screen's edge.
+# screen_gap = 0
+# Pixels between two windows Omago places side by side.
+# window_gap = 0
+
+[aliases]
+# A word that opens a command at once, by the command's id. Ctrl+K on a
+# row has Set Alias, which keeps aliases in commands.json instead.
+# ff = "app:firefox"
+
+# A web search of your own, as a quicklink: {query} is where the text goes.
+# Quicklinks are kept in quicklinks.json; these are read too.
+# [[links]]
+# name = "Arch Packages"
+# url = "https://archlinux.org/packages/?q={query}"
